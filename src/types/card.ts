@@ -1,0 +1,110 @@
+export type TemplateKey = 'sorry' | 'miss' | 'thanks' | 'bday' | 'love' | 'cheer';
+
+export type SenderPersona = 'b' | 'g';
+
+export type CardTheme = 'parchment' | 'blush' | 'midnight' | 'matcha' | 'indian' | 'photo';
+
+export type LanguageMode = 'hinglish' | 'english';
+
+export type TemplateCategory = 'all' | 'apology' | 'romance' | 'gratitude' | 'celebration';
+
+export type VirtualGiftType = 'rose' | 'mithai' | 'diya' | 'teddy' | 'jhumka' | 'chai';
+
+export interface CouplePhotoPalette {
+  bg: string;
+  card: string;
+  ink: string;
+  mute: string;
+  wine: string;
+  line: string;
+}
+
+export interface MemoryItem {
+  img: string;
+  caption: string;
+}
+
+export interface CountdownItem {
+  label: string;
+  date: string;
+}
+
+export interface VirtualGiftItem {
+  type: VirtualGiftType;
+  note: string;
+}
+
+export interface PromiseItem {
+  text: string;
+  targetDate?: string;
+}
+
+export interface LoveList {
+  traits: string[];
+  outfits: string[];
+  habits: string[];
+}
+
+export interface PartnerReply {
+  thoughts: string;
+  betterAnswer: string;
+  updatedAt: number;
+}
+
+export interface CardPayload {
+  /** Template key */
+  k: TemplateKey;
+  /** Occasion label (e.g., Anniversary, Birthday, Miss You, Proposal) */
+  oc?: string;
+  /** Recipient name */
+  t: string;
+  /** Sender name */
+  f: string;
+  /** Personal message */
+  m: string;
+  /** Sender persona ('b' = boy, 'g' = girl) */
+  s: SenderPersona;
+  /** Short unique ID */
+  i: string;
+  /** Visual theme */
+  th?: CardTheme;
+  /** Extracted palette when Couple Photo is used as theme */
+  pal?: CouplePhotoPalette;
+  /** Language mode */
+  lg?: LanguageMode;
+  /** Main couple photo / Polaroid data URL */
+  p?: string;
+  /** Optional secret passcode / answer */
+  pc?: string;
+  /** Optional secret passcode hint / question */
+  pq?: string;
+  /** Whether cozy sound/music is enabled */
+  mu?: boolean;
+  /** Feature 2: Days together start date (YYYY-MM-DD) */
+  ts?: string;
+  /** Feature 2: Special upcoming countdowns */
+  cd?: CountdownItem[];
+  /** Feature 3: Favorite memories (photos + captions) */
+  mem?: MemoryItem[];
+  /** Feature 4: Virtual gifts */
+  gf?: VirtualGiftItem[];
+  /** Feature 5: Proposal section */
+  pr?: { enabled: boolean; message: string };
+  /** Feature 6: Things I love about you */
+  ll?: LoveList;
+  /** Feature 7: Promises with optional countdown dates */
+  pm?: PromiseItem[];
+  /** Feature 8: Love poem */
+  po?: string;
+  /** Feature 9: Partner prompt (e.g., "How can I be better for you?") */
+  pp?: string;
+  /** Feature 9: Partner's side reply (if opened from a reply link) */
+  rep?: PartnerReply;
+}
+
+export interface SavedCardEntry {
+  id: string;
+  url: string;
+  createdAt: number;
+  payload: CardPayload;
+}

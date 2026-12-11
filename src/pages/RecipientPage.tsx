@@ -1,0 +1,298 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
+import { Volume2, VolumeX } from 'lucide-react';
+import { ConfettiBurst, PersonaAvatar } from '../components/Illustrations';
+import { CoupleKeepsakeHub } from '../components/CoupleKeepsakeHub';
+import { FloatingDoodlesLayer } from '../components/Doodles';
+import { LetterReveal } from '../components/LetterReveal';
+import { WaxSealEnvelope } from '../components/WaxSealEnvelope';
+import {
+  BdayGame,
+  CheerGame,
+  LoveGame,
+  MissGame,
+  SorryGame,
+  ThanksGame,
+} from '../components/games/MiniGames';
+import { getTemplateByKey, THEMES } from '../data/templates';
+import type { TemplateKey } from '../types/card';
+import { decodePayload } from '../utils/codec';
+import { sound } from '../utils/sound';
+
+type ScreenStep = 'envelope' | 'game' | 'letter' | 'ending';
+
+interface RecipientPageProps {
+  forcedTemplate?: TemplateKey;
+}
+
+export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
+  const { templateParam } = useParams<{ templateParam: string }>();
+  const location = useLocation();
+
+  const fallbackKey = (forcedTemplate ?? templateParam ?? 'sorry') as TemplateKey;
+  const payload = useMemo(
+    () => decodePayload(location.hash, fallbackKey),
+    [location.hash, fallbackKey]
+  );
+
+  const tpl = getTemplateByKey(payload.k);
+  const lang = payload.lg ?? 'hinglish';
+  const baseTheme = THEMES[payload.th ?? 'parchment'] ?? THEMES.parchment;
+  const themeTokens =
+    payload.th === 'photo' && payload.pal
+      ? { ...baseTheme, ...payload.pal, isDark: false }
+      : baseTheme;
+
+  const [step, setStep] = useState<ScreenStep>('envelope');
+  const [muted, setMuted] = useState(!(payload.mu ?? true));
+  const [noClicks, setNoClicks] = useState(0);
+  const [confetti, setConfetti] = useState(false);
+
+  useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]');
+    const prev = robots?.getAttribute('content') || 'index, follow';
+    robots?.setAttribute('content', 'noindex, nofollow');
+    return () => {
+      robots?.setAttribute('content', prev);
+    };
+  }, []);
+
+  useEffect(() => {
+    sound.setMuted(muted);
+    return () => {
+      sound.stopAmbient();
+    };
+  }, [muted]);
+
+  const handleOpenEnvelope = () => {
+    if (!muted) {
+      sound.startAmbient();
+    }
+    setStep('game');
+  };
+
+  const handleFinishLetter = () => {
+    sound.playCelebration();
+    setConfetti(true);
+    setStep('ending');
+  };
+
+  const stepIndex = step === 'envelope' ? 0 : step === 'game' ? 1 : step === 'letter' ? 2 : 3;
+
+  const renderGame = () => {
+    const props = {
+      toName: payload.t,
+      fromName: payload.f,
+      persona: payload.s,
+      lang,
+      onComplete: () => setStep('letter'),
+    };
+    switch (payload.k) {
+      case 'sorry':
+        return <SorryGame {...props} />;
+      case 'miss':
+        return <MissGame {...props} />;
+      case 'thanks':
+        return <ThanksGame {...props} />;
+      case 'bday':
+        return <BdayGame {...props} />;
+      case 'love':
+        return <LoveGame {...props} />;
+      case 'cheer':
+        return <CheerGame {...props} />;
+    }
+  };
+
+  const themeStyle = {
+    '--bg': themeTokens.bg,
+    '--card': themeTokens.card,
+    '--ink': themeTokens.ink,
+    '--mute': themeTokens.mute,
+    '--wine': themeTokens.wine,
+    '--line': themeTokens.line,
+  } as React.CSSProperties;
+
+  return (
+    <div className={`recipient-stage ${themeTokens.isDark ? 'dark-stage' : ''}`} style={themeStyle}>
+      {payload.th === 'photo' && payload.p && (
+        <div
+          className="photo-theme-backdrop"
+          style={{ backgroundImage: `url(${payload.p})` }}
+          aria-hidden="true"
+        />
+      )}
+      <FloatingDoodlesLayer />
+      <ConfettiBurst active={confetti} />
+
+      {/* Top Progress + Sound Control */}
+      <div className="stage-top">
+        <div className="step-bars" aria-label="Progress">
+          {[0, 1, 2, 3].map((i) => (
+            <span key={i} className={`step-bar ${i <= stepIndex ? 'active' : ''}`} />
+          ))}
+        </div>
+
+        <button
+          type="button"
+          className="sound-toggle"
+          onClick={() => {
+            const next = !muted;
+            setMuted(next);
+            sound.setMuted(next);
+            if (!next && step !== 'envelope') sound.startAmbient();
+          }}
+          aria-label={muted ? 'Unmute sound' : 'Mute sound'}
+        >
+          {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+        </button>
+      </div>
+
+      {/* Screen Container */}
+      <main className="stage-main">
+        {step === 'envelope' && (
+          <WaxSealEnvelope
+            toName={payload.t}
+            fromName={payload.f}
+            headline={tpl.envelopeTitle[lang]}
+            subline={tpl.envelopeSubtitle[lang]}
+            lang={lang}
+            passcode={payload.pc}
+            passcodeHint={payload.pq}
+            onOpen={handleOpenEnvelope}
+          />
+        )}
+
+        {step === 'game' && renderGame()}
+
+        {step === 'letter' && (
+          <LetterReveal
+            toName={payload.t}
+            fromName={payload.f}
+            message={payload.m}
+            persona={payload.s}
+            photoDataUrl={payload.p}
+            lang={lang}
+            onContinue={() => {
+              if (payload.k === 'sorry') {
+                setStep('ending');
+              } else {
+                handleFinishLetter();
+              }
+            }}
+            continueLabel={
+              payload.k === 'sorry'
+                ? lang === 'hinglish'
+                  ? 'Aage chalo →'
+                  : 'Continue →'
+                : lang === 'hinglish'
+                ? 'Surprise dekho ✨'
+                : 'See Final Surprise ✨'
+            }
+          />
+        )}
+
+        {step === 'ending' && (
+          <div className="ending-card">
+            {payload.k === 'sorry' && !confetti ? (
+              <>
+                <PersonaAvatar
+                  persona={payload.s}
+                  mood={noClicks > 0 ? 'sorry' : 'happy'}
+                  size={84}
+                />
+                <h2 className="game-title">
+                  {noClicks === 0
+                    ? lang === 'hinglish'
+                      ? 'To… maaf kiya? 🥺'
+                      : 'So… am I forgiven? 🥺'
+                    : noClicks === 1
+                    ? lang === 'hinglish'
+                      ? `${payload.f} ka mood off 🥺`
+                      : `${payload.f} is getting sad 🥺`
+                    : lang === 'hinglish'
+                    ? 'Pakka nahi maanoge? 🥺'
+                    : 'Pretty please? 🥺'}
+                </h2>
+                <div className="ending-yes-no">
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => {
+                      sound.playCelebration();
+                      setConfetti(true);
+                    }}
+                  >
+                    {lang === 'hinglish' ? 'Haan 🤍' : 'Yes 🤍'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn outline"
+                    onClick={() => {
+                      sound.playTap();
+                      setNoClicks((n) => n + 1);
+                    }}
+                  >
+                    {lang === 'hinglish' ? 'Nahi 😤' : 'No 😤'}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="cert-stamp">
+                  {payload.k === 'sorry'
+                    ? 'MAAF ✓'
+                    : payload.k === 'bday'
+                    ? 'BIRTHDAY VIP 🎂'
+                    : payload.k === 'thanks'
+                    ? 'BEST HUMAN 🏆'
+                    : 'DIL SE 💌'}
+                </div>
+                <PersonaAvatar persona={payload.s} mood="love" size={82} />
+                <h2 className="game-title">
+                  {payload.k === 'sorry'
+                    ? lang === 'hinglish'
+                      ? `${payload.f} ko maaf kiya gaya!`
+                      : `${payload.f} is officially forgiven!`
+                    : lang === 'hinglish'
+                    ? `${payload.t} & ${payload.f} ✨`
+                    : `Made for ${payload.t} & ${payload.f} ✨`}
+                </h2>
+                <p className="game-sub">
+                  {payload.k === 'sorry'
+                    ? lang === 'hinglish'
+                      ? '…is baar 😌 Agli baar double chocolate lagegi!'
+                      : '…this time 😌 Next time costs double chocolate!'
+                    : lang === 'hinglish'
+                    ? 'Ye moment hamesha yaad rahega 🤍'
+                    : 'A little digital keepsake to keep forever 🤍'}
+                </p>
+
+                <div className="ending-ctas">
+                  <Link to="/" className="btn primary full link-btn">
+                    {lang === 'hinglish' ? 'Reply / Apna Card Banao 💌' : 'Send a Reply / Create Yours 💌'}
+                  </Link>
+                  <button
+                    type="button"
+                    className="btn soft full"
+                    onClick={() => {
+                      setConfetti(false);
+                      setNoClicks(0);
+                      setStep('envelope');
+                    }}
+                  >
+                    {lang === 'hinglish' ? 'Dobara Khelo 🔁' : 'Replay Experience 🔁'}
+                  </button>
+                </div>
+
+                <CoupleKeepsakeHub
+                  payload={payload}
+                  onCelebrate={() => setConfetti(true)}
+                />
+              </>
+            )}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};

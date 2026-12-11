@@ -1,0 +1,40 @@
+import React from 'react';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AdminPage } from './pages/AdminPage';
+import { CreatorPage } from './pages/CreatorPage';
+import {
+  AboutPage,
+  ContactPage,
+  PricingPage,
+  PrivacyPolicyPage,
+  RefundPolicyPage,
+  TermsPage,
+} from './pages/LegalPages';
+import { RecipientPage } from './pages/RecipientPage';
+
+export const App: React.FC = () => {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<CreatorPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/refund-policy" element={<RefundPolicyPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/admin" element={<AdminPage />} />
+        <Route path="/sorry/*" element={<RecipientPage forcedTemplate="sorry" />} />
+        <Route path="/miss/*" element={<RecipientPage forcedTemplate="miss" />} />
+        <Route path="/thanks/*" element={<RecipientPage forcedTemplate="thanks" />} />
+        <Route path="/bday/*" element={<RecipientPage forcedTemplate="bday" />} />
+        <Route path="/love/*" element={<RecipientPage forcedTemplate="love" />} />
+        <Route path="/cheer/*" element={<RecipientPage forcedTemplate="cheer" />} />
+        <Route path="/:templateParam/*" element={<RecipientPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+};
+
+export default App;

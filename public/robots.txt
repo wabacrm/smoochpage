@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /about
+Allow: /pricing
+Allow: /privacy-policy
+Allow: /terms
+Allow: /refund-policy
+Allow: /contact
+Disallow: /admin
+Disallow: /sorry
+Disallow: /miss
+Disallow: /thanks
+Disallow: /bday
+Disallow: /love
+Disallow: /cheer
+
+Sitemap: https://smoochpage.store/sitemap.xml

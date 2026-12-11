@@ -1,0 +1,268 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
+import { SiteFooter } from '../components/SiteFooter';
+
+const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
+  title,
+  subtitle,
+  children,
+}) => (
+  <div className="studio-shell">
+    <div className="wrap legal-wrap">
+      <div className="legal-top-nav">
+        <Link to="/" className="back-pill">
+          <ArrowLeft size={15} />
+          <span>Back to SmoochPage</span>
+        </Link>
+        <span className="brand-pill">
+          <span className="brand-dot" />
+          <span>smoochpage.store</span>
+        </span>
+      </div>
+
+      <article className="legal-card">
+        <h1>{title}</h1>
+        <p className="legal-sub">{subtitle}</p>
+        <div className="legal-body">{children}</div>
+      </article>
+
+      <SiteFooter />
+    </div>
+  </div>
+);
+
+export const AboutPage: React.FC = () => (
+  <PageShell
+    title="About SmoochPage"
+    subtitle="Interactive mini-game greeting cards & private couple keepsakes — smoochpage.store"
+  >
+    <p>
+      <strong>SmoochPage Studio</strong> (operated at <code>smoochpage.store</code>) builds playful,
+      mobile-first interactive greeting cards and digital couple keepsakes. Instead of sending a
+      plain text message, senders create personalized mini-game experiences—wax-seal envelopes,
+      apology missions, birthday candle challenges, memory Polaroids, virtual gifts, and love poems.
+    </p>
+    <h3>Our Mission</h3>
+    <p>
+      We believe digital expressions of care should feel warm, tactile, and private. Every card
+      created on SmoochPage is delivered instantaneously via a unique shareable link or QR code.
+    </p>
+    <h3>Key Capabilities</h3>
+    <ul>
+      <li>6+ interactive mini-game card templates in Hinglish and English.</li>
+      <li>Couple Keepsake Builder with live Days Together timer, countdowns, and promises.</li>
+      <li>Couple Photo theme extraction, custom Polaroid memories, and AI Poem Helper.</li>
+      <li>Privacy-first architecture: private links are hidden from search engines.</li>
+    </ul>
+  </PageShell>
+);
+
+export const PricingPage: React.FC = () => (
+  <PageShell
+    title="Pricing & Digital Plans"
+    subtitle="Transparent, one-time pricing with instant digital delivery on smoochpage.store"
+  >
+    <div className="pricing-grid">
+      <div className="price-tier">
+        <div className="tier-badge">Free Forever</div>
+        <h3>Starter Card</h3>
+        <div className="tier-amt">₹0</div>
+        <ul>
+          <li>All 6 interactive mini-game templates</li>
+          <li>Wax-seal envelope & handwritten note</li>
+          <li>Days together timer & love poem helper</li>
+          <li>Instant shareable link & QR code</li>
+        </ul>
+        <Link to="/" className="btn soft full link-btn">
+          Create Free Card
+        </Link>
+      </div>
+
+      <div className="price-tier featured">
+        <div className="tier-badge pro">Most Popular</div>
+        <h3>Keepsake Pro Pass</h3>
+        <div className="tier-amt">₹49 <span>/ card</span></div>
+        <ul>
+          <li>Multi-photo Polaroid memory gallery</li>
+          <li>Couple Photo custom color theme</li>
+          <li>Custom virtual gift packs & proposal mode</li>
+          <li>Secret PIN lock & priority support</li>
+        </ul>
+        <Link to="/" className="btn primary full link-btn">
+          Start Building ✨
+        </Link>
+      </div>
+    </div>
+    <p className="legal-note">
+      <ShieldCheck size={14} /> All plans are digital-only services delivered instantaneously online.
+      No physical shipping is involved.
+    </p>
+  </PageShell>
+);
+
+export const PrivacyPolicyPage: React.FC = () => (
+  <PageShell
+    title="Privacy Policy"
+    subtitle="Last updated: December 2026 · SmoochPage Studio (smoochpage.store)"
+  >
+    <h3>1. Privacy-First Architecture</h3>
+    <p>
+      SmoochPage is designed so that your personal messages, names, dates, and compressed photos stay
+      private. Card payloads are encoded directly inside the shareable URL hash fragment (
+      <code>#m=...</code>) and stored locally in your own browser&apos;s <code>localStorage</code>{' '}
+      for convenience.
+    </p>
+    <h3>2. Search Engine Protection</h3>
+    <p>
+      Private recipient card routes and admin routes are configured with{' '}
+      <code>noindex, nofollow</code> directives and disallowed in <code>robots.txt</code> so
+      personal greeting links are not indexed by Google or other search engines.
+    </p>
+    <h3>3. Payments & Third-Party Gateways</h3>
+    <p>
+      When paid features are enabled, payments are processed securely by PCI-DSS compliant payment
+      gateway partners (such as Razorpay / Cashfree / Stripe). SmoochPage does not store your card
+      numbers, CVV, or banking credentials on our servers.
+    </p>
+    <h3>4. Data Deletion</h3>
+    <p>
+      You can delete all locally saved cards, photos, and partner replies anytime using the{' '}
+      <strong>Delete All Saved Data</strong> button in the Creator Studio or Recipient Keepsake Hub.
+      For privacy inquiries, email{' '}
+      <a href="mailto:support@smoochpage.store">support@smoochpage.store</a>.
+    </p>
+  </PageShell>
+);
+
+export const TermsPage: React.FC = () => (
+  <PageShell
+    title="Terms & Conditions"
+    subtitle="Effective: December 2026 · SmoochPage Studio (smoochpage.store)"
+  >
+    <h3>1. Acceptance of Terms</h3>
+    <p>
+      By accessing or using <strong>smoochpage.store</strong>, you agree to be bound by these Terms
+      and Conditions.
+    </p>
+    <h3>2. Digital Service & Acceptable Use</h3>
+    <p>
+      SmoochPage provides an online interactive greeting card generator. You agree not to use the
+      platform to transmit unlawful, harassing, defamatory, or infringing content. You retain full
+      ownership of the text and photographs you include in your cards.
+    </p>
+    <h3>3. Pricing & Payments</h3>
+    <p>
+      Prices for optional Pro features are displayed clearly in Indian Rupees (INR) or applicable
+      currency prior to checkout. Access to digital features is granted immediately upon payment
+      confirmation.
+    </p>
+    <h3>4. Limitation of Liability</h3>
+    <p>
+      SmoochPage Studio provides the service on an &quot;as-is&quot; basis and is not liable for
+      lost URLs if browser storage is cleared by the user.
+    </p>
+  </PageShell>
+);
+
+export const RefundPolicyPage: React.FC = () => (
+  <PageShell
+    title="Refund & Cancellation Policy"
+    subtitle="Fair & transparent digital goods policy · smoochpage.store"
+  >
+    <h3>1. Digital Products & Instant Delivery</h3>
+    <p>
+      Because SmoochPage provides instant digital interactive cards and customization passes,
+      orders once delivered/unlocked cannot be &quot;returned&quot; in the traditional physical sense.
+    </p>
+    <h3>2. Eligible Refunds</h3>
+    <p>We gladly provide a full 100% refund within 7 days of purchase if:</p>
+    <ul>
+      <li>You were charged multiple times due to a payment gateway or network glitch.</li>
+      <li>Payment was deducted from your account, but the Pro feature did not unlock.</li>
+      <li>A verified technical defect prevented you from generating or opening your card.</li>
+    </ul>
+    <h3>3. How to Request a Refund</h3>
+    <p>
+      Email <a href="mailto:support@smoochpage.store">support@smoochpage.store</a> with your
+      transaction ID and date of purchase. Approved refunds are processed back to the original
+      payment method within 5–7 business days.
+    </p>
+  </PageShell>
+);
+
+export const ContactPage: React.FC = () => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [msg, setMsg] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim() || !msg.trim()) return;
+    setSent(true);
+  };
+
+  return (
+    <PageShell
+      title="Contact Us"
+      subtitle="Need help with a card, payment, or custom request? We're here!"
+    >
+      <div className="contact-info-box">
+        <div>
+          <strong>Business Name:</strong> SmoochPage Studio
+        </div>
+        <div>
+          <strong>Website:</strong> https://smoochpage.store
+        </div>
+        <div>
+          <strong>Support Email:</strong>{' '}
+          <a href="mailto:support@smoochpage.store">support@smoochpage.store</a>
+        </div>
+        <div>
+          <strong>Response Time:</strong> Within 24–48 business hours
+        </div>
+      </div>
+
+      {sent ? (
+        <div className="contact-success">
+          <CheckCircle2 size={28} />
+          <h3>Message Received!</h3>
+          <p>
+            Thanks {name}! Please also feel free to email{' '}
+            <a href="mailto:support@smoochpage.store">support@smoochpage.store</a> for urgent billing
+            queries.
+          </p>
+        </div>
+      ) : (
+        <form className="contact-form" onSubmit={handleSubmit}>
+          <input
+            type="text"
+            required
+            placeholder="Your Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <input
+            type="email"
+            required
+            placeholder="Your Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <textarea
+            rows={4}
+            required
+            placeholder="How can we help you?"
+            value={msg}
+            onChange={(e) => setMsg(e.target.value)}
+          />
+          <button type="submit" className="btn primary full">
+            <Mail size={16} />
+            <span>Send Message</span>
+          </button>
+        </form>
+      )}
+    </PageShell>
+  );
+};
