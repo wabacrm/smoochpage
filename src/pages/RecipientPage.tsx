@@ -15,8 +15,8 @@ import {
   ThanksGame,
 } from '../components/games/MiniGames';
 import { getTemplateByKey, THEMES } from '../data/templates';
-import type { TemplateKey } from '../types/card';
-import { decodePayload } from '../utils/codec';
+import type { CardPayload, TemplateKey } from '../types/card';
+import { decodePayload, extractCardIdFromHash, fetchCardFromServer } from '../utils/codec';
 import { sound } from '../utils/sound';
 
 type ScreenStep = 'envelope' | 'game' | 'letter' | 'ending';
@@ -30,9 +30,31 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
   const location = useLocation();
 
   const fallbackKey = (forcedTemplate ?? templateParam ?? 'sorry') as TemplateKey;
+  const serverId = useMemo(() => extractCardIdFromHash(location.hash), [location.hash]);
+  const [serverPayload, setServerPayload] = useState<CardPayload | null>(null);
+  const [loadingServer, setLoadingServer] = useState(Boolean(serverId));
+
+  useEffect(() => {
+    if (!serverId) {
+      setLoadingServer(false);
+      return;
+    }
+    let cancelled = false;
+    setLoadingServer(true);
+    fetchCardFromServer(serverId, fallbackKey).then((res) => {
+      if (!cancelled) {
+        if (res) setServerPayload(res);
+        setLoadingServer(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [serverId, fallbackKey]);
+
   const payload = useMemo(
-    () => decodePayload(location.hash, fallbackKey),
-    [location.hash, fallbackKey]
+    () => serverPayload ?? decodePayload(location.hash, fallbackKey),
+    [serverPayload, location.hash, fallbackKey]
   );
 
   const tpl = getTemplateByKey(payload.k);
@@ -149,7 +171,14 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
 
       {/* Screen Container */}
       <main className="stage-main">
-        {step === 'envelope' && (
+        {loadingServer ? (
+          <div className="game-card">
+            <h2 className="game-title">Opening your surprise… 💌</h2>
+            <p className="game-sub">Unsealing your private card…</p>
+          </div>
+        ) : (
+          <>
+            {step === 'envelope' && (
           <WaxSealEnvelope
             toName={payload.t}
             fromName={payload.f}
@@ -291,6 +320,8 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
               </>
             )}
           </div>
+        )}
+          </>
         )}
       </main>
     </div>

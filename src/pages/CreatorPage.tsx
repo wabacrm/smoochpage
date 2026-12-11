@@ -39,7 +39,7 @@ import type {
   TemplateKey,
   VirtualGiftItem,
 } from '../types/card';
-import { buildShareUrl, compressImageToDataUrl, generateShortId } from '../utils/codec';
+import { buildSmartShareUrl, compressImageToDataUrl, generateShortId } from '../utils/codec';
 import { extractPaletteFromImage } from '../utils/palette';
 import { sound } from '../utils/sound';
 
@@ -90,6 +90,7 @@ export const CreatorPage: React.FC = () => {
 
   // Output & Modals
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
@@ -143,9 +144,10 @@ export const CreatorPage: React.FC = () => {
     }
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
     sound.playTap();
     setValidationError(null);
+    setGenerating(true);
 
     const finalTo = toName.trim() || 'Boo Boo';
     const finalFrom = fromName.trim() || 'Buggu';
@@ -194,7 +196,8 @@ export const CreatorPage: React.FC = () => {
       ...(partnerPrompt.trim() ? { pp: partnerPrompt.trim() } : {}),
     };
 
-    const url = buildShareUrl(payload);
+    const url = await buildSmartShareUrl(payload);
+    setGenerating(false);
     setGeneratedUrl(url);
     setCopied(false);
 
@@ -726,8 +729,14 @@ export const CreatorPage: React.FC = () => {
             {validationError && <p className="pin-err-msg">{validationError}</p>}
 
             {/* Primary CTA */}
-            <button type="button" className="btn primary full big-cta" onClick={handleGenerate}>
-              {lang === 'hinglish' ? 'Link banao 💌' : 'Create Magic Link 💌'}
+            <button type="button" className="btn primary full big-cta" onClick={handleGenerate} disabled={generating}>
+              {generating
+                ? lang === 'hinglish'
+                  ? 'Short link ban raha hai... ✨'
+                  : 'Creating short link... ✨'
+                : lang === 'hinglish'
+                ? 'Link banao 💌'
+                : 'Create Magic Link 💌'}
             </button>
           </div>
         </section>

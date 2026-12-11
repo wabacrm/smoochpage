@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Lock, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import type { CardPayload, PartnerReply } from '../types/card';
-import { buildShareUrl } from '../utils/codec';
+import { buildSmartShareUrl, generateShortId } from '../utils/codec';
 import { sound } from '../utils/sound';
 import { ProposalCartoonSVG, VirtualGiftCard } from './Doodles';
 
@@ -61,15 +61,15 @@ export const CoupleKeepsakeHub: React.FC<CoupleKeepsakeHubProps> = ({ payload, o
     return { days, hours, mins, secs };
   })();
 
-  const handleSavePartnerSide = () => {
+  const handleSavePartnerSide = async () => {
     const rep: PartnerReply = {
       thoughts: partnerThoughts.trim(),
       betterAnswer: betterAnswer.trim(),
       updatedAt: Date.now(),
     };
     localStorage.setItem(storageKey, JSON.stringify(rep));
-    const updatedPayload: CardPayload = { ...payload, rep };
-    const url = buildShareUrl(updatedPayload);
+    const updatedPayload: CardPayload = { ...payload, i: generateShortId(), rep };
+    const url = await buildSmartShareUrl(updatedPayload);
     setReplyLink(url);
     sound.playCelebration();
     onCelebrate();

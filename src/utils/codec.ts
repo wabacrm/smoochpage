@@ -34,8 +34,64 @@ export function generateShortId(): string {
 }
 
 export function encodePayload(payload: CardPayload): string {
-  const json = JSON.stringify(payload);
+  const compact: Record<string, unknown> = { ...payload };
+  if (compact.th === 'parchment') delete compact.th;
+  if (compact.lg === 'hinglish') delete compact.lg;
+  if (compact.mu === true) delete compact.mu;
+  if (!compact.oc) delete compact.oc;
+  const json = JSON.stringify(compact);
   return LZString.compressToEncodedURIComponent(json);
+}
+
+export function extractCardIdFromHash(hash: string): string | null {
+  const clean = hash.replace(/^#/, '');
+  const match = clean.match(/^c=([a-z0-9]{5,12})$/);
+  return match ? match[1] : null;
+}
+
+export async function fetchCardFromServer(
+  id: string,
+  fallbackTemplate: TemplateKey = 'sorry'
+): Promise<CardPayload | null> {
+  try {
+    const res = await fetch(`/api/card.php?id=${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const parsed = (await res.json()) as CardPayload;
+    if (parsed && parsed.k) {
+      return sanitizePayload(parsed, fallbackTemplate);
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export async function buildSmartShareUrl(
+  payload: CardPayload,
+  origin = window.location.origin
+): Promise<string> {
+  try {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 3500);
+    const res = await fetch('/api/card.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+    window.clearTimeout(timer);
+    if (res.ok) {
+      const data = (await res.json()) as { id?: string; ok?: boolean };
+      if (data.ok && data.id) {
+        return `${origin}/${payload.k}/#c=${data.id}`;
+      }
+    }
+  } catch {
+    // Fallback to URL-encoded payload (e.g. local Vite dev without PHP)
+  }
+  return buildShareUrl(payload, origin);
 }
 
 export function decodePayload(hashOrParam: string, fallbackTemplate: TemplateKey = 'sorry'): CardPayload {
