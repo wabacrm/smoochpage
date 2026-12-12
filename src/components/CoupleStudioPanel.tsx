@@ -94,7 +94,7 @@ export const CoupleStudioPanel: React.FC<CoupleStudioPanelProps> = ({
   setPartnerPrompt,
   onClearAllData,
 }) => {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const [cdLabel, setCdLabel] = useState('');
   const [cdDate, setCdDate] = useState('');
   const [memCaption, setMemCaption] = useState('');

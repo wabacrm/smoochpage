@@ -69,7 +69,7 @@ export const CreatorPage: React.FC = () => {
   const [activePresetIdx, setActivePresetIdx] = useState<number | null>(null);
 
   // Advanced customization
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(true);
   const [theme, setTheme] = useState<CardTheme>('parchment');
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoPalette, setPhotoPalette] = useState<CouplePhotoPalette | undefined>(undefined);
