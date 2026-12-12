@@ -95,9 +95,6 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
   }, [muted]);
 
   const handleOpenEnvelope = () => {
-    if (!muted) {
-      sound.startAmbient();
-    }
     setStep('game');
   };
 
@@ -179,7 +176,6 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
             const next = !muted;
             setMuted(next);
             sound.setMuted(next);
-            if (!next && step !== 'envelope') sound.startAmbient();
           }}
           aria-label={muted ? 'Unmute sound' : 'Mute sound'}
         >

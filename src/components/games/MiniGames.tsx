@@ -22,7 +22,7 @@ export const SorryGame: React.FC<GameProps> = ({ toName, fromName, persona, lang
   const treats = [
     { icon: '🍫', label: lang === 'hinglish' ? 'Dairy Milk Silk' : 'Favorite Chocolate', msg: '-25% gussa!' },
     { icon: '🥟', label: lang === 'hinglish' ? 'Teekhe Golgappe' : 'Crispy Treats', msg: '-25% gussa!' },
-    { icon: '🎵', label: lang === 'hinglish' ? 'Sorry wala gaana' : 'Your fav song', msg: '-25% gussa!' },
+    { icon: '💐', label: lang === 'hinglish' ? 'Pyaara sa rose' : 'Fresh flowers', msg: '-25% gussa!' },
     { icon: '🍦', label: lang === 'hinglish' ? 'Double Scoop' : 'Ice Cream Date', msg: '0% gussa! 🤍' },
   ];
 

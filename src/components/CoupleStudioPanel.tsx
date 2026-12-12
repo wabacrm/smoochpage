@@ -41,8 +41,6 @@ interface CoupleStudioPanelProps {
   setMemories: React.Dispatch<React.SetStateAction<MemoryItem[]>>;
   photoBooth: boolean;
   setPhotoBooth: (v: boolean) => void;
-  songUrl: string;
-  setSongUrl: (v: string) => void;
   gifts: VirtualGiftItem[];
   setGifts: React.Dispatch<React.SetStateAction<VirtualGiftItem[]>>;
   proposalEnabled: boolean;
@@ -76,8 +74,6 @@ export const CoupleStudioPanel: React.FC<CoupleStudioPanelProps> = ({
   setMemories,
   photoBooth,
   setPhotoBooth,
-  songUrl,
-  setSongUrl,
   gifts,
   setGifts,
   proposalEnabled,
@@ -284,19 +280,6 @@ export const CoupleStudioPanel: React.FC<CoupleStudioPanelProps> = ({
                 </div>
               </>
             )}
-          </div>
-
-          {/* Dedicated Song Link */}
-          <div className="adv-row">
-            <div className="adv-lbl">
-              <span>🎵 {lang === 'hinglish' ? 'Our Song Link (Spotify / YouTube)' : 'Our Song Link (Spotify / YouTube)'}</span>
-            </div>
-            <input
-              type="url"
-              placeholder="https://open.spotify.com/track/..."
-              value={songUrl}
-              onChange={(e) => setSongUrl(e.target.value)}
-            />
           </div>
 
           {/* 4. Virtual Gifts */}

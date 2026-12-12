@@ -84,7 +84,7 @@ export const TEMPLATES: TemplateConfig[] = [
         'Aaj kuch zyada hi miss kar raha hoon tumhe. Video call karein? 🥺',
       ],
       english: [
-        'Every little song and quiet moment reminds me of you. Can’t wait to see you soon 🫂',
+        'Every quiet moment and sunset reminds me of you. Can’t wait to see you soon 🫂',
         'No matter the miles between us, my heart is always right next to yours 💖',
         'Missing you a little extra today. Let’s catch up tonight? 🥺',
       ],

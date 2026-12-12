@@ -10,7 +10,6 @@ import {
   History,
   Lock,
   Mail,
-  Music,
   Palette,
   QrCode,
   Search,
@@ -76,7 +75,6 @@ export const CreatorPage: React.FC = () => {
   const [photoLoading, setPhotoLoading] = useState(false);
   const [passcode, setPasscode] = useState('');
   const [passcodeHint, setPasscodeHint] = useState('');
-  const [musicEnabled, setMusicEnabled] = useState(true);
 
   // Couple Keepsake 12 Features State
   const [occasion, setOccasion] = useState('Anniversary');
@@ -84,7 +82,6 @@ export const CreatorPage: React.FC = () => {
   const [countdowns, setCountdowns] = useState<CountdownItem[]>([]);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [photoBooth, setPhotoBooth] = useState(false);
-  const [songUrl, setSongUrl] = useState('');
   const [gifts, setGifts] = useState<VirtualGiftItem[]>([]);
   const [proposalEnabled, setProposalEnabled] = useState(false);
   const [proposalMsg, setProposalMsg] = useState('');
@@ -195,14 +192,12 @@ export const CreatorPage: React.FC = () => {
       th: theme,
       ...(theme === 'photo' && photoPalette ? { pal: photoPalette } : {}),
       lg: lang,
-      mu: musicEnabled,
       ...(photoDataUrl ? { p: photoDataUrl } : {}),
       ...(passcode.trim() ? { pc: passcode.trim(), pq: passcodeHint.trim() || undefined } : {}),
       ...(togetherSince ? { ts: togetherSince } : {}),
       ...(countdowns.length > 0 ? { cd: countdowns } : {}),
       ...(memories.length > 0 ? { mem: memories } : {}),
       ...(photoBooth ? { pb: true } : {}),
-      ...(songUrl.trim() ? { song: songUrl.trim() } : {}),
       ...(gifts.length > 0 ? { gf: gifts } : {}),
       ...(proposalEnabled
         ? {
@@ -285,7 +280,6 @@ export const CreatorPage: React.FC = () => {
     setPhotoDataUrl(p.p);
     setPasscode(p.pc ?? '');
     setPasscodeHint(p.pq ?? '');
-    setMusicEnabled(p.mu ?? true);
     setGeneratedUrl(entry.url);
     setShowHistoryModal(false);
     sound.playFlip();
@@ -722,8 +716,8 @@ export const CreatorPage: React.FC = () => {
                   <Sparkles size={15} />
                   <span>
                     {lang === 'hinglish'
-                      ? 'Extra Magic (Theme, Secret Lock, Music)'
-                      : 'Extra Magic (Theme, Secret Lock, Music)'}
+                      ? 'Extra Magic (Theme & Secret Lock)'
+                      : 'Extra Magic (Theme & Secret Lock)'}
                   </span>
                 </span>
                 {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
@@ -783,23 +777,6 @@ export const CreatorPage: React.FC = () => {
                       />
                     </div>
                   </div>
-
-                  {/* Music Toggle */}
-                  <div className="adv-row inline-row">
-                    <div className="adv-lbl">
-                      <Music size={14} />
-                      <span>
-                        {lang === 'hinglish' ? 'Cozy Sound Effects & Chimes' : 'Cozy Sound Effects & Chimes'}
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      className={`mini-switch ${musicEnabled ? 'on' : ''}`}
-                      onClick={() => setMusicEnabled((v) => !v)}
-                    >
-                      {musicEnabled ? 'ON' : 'OFF'}
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
@@ -819,8 +796,6 @@ export const CreatorPage: React.FC = () => {
               setMemories={setMemories}
               photoBooth={photoBooth}
               setPhotoBooth={setPhotoBooth}
-              songUrl={songUrl}
-              setSongUrl={setSongUrl}
               gifts={gifts}
               setGifts={setGifts}
               proposalEnabled={proposalEnabled}

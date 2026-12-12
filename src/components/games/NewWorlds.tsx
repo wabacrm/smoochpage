@@ -21,7 +21,7 @@ export const LoveOSGame: React.FC<WorldProps> = ({ toName, fromName, persona, la
 
   const files = [
     { id: 'fav', icon: '📁', name: 'Why_U.txt', preview: `${toName} = My favorite human 💖` },
-    { id: 'vibe', icon: '🎵', name: 'Our_Vibe.mp3', preview: `Playing ${fromName} & ${toName}'s song ✨` },
+    { id: 'vibe', icon: '🌟', name: 'Our_Story.txt', preview: `${fromName} & ${toName} — Best Duo ✨` },
     { id: 'secret', icon: '💌', name: 'Secret_Note.doc', preview: 'Ready to read the real letter!' },
   ];
 

@@ -136,26 +136,6 @@ export const CoupleKeepsakeHub: React.FC<CoupleKeepsakeHubProps> = ({ payload, o
         </section>
       )}
 
-      {/* Dedicated Song Card */}
-      {payload.song && /^https?:\/\//i.test(payload.song) && (
-        <section className="ks-card song-card">
-          <div className="inline-row">
-            <h3 className="ks-title" style={{ margin: 0 }}>
-              🎵 {lang === 'hinglish' ? 'Humara Gaana' : 'Our Song'}
-            </h3>
-            <a
-              href={payload.song}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn primary"
-              style={{ padding: '7px 14px', fontSize: 12 }}
-            >
-              Play Song ▶
-            </a>
-          </div>
-        </section>
-      )}
-
       {/* 3. Favorite Memories (Gallery or Photo Booth Strip) */}
       {payload.mem && payload.mem.length > 0 && (
         <section className="ks-card">
