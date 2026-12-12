@@ -1,7 +1,19 @@
 import LZString from 'lz-string';
 import type { CardPayload, TemplateKey } from '../types/card';
 
-const VALID_TEMPLATES: TemplateKey[] = ['sorry', 'miss', 'thanks', 'bday', 'love', 'cheer'];
+const VALID_TEMPLATES: TemplateKey[] = [
+  'sorry',
+  'miss',
+  'thanks',
+  'bday',
+  'love',
+  'cheer',
+  'loveos',
+  'bestie',
+  'membook',
+  'diwali',
+  'dinner',
+];
 
 export function isSafeImageDataUrl(url?: string): boolean {
   if (!url) return false;

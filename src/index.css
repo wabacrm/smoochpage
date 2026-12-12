@@ -2853,3 +2853,177 @@ textarea {
   background: #D3F9D8;
   color: #1E6B4B;
 }
+
+/* -------------------------------------------------------------------------- */
+/* ZuzuMade-Inspired Worlds, Try Demo, How It Works & Photo Booth             */
+/* -------------------------------------------------------------------------- */
+.how-it-works-strip {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.how-it-works-strip div {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 7px 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--mute);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.how-it-works-strip span {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--wine);
+  color: #fff;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tpl-demo-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--wine);
+  background: #FFF0F3;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #F2D2DC;
+}
+
+.photobooth-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 210px;
+  margin: 0 auto;
+  background: #2B2320;
+  padding: 12px 10px;
+  border-radius: 14px;
+}
+
+/* Love OS */
+.os-window {
+  border: 2px solid #4C6EF5;
+  padding: 0 0 20px;
+  overflow: hidden;
+}
+
+.os-window > *:not(.os-titlebar) {
+  margin-left: 16px;
+  margin-right: 16px;
+}
+
+.os-titlebar {
+  width: 100%;
+  background: #4C6EF5;
+  color: #fff;
+  padding: 8px 14px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.os-hearts-row {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+}
+
+.os-heart-btn {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  border: 2px solid #BAC8FF;
+  background: #EDF2FF;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.os-desktop-grid {
+  width: calc(100% - 32px);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.os-file-btn {
+  background: #F8F9FA;
+  border: 1.5px solid #DEE2E6;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  color: #2B2320;
+}
+
+.os-file-btn.opened {
+  background: #EDF2FF;
+  border-color: #4C6EF5;
+}
+
+.os-file-ico {
+  font-size: 24px;
+}
+
+/* Memory Book */
+.membook-page-num {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--wine);
+  background: #F3D9FA;
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
+/* Diwali Night */
+.diwali-night-card {
+  background: linear-gradient(160deg, #1E132B, #3C1E4A);
+  border-color: #FFD166;
+}
+
+.diya-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.diya-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(255, 209, 102, 0.4);
+  border-radius: 14px;
+  padding: 8px 10px;
+  font-size: 22px;
+  cursor: pointer;
+}
+
+.diya-btn.lit {
+  background: rgba(255, 209, 102, 0.25);
+  border-color: #FFD166;
+}
+
+.fireworks-banner {
+  font-size: 28px;
+  animation: giftSparkle 0.6s infinite alternate;
+}
+
+.slow-dance-emoji {
+  font-size: 46px;
+  animation: doodleFloat 1.6s ease-in-out infinite alternate;
+}

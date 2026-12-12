@@ -14,6 +14,13 @@ import {
   SorryGame,
   ThanksGame,
 } from '../components/games/MiniGames';
+import {
+  BestieBoxGame,
+  DinnerGame,
+  DiwaliGame,
+  LoveOSGame,
+  MemoryBookGame,
+} from '../components/games/NewWorlds';
 import { getTemplateByKey, THEMES } from '../data/templates';
 import type { CardPayload, TemplateKey } from '../types/card';
 import { decodePayload, extractCardIdFromHash, fetchCardFromServer } from '../utils/codec';
@@ -123,6 +130,16 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
         return <LoveGame {...props} />;
       case 'cheer':
         return <CheerGame {...props} />;
+      case 'loveos':
+        return <LoveOSGame {...props} />;
+      case 'bestie':
+        return <BestieBoxGame {...props} />;
+      case 'membook':
+        return <MemoryBookGame {...props} />;
+      case 'diwali':
+        return <DiwaliGame {...props} />;
+      case 'dinner':
+        return <DinnerGame {...props} />;
     }
   };
 

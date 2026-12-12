@@ -39,6 +39,10 @@ interface CoupleStudioPanelProps {
   setCountdowns: React.Dispatch<React.SetStateAction<CountdownItem[]>>;
   memories: MemoryItem[];
   setMemories: React.Dispatch<React.SetStateAction<MemoryItem[]>>;
+  photoBooth: boolean;
+  setPhotoBooth: (v: boolean) => void;
+  songUrl: string;
+  setSongUrl: (v: string) => void;
   gifts: VirtualGiftItem[];
   setGifts: React.Dispatch<React.SetStateAction<VirtualGiftItem[]>>;
   proposalEnabled: boolean;
@@ -70,6 +74,10 @@ export const CoupleStudioPanel: React.FC<CoupleStudioPanelProps> = ({
   setCountdowns,
   memories,
   setMemories,
+  photoBooth,
+  setPhotoBooth,
+  songUrl,
+  setSongUrl,
   gifts,
   setGifts,
   proposalEnabled,
@@ -248,22 +256,47 @@ export const CoupleStudioPanel: React.FC<CoupleStudioPanelProps> = ({
               </button>
             </div>
             {memories.length > 0 && (
-              <div className="mem-preview-strip">
-                {memories.map((m, idx) => (
-                  <div key={idx} className="mem-mini-card">
-                    <img src={m.img} alt={m.caption} />
-                    <span>{m.caption}</span>
-                    <button
-                      type="button"
-                      className="mem-del"
-                      onClick={() => setMemories((p) => p.filter((_, i) => i !== idx))}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <>
+                <div className="inline-row">
+                  <span className="small-sub-lbl">📸 Render as 4-Frame Photo Booth Strip</span>
+                  <button
+                    type="button"
+                    className={`mini-switch ${photoBooth ? 'on' : ''}`}
+                    onClick={() => setPhotoBooth(!photoBooth)}
+                  >
+                    {photoBooth ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+                <div className="mem-preview-strip">
+                  {memories.map((m, idx) => (
+                    <div key={idx} className="mem-mini-card">
+                      <img src={m.img} alt={m.caption} />
+                      <span>{m.caption}</span>
+                      <button
+                        type="button"
+                        className="mem-del"
+                        onClick={() => setMemories((p) => p.filter((_, i) => i !== idx))}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
+          </div>
+
+          {/* Dedicated Song Link */}
+          <div className="adv-row">
+            <div className="adv-lbl">
+              <span>🎵 {lang === 'hinglish' ? 'Our Song Link (Spotify / YouTube)' : 'Our Song Link (Spotify / YouTube)'}</span>
+            </div>
+            <input
+              type="url"
+              placeholder="https://open.spotify.com/track/..."
+              value={songUrl}
+              onChange={(e) => setSongUrl(e.target.value)}
+            />
           </div>
 
           {/* 4. Virtual Gifts */}

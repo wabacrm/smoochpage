@@ -242,6 +242,196 @@ export const TEMPLATES: TemplateConfig[] = [
       ],
     },
   },
+  {
+    key: 'loveos',
+    category: 'romance',
+    accent: '#5C7AEA',
+    badge: '💾',
+    title: {
+      hinglish: 'Love OS',
+      english: 'Love OS',
+    },
+    subtitle: {
+      hinglish: 'Chhota computer, dil ke folders',
+      english: 'Retro desktop full of memories',
+    },
+    envelopeTitle: {
+      hinglish: 'Love OS v1.0 💾',
+      english: 'Love OS v1.0 💾',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare naam ka ek mini computer banaya hai.',
+      english: 'built a tiny retro computer just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek cute sa Love OS computer banaya hai 💾👇',
+      english: 'I built a tiny Love OS computer full of our memories 💾👇',
+    },
+    presets: {
+      hinglish: [
+        'Har folder mein tumhari ek yaad hai — aur mera dil hamesha tumpe hi locked hai 💾💖',
+        'Floppy disk insert karo aur dekho tum mere liye kitne special ho ✨',
+        'System status: 100% in love with you, zero bugs! ❤️',
+      ],
+      english: [
+        'Every folder holds a piece of us — and my heart is permanently yours 💾💖',
+        'Boot up Love OS and open the secret files I saved for you ✨',
+        'System status: 100% smitten with you, zero bugs! ❤️',
+      ],
+    },
+  },
+  {
+    key: 'bestie',
+    category: 'celebration',
+    accent: '#F08C00',
+    badge: '👯',
+    title: {
+      hinglish: 'Best Friend',
+      english: 'Bestie Box',
+    },
+    subtitle: {
+      hinglish: 'Inside jokes & Certified Iconic',
+      english: 'Inside jokes & iconic badge',
+    },
+    envelopeTitle: {
+      hinglish: 'Bestie Surprise Box 👯',
+      english: 'Best Friend Surprise Box 👯',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek iconic box bheja hai.',
+      english: 'packed an iconic bestie box for you.',
+    },
+    waIntro: {
+      hinglish: 'Oye bestie! Tumhare liye ek Certified Iconic box bheja hai 👯👇',
+      english: 'Hey bestie! Sent you a Certified Iconic surprise box 👯👇',
+    },
+    presets: {
+      hinglish: [
+        'Duniya idhar ki udhar ho jaye, humara chaos aur inside jokes forever rahenge 👯🔥',
+        'Thank you meri har pagalpanti mein saath dene ke liye — Certified Iconic! 🏆',
+        'Chai, gossip aur endless memories — you are the best human ever! ✨',
+      ],
+      english: [
+        'No matter what happens, our inside jokes and chaos are forever 👯🔥',
+        'Thank you for being my ride-or-die through everything — Certified Iconic! 🏆',
+        'Here’s to more late-night talks and unforgettable memories! ✨',
+      ],
+    },
+  },
+  {
+    key: 'membook',
+    category: 'romance',
+    accent: '#9C36B5',
+    badge: '📖',
+    title: {
+      hinglish: 'Memory Book',
+      english: 'Memory Book',
+    },
+    subtitle: {
+      hinglish: 'Pages palat ke yaadein dekho',
+      english: 'Flip through our scrapbook',
+    },
+    envelopeTitle: {
+      hinglish: 'Humari Memory Book 📖',
+      english: 'Our Photo Memory Book 📖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne humari kahani ke pages sajaye hain.',
+      english: 'put together our favorite pages.',
+    },
+    waIntro: {
+      hinglish: 'Humari yaadon ki ek digital scrapbook banayi hai 📖👇',
+      english: 'I made a digital scrapbook of our favorite memories 📖👇',
+    },
+    presets: {
+      hinglish: [
+        'Har page pe ek nayi muskaan hai. Chalo saath mein aur pages likhte hain 📖🤍',
+        'Ye chhoti si kitaab un saare lamhon ke naam jo dil ke sabse kareeb hain ✨',
+        'Page by page, tumne meri zindagi ko sabse khoobsurat kahani bana diya 💖',
+      ],
+      english: [
+        'Every page holds a smile we shared. Here’s to writing many more chapters 📖🤍',
+        'A little keepsake book of the moments closest to my heart ✨',
+        'Page by page, you turned ordinary days into my favorite story 💖',
+      ],
+    },
+  },
+  {
+    key: 'diwali',
+    category: 'celebration',
+    accent: '#D9480F',
+    badge: '🪔',
+    title: {
+      hinglish: 'Diwali & Utsav',
+      english: 'Diwali Lights',
+    },
+    subtitle: {
+      hinglish: 'Diyas jalao, fireworks dekho',
+      english: 'Light diyas, launch fireworks',
+    },
+    envelopeTitle: {
+      hinglish: 'Shubh Diwali 🪔✨',
+      english: 'Festival of Lights 🪔✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne roshni aur khushiyan bheji hain.',
+      english: 'sent you warm diyas & fireworks.',
+    },
+    waIntro: {
+      hinglish: 'Diya jalao aur aasmaan mein fireworks dekho 🪔✨👇',
+      english: 'Light the diyas and watch the fireworks I sent you 🪔✨👇',
+    },
+    presets: {
+      hinglish: [
+        'In diyon ki tarah tumhari life hamesha roshan aur khushiyon se bhari rahe! Shubh Diwali 🪔✨',
+        'Mithai, phuljhadi aur dher saara pyaar — tumhare saath har din tyohaar hai 🎆💛',
+        'Dil se dua hai ki ye saal tumhare liye sukoon aur success leke aaye 🪔🤍',
+      ],
+      english: [
+        'May your life shine as brightly as these diyas — wishing you endless joy! 🪔✨',
+        'Warm lights, sweet treats, and fireworks just for you 🎆💛',
+        'Sending love, peace, and sparkle for a wonderful year ahead 🪔🤍',
+      ],
+    },
+  },
+  {
+    key: 'dinner',
+    category: 'romance',
+    accent: '#A61E4D',
+    badge: '🕯️',
+    title: {
+      hinglish: 'Candlelight',
+      english: 'Candlelight Date',
+    },
+    subtitle: {
+      hinglish: 'Roses, cake & slow dance',
+      english: 'Roses, cake & slow dance',
+    },
+    envelopeTitle: {
+      hinglish: 'Ek Date Tumhare Naam 🕯️',
+      english: 'A Candlelight Dinner for Two 🕯️',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne table sajayi hai sirf tumhare liye.',
+      english: 'set a romantic table just for you.',
+    },
+    waIntro: {
+      hinglish: 'Aaj raat ki candlelight date mere taraf se 🕯️🌹👇',
+      english: 'Tonight’s candlelight dinner is on me 🕯️🌹👇',
+    },
+    presets: {
+      hinglish: [
+        'Table tayyar hai, candles jal rahi hain — bas tumhari ek smile ki kami hai 🕯️🌹',
+        'Chahe door hon ya paas, aaj ki shaam sirf hum dono ke naam ✨🍷',
+        'Cake, roses aur ek slow dance — kya ye date manzoor hai? 💖',
+      ],
+      english: [
+        'The table is set and the candles are lit — all that’s missing is your smile 🕯️🌹',
+        'Near or far, tonight is all about us ✨🍷',
+        'Roses, heart cake, and a slow dance — may I have this date? 💖',
+      ],
+    },
+  },
 ];
 
 export interface ThemeTokens {

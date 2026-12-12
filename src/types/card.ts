@@ -1,4 +1,15 @@
-export type TemplateKey = 'sorry' | 'miss' | 'thanks' | 'bday' | 'love' | 'cheer';
+export type TemplateKey =
+  | 'sorry'
+  | 'miss'
+  | 'thanks'
+  | 'bday'
+  | 'love'
+  | 'cheer'
+  | 'loveos'
+  | 'bestie'
+  | 'membook'
+  | 'diwali'
+  | 'dinner';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -100,6 +111,10 @@ export interface CardPayload {
   pp?: string;
   /** Feature 9: Partner's side reply (if opened from a reply link) */
   rep?: PartnerReply;
+  /** Optional Spotify / YouTube song link */
+  song?: string;
+  /** Render memories as a 4-frame Photo Booth strip */
+  pb?: boolean;
 }
 
 export interface SavedCardEntry {

@@ -30,6 +30,11 @@ export const App: React.FC = () => {
         <Route path="/bday/*" element={<RecipientPage forcedTemplate="bday" />} />
         <Route path="/love/*" element={<RecipientPage forcedTemplate="love" />} />
         <Route path="/cheer/*" element={<RecipientPage forcedTemplate="cheer" />} />
+        <Route path="/loveos/*" element={<RecipientPage forcedTemplate="loveos" />} />
+        <Route path="/bestie/*" element={<RecipientPage forcedTemplate="bestie" />} />
+        <Route path="/membook/*" element={<RecipientPage forcedTemplate="membook" />} />
+        <Route path="/diwali/*" element={<RecipientPage forcedTemplate="diwali" />} />
+        <Route path="/dinner/*" element={<RecipientPage forcedTemplate="dinner" />} />
         <Route path="/:templateParam/*" element={<RecipientPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

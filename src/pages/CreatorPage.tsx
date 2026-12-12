@@ -83,6 +83,8 @@ export const CreatorPage: React.FC = () => {
   const [togetherSince, setTogetherSince] = useState('');
   const [countdowns, setCountdowns] = useState<CountdownItem[]>([]);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
+  const [photoBooth, setPhotoBooth] = useState(false);
+  const [songUrl, setSongUrl] = useState('');
   const [gifts, setGifts] = useState<VirtualGiftItem[]>([]);
   const [proposalEnabled, setProposalEnabled] = useState(false);
   const [proposalMsg, setProposalMsg] = useState('');
@@ -97,6 +99,7 @@ export const CreatorPage: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [previewTargetUrl, setPreviewTargetUrl] = useState<string | null>(null);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
   const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
@@ -198,6 +201,8 @@ export const CreatorPage: React.FC = () => {
       ...(togetherSince ? { ts: togetherSince } : {}),
       ...(countdowns.length > 0 ? { cd: countdowns } : {}),
       ...(memories.length > 0 ? { mem: memories } : {}),
+      ...(photoBooth ? { pb: true } : {}),
+      ...(songUrl.trim() ? { song: songUrl.trim() } : {}),
       ...(gifts.length > 0 ? { gf: gifts } : {}),
       ...(proposalEnabled
         ? {
@@ -420,6 +425,14 @@ export const CreatorPage: React.FC = () => {
               ? 'Template chuno, naam aur message likho. Unhe link milega, ek chhota sa game khelenge, aur aakhir mein tumhara message khulega ✨'
               : 'Pick a template, write your note, and attach a Polaroid or secret lock. They play a cute mini-game before your message reveals ✨'}
           </p>
+
+          {/* How It Works 4-Step Strip */}
+          <div className="how-it-works-strip">
+            <div><span>1</span> {lang === 'hinglish' ? 'World chuno' : 'Pick world'}</div>
+            <div><span>2</span> {lang === 'hinglish' ? 'Photos & note' : 'Add photos'}</div>
+            <div><span>3</span> {lang === 'hinglish' ? 'Free preview' : 'Preview free'}</div>
+            <div><span>4</span> {lang === 'hinglish' ? '1 private link' : 'Share link'}</div>
+          </div>
         </section>
 
         {/* Step 1: Template Selector */}
@@ -481,6 +494,26 @@ export const CreatorPage: React.FC = () => {
                   <div className="tpl-meta">
                     <div className="tpl-title">{tpl.title[lang]}</div>
                     <div className="tpl-sub">{tpl.subtitle[lang]}</div>
+                    <span
+                      role="button"
+                      tabIndex={0}
+                      className="tpl-demo-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sound.playTap();
+                        setPreviewTargetUrl(`${window.location.origin}/${tpl.key}/`);
+                        setShowPreviewModal(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.stopPropagation();
+                          setPreviewTargetUrl(`${window.location.origin}/${tpl.key}/`);
+                          setShowPreviewModal(true);
+                        }
+                      }}
+                    >
+                      {lang === 'hinglish' ? 'Try Demo 👀' : 'Try Demo 👀'}
+                    </span>
                   </div>
                 </button>
               );
@@ -784,6 +817,10 @@ export const CreatorPage: React.FC = () => {
               setCountdowns={setCountdowns}
               memories={memories}
               setMemories={setMemories}
+              photoBooth={photoBooth}
+              setPhotoBooth={setPhotoBooth}
+              songUrl={songUrl}
+              setSongUrl={setSongUrl}
               gifts={gifts}
               setGifts={setGifts}
               proposalEnabled={proposalEnabled}
@@ -857,7 +894,14 @@ export const CreatorPage: React.FC = () => {
               </div>
 
               <div className="out-grid-2">
-                <button type="button" className="btn soft" onClick={() => setShowPreviewModal(true)}>
+                <button
+                  type="button"
+                  className="btn soft"
+                  onClick={() => {
+                    setPreviewTargetUrl(generatedUrl);
+                    setShowPreviewModal(true);
+                  }}
+                >
                   <Smartphone size={15} />
                   <span>{lang === 'hinglish' ? 'Live Preview 👀' : 'Live Preview 👀'}</span>
                 </button>
@@ -932,7 +976,7 @@ export const CreatorPage: React.FC = () => {
       )}
 
       {/* Live Phone Preview Modal */}
-      {showPreviewModal && generatedUrl && (
+      {showPreviewModal && (previewTargetUrl || generatedUrl) && (
         <div className="modal-backdrop" onClick={() => setShowPreviewModal(false)}>
           <div className="phone-preview-shell" onClick={(e) => e.stopPropagation()}>
             <div className="phone-preview-bar">
@@ -942,7 +986,7 @@ export const CreatorPage: React.FC = () => {
               </button>
             </div>
             <iframe
-              src={generatedUrl}
+              src={previewTargetUrl || generatedUrl || ''}
               title="Card Live Preview"
               className="phone-preview-iframe"
             />

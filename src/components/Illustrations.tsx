@@ -133,6 +133,91 @@ export const TemplateThumbnail: React.FC<{ templateKey: TemplateKey }> = ({ temp
           <text x="148" y="46" fontSize="18">☀️</text>
         </svg>
       );
+    case 'loveos':
+      return (
+        <svg viewBox="0 0 200 160" className="tpl-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-loveos" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#E6EEFF" />
+              <stop offset="100%" stopColor="#C9D8FF" />
+            </linearGradient>
+          </defs>
+          <rect width="200" height="160" fill="url(#g-loveos)" />
+          <rect x="46" y="34" width="108" height="76" rx="10" fill="#FFFDF9" stroke="#4C6EF5" strokeWidth="3.5" />
+          <rect x="56" y="44" width="88" height="52" rx="5" fill="#1B192B" />
+          <rect x="74" y="110" width="52" height="14" rx="4" fill="#BAC8FF" stroke="#4C6EF5" strokeWidth="2.5" />
+          <text x="86" y="78" fontSize="24">💖</text>
+          <text x="150" y="38" fontSize="18">💾</text>
+        </svg>
+      );
+    case 'bestie':
+      return (
+        <svg viewBox="0 0 200 160" className="tpl-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-bestie" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#FFF3BF" />
+              <stop offset="100%" stopColor="#FFE066" />
+            </linearGradient>
+          </defs>
+          <rect width="200" height="160" fill="url(#g-bestie)" />
+          <rect x="52" y="32" width="96" height="96" rx="14" fill="#FFFDF9" stroke="#E67700" strokeWidth="3.5" />
+          <text x="72" y="76" fontSize="26">👯</text>
+          <rect x="64" y="92" width="72" height="22" rx="6" fill="#F08C00" />
+          <text x="71" y="107" fontSize="10" fontWeight="bold" fill="#FFF">ICONIC 🏆</text>
+        </svg>
+      );
+    case 'membook':
+      return (
+        <svg viewBox="0 0 200 160" className="tpl-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-membook" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#F3D9FA" />
+              <stop offset="100%" stopColor="#E599F7" />
+            </linearGradient>
+          </defs>
+          <rect width="200" height="160" fill="url(#g-membook)" />
+          <rect x="44" y="34" width="56" height="92" rx="6" fill="#FFFDF9" stroke="#9C36B5" strokeWidth="3" />
+          <rect x="100" y="34" width="56" height="92" rx="6" fill="#FFFDF9" stroke="#9C36B5" strokeWidth="3" />
+          <rect x="54" y="48" width="36" height="36" rx="4" fill="#F8D7EA" />
+          <text x="64" y="72" fontSize="18">📸</text>
+          <line x1="112" y1="56" x2="144" y2="56" stroke="#9C36B5" strokeWidth="3" strokeLinecap="round" />
+          <line x1="112" y1="70" x2="140" y2="70" stroke="#9C36B5" strokeWidth="3" strokeLinecap="round" />
+          <text x="118" y="108" fontSize="20">📖</text>
+        </svg>
+      );
+    case 'diwali':
+      return (
+        <svg viewBox="0 0 200 160" className="tpl-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-diwali" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#2B1B3D" />
+              <stop offset="100%" stopColor="#5A2A4A" />
+            </linearGradient>
+          </defs>
+          <rect width="200" height="160" fill="url(#g-diwali)" />
+          <text x="34" y="44" fontSize="22">🎆</text>
+          <text x="142" y="44" fontSize="22">✨</text>
+          <ellipse cx="100" cy="70" rx="8" ry="14" fill="#FFD166" />
+          <path d="M58 92 Q100 126 142 92 Q120 82 100 84 Q80 82 58 92 Z" fill="#E8590C" stroke="#FFD166" strokeWidth="3" />
+        </svg>
+      );
+    case 'dinner':
+      return (
+        <svg viewBox="0 0 200 160" className="tpl-svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="g-dinner" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stopColor="#3B1525" />
+              <stop offset="100%" stopColor="#7A2242" />
+            </linearGradient>
+          </defs>
+          <rect width="200" height="160" fill="url(#g-dinner)" />
+          <rect x="40" y="102" width="120" height="14" rx="7" fill="#FFF0F3" />
+          <rect x="95" y="66" width="10" height="36" rx="3" fill="#FFE082" />
+          <ellipse cx="100" cy="58" rx="6" ry="9" fill="#FFB703" />
+          <text x="48" y="88" fontSize="24">🌹</text>
+          <text x="128" y="88" fontSize="24">🥂</text>
+        </svg>
+      );
   }
 };
 
