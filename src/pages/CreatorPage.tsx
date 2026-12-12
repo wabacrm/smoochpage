@@ -9,6 +9,7 @@ import {
   ExternalLink,
   History,
   Lock,
+  Mail,
   Music,
   Palette,
   QrCode,
@@ -99,6 +100,10 @@ export const CreatorPage: React.FC = () => {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
   const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
+  const [announcement, setAnnouncement] = useState('');
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [emailSentMsg, setEmailSentMsg] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const [history, setHistory] = useState<SavedCardEntry[]>(() => {
@@ -129,6 +134,18 @@ export const CreatorPage: React.FC = () => {
   useEffect(() => {
     localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(history.slice(0, 20)));
   }, [history]);
+
+  useEffect(() => {
+    fetch('/api/admin.php?action=public_settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          if (d.announcement) setAnnouncement(d.announcement);
+          if (d.maintenance_mode) setMaintenanceMode(true);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -284,10 +301,54 @@ export const CreatorPage: React.FC = () => {
     sound.playTap();
   };
 
+  const handleSendCardEmail = async () => {
+    if (!generatedUrl || !recipientEmail.trim()) return;
+    setEmailSentMsg('Sending...');
+    try {
+      const res = await fetch('/api/admin.php?action=send_card_email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to_email: recipientEmail.trim(),
+          to_name: toName.trim() || 'Boo Boo',
+          from_name: fromName.trim() || 'Buggu',
+          card_url: generatedUrl,
+        }),
+      });
+      if (res.ok) {
+        setEmailSentMsg('✅ Email sent!');
+        setRecipientEmail('');
+        sound.playCelebration();
+      } else {
+        setEmailSentMsg('⚠️ Could not send email on this host');
+      }
+    } catch {
+      setEmailSentMsg('⚠️ Works on live smoochpage.store');
+    }
+  };
+
+  if (maintenanceMode) {
+    return (
+      <div className="studio-shell">
+        <div className="wrap" style={{ textAlign: 'center', paddingTop: 80 }}>
+          <div className="legal-card">
+            <h1>We&apos;ll be right back ✨</h1>
+            <p className="legal-sub">
+              SmoochPage is undergoing quick maintenance. Please check back in a few minutes!
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="studio-shell">
       <FloatingDoodlesLayer />
       <div className="wrap">
+        {announcement && (
+          <div className="top-announcement-bar">{announcement}</div>
+        )}
         {/* Top Utility Bar */}
         <header className="top-bar">
           <div className="brand-pill">
@@ -817,6 +878,20 @@ export const CreatorPage: React.FC = () => {
                   {lang === 'hinglish' ? 'Aur apps se share karo' : 'Share via other apps'}
                 </button>
               )}
+
+              <div className="email-card-row">
+                <input
+                  type="email"
+                  placeholder={lang === 'hinglish' ? 'Unka email (direct bhejne ke liye)' : 'Send card directly to email...'}
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                />
+                <button type="button" className="mini-add-btn wide" onClick={handleSendCardEmail}>
+                  <Mail size={14} />
+                  <span>Send</span>
+                </button>
+              </div>
+              {emailSentMsg && <p className="legal-sub" style={{ margin: 0, textAlign: 'center' }}>{emailSentMsg}</p>}
             </div>
           </section>
         )}

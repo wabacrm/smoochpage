@@ -97,6 +97,7 @@ export function loadRazorpayScript(): Promise<boolean> {
 
 interface CheckoutOptions {
   plan: PlanId;
+  coupon?: string;
   customerName?: string;
   customerEmail?: string;
   onSuccess: (license: ProLicense) => void;
@@ -105,6 +106,7 @@ interface CheckoutOptions {
 
 export async function startRazorpayCheckout({
   plan,
+  coupon,
   customerName,
   customerEmail,
   onSuccess,
@@ -129,7 +131,7 @@ export async function startRazorpayCheckout({
     const res = await fetch('/api/razorpay-order.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan }),
+      body: JSON.stringify({ plan, ...(coupon ? { coupon } : {}) }),
     });
     orderData = await res.json();
     if (!res.ok || !orderData.order_id || !orderData.key_id) {

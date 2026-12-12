@@ -24,11 +24,50 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(initialPlan);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; type: 'percent' | 'flat'; value: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ProLicense | null>(null);
 
   if (!open) return null;
+
+  const basePrice = PRO_PLANS[selectedPlan].priceInr;
+  const finalPrice = appliedCoupon
+    ? appliedCoupon.type === 'percent'
+      ? Math.max(1, Math.round(basePrice * (1 - appliedCoupon.value / 100)))
+      : Math.max(1, basePrice - appliedCoupon.value)
+    : basePrice;
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setCouponMsg(null);
+    try {
+      const res = await fetch('/api/admin.php?action=validate_coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
+      const data = await res.json();
+      if (res.ok && data.valid && data.coupon) {
+        setAppliedCoupon(data.coupon);
+        setCouponMsg(`✅ ${data.coupon.code} applied!`);
+        sound.playFlip();
+      } else {
+        setAppliedCoupon(null);
+        setCouponMsg('❌ Invalid coupon code');
+      }
+    } catch {
+      if (code === 'LOVE20') {
+        setAppliedCoupon({ code: 'LOVE20', type: 'percent', value: 20 });
+        setCouponMsg('✅ LOVE20 applied (20% off)!');
+      } else {
+        setCouponMsg('❌ Could not validate coupon');
+      }
+    }
+  };
 
   const handlePay = async () => {
     sound.playTap();
@@ -36,6 +75,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     setError(null);
     await startRazorpayCheckout({
       plan: selectedPlan,
+      coupon: appliedCoupon?.code,
       customerName: name.trim(),
       customerEmail: email.trim(),
       onSuccess: (license) => {
@@ -130,6 +170,19 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               />
             </div>
 
+            <div className="inline-add-row" style={{ marginBottom: 8 }}>
+              <input
+                type="text"
+                placeholder="Promo code (e.g. LOVE20)"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              />
+              <button type="button" className="mini-add-btn wide" onClick={handleApplyCoupon}>
+                Apply
+              </button>
+            </div>
+            {couponMsg && <p className="legal-sub" style={{ marginBottom: 8 }}>{couponMsg}</p>}
+
             {error && <p className="pin-err-msg" style={{ marginBottom: 8 }}>{error}</p>}
 
             <button
@@ -142,7 +195,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               <span>
                 {loading
                   ? 'Opening Razorpay...'
-                  : `Pay ₹${PRO_PLANS[selectedPlan].priceInr} via Razorpay`}
+                  : `Pay ₹${finalPrice} via Razorpay`}
               </span>
             </button>
 

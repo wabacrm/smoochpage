@@ -2768,3 +2768,88 @@ textarea {
   flex-direction: column;
   gap: 4px;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Admin Tabs, Live Banner & Email-a-Card Row                                 */
+/* -------------------------------------------------------------------------- */
+.top-announcement-bar {
+  background: linear-gradient(135deg, #C2405C, #8E2F43);
+  color: #fff;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: 14px;
+  margin-bottom: 14px;
+}
+
+.email-card-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.email-card-row input {
+  flex: 1;
+  min-width: 0;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.email-card-row .mini-add-btn {
+  gap: 5px;
+}
+
+.admin-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.admin-sub-h3 {
+  font-family: 'Baloo 2', cursive, sans-serif;
+  font-size: 16px;
+  margin: 12px 0 8px;
+}
+
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.admin-list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #FFFDF9;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-size: 12.5px;
+}
+
+.admin-row-sub {
+  font-size: 11px;
+  color: var(--mute);
+}
+
+.status-badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--line);
+  color: var(--ink);
+}
+
+.status-badge.paid {
+  background: #D3F9D8;
+  color: #1E6B4B;
+}

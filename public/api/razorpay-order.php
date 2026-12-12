@@ -24,12 +24,16 @@ if (!$keyId || !$keySecret) {
 $raw = file_get_contents('php://input');
 $body = json_decode($raw, true);
 $plan = $body['plan'] ?? 'pro_card';
+$couponCode = strtoupper(trim($body['coupon'] ?? ''));
+
+$settingsFile = __DIR__ . '/site-settings.json';
+$siteSettings = file_exists($settingsFile) ? (json_decode(file_get_contents($settingsFile), true) ?: []) : [];
 
 // Server-side authoritative pricing in paise (INR * 100)
 $plans = [
-    'pro_card' => ['amount' => 4900, 'label' => 'SmoochPage Keepsake Pro Pass (1 Card)'],
-    'couple_bundle' => ['amount' => 14900, 'label' => 'SmoochPage 5-Card Couple Pack'],
-    'lifetime_vip' => ['amount' => 29900, 'label' => 'SmoochPage Lifetime VIP Studio'],
+    'pro_card' => ['amount' => ((int)($siteSettings['pro_price_inr'] ?? 49)) * 100, 'label' => 'SmoochPage Keepsake Pro Pass (1 Card)'],
+    'couple_bundle' => ['amount' => ((int)($siteSettings['bundle_price_inr'] ?? 149)) * 100, 'label' => 'SmoochPage 5-Card Couple Pack'],
+    'lifetime_vip' => ['amount' => ((int)($siteSettings['lifetime_price_inr'] ?? 299)) * 100, 'label' => 'SmoochPage Lifetime VIP Studio'],
 ];
 
 if (!isset($plans[$plan])) {
@@ -37,6 +41,21 @@ if (!isset($plans[$plan])) {
 }
 
 $amount = $plans[$plan]['amount'];
+
+// Apply valid coupon discount if provided
+if ($couponCode && !empty($siteSettings['coupons'])) {
+    foreach ($siteSettings['coupons'] as $c) {
+        if (strtoupper($c['code'] ?? '') === $couponCode) {
+            if (($c['type'] ?? '') === 'percent') {
+                $amount = (int)round($amount * (1 - ((int)$c['value'] / 100)));
+            } else {
+                $amount = $amount - ((int)$c['value'] * 100);
+            }
+            $amount = max(100, $amount); // Razorpay minimum 1 INR (100 paise)
+            break;
+        }
+    }
+}
 $receipt = 'smp_' . substr(bin2hex(random_bytes(6)), 0, 12);
 
 $ch = curl_init('https://api.razorpay.com/v1/orders');
