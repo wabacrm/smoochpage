@@ -22,6 +22,7 @@ import {
 import { PersonaAvatar, TemplateThumbnail } from '../components/Illustrations';
 import { CoupleStudioPanel } from '../components/CoupleStudioPanel';
 import { FloatingDoodlesLayer } from '../components/Doodles';
+import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { SiteFooter } from '../components/SiteFooter';
 import { getTemplateByKey, TEMPLATES, THEMES } from '../data/templates';
 import type {
@@ -41,6 +42,7 @@ import type {
 } from '../types/card';
 import { buildSmartShareUrl, compressImageToDataUrl, generateShortId } from '../utils/codec';
 import { extractPaletteFromImage } from '../utils/palette';
+import { getProLicense, type ProLicense } from '../utils/payment';
 import { sound } from '../utils/sound';
 
 const HISTORY_STORAGE_KEY = 'ptrexx_card_history_v1';
@@ -95,6 +97,8 @@ export const CreatorPage: React.FC = () => {
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [showProModal, setShowProModal] = useState(false);
+  const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const [history, setHistory] = useState<SavedCardEntry[]>(() => {
@@ -314,6 +318,16 @@ export const CreatorPage: React.FC = () => {
                 English
               </button>
             </div>
+
+            <button
+              type="button"
+              className={`icon-pill-btn ${proLicense ? 'pro-active-pill' : ''}`}
+              onClick={() => setShowProModal(true)}
+              title="SmoochPage Pro"
+            >
+              <Sparkles size={14} />
+              <span>{proLicense ? 'PRO ✓' : 'Pro'}</span>
+            </button>
 
             <button
               type="button"
@@ -810,6 +824,12 @@ export const CreatorPage: React.FC = () => {
         {/* Footer */}
         <SiteFooter />
       </div>
+
+      <ProUpgradeModal
+        open={showProModal}
+        onClose={() => setShowProModal(false)}
+        onUnlocked={(lic) => setProLicense(lic)}
+      />
 
       {/* QR Code Modal */}
       {showQrModal && generatedUrl && (

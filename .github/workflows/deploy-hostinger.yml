@@ -24,6 +24,18 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+      - name: Write server-side Razorpay config (from GitHub Secrets)
+        run: |
+          mkdir -p dist/api
+          cat <<'EOF' > dist/api/config.php
+          <?php
+          return [
+              'razorpay_key_id' => '${{ secrets.RAZORPAY_KEY_ID }}',
+              'razorpay_key_secret' => '${{ secrets.RAZORPAY_KEY_SECRET }}',
+              'razorpay_webhook_secret' => '${{ secrets.RAZORPAY_WEBHOOK_SECRET }}',
+          ];
+          EOF
+
       - name: Deploy dist/ to Hostinger via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:

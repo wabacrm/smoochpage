@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
 import { decodePayload } from '../utils/codec';
+import { clearProLicense, getProLicense } from '../utils/payment';
 
 const ADMIN_CONFIG_KEY = 'ptrexx_admin_config_v1';
 
@@ -275,8 +276,33 @@ export const AdminPage: React.FC = () => {
               </div>
               <p className="legal-sub" style={{ margin: 0 }}>
                 Domain: <strong>smoochpage.store</strong> · Upload contents of <code>dist/</code> to{' '}
-                <code>public_html/</code> via Hostinger hPanel File Manager.
+                <code>public_html/</code> via Hostinger hPanel File Manager or GitHub Actions.
               </p>
+              <div className="sec-checklist" style={{ marginTop: 10 }}>
+                <div>
+                  <CheckCircle2 size={14} /> Razorpay Orders API: <code>/api/razorpay-order.php</code>
+                </div>
+                <div>
+                  <CheckCircle2 size={14} /> Razorpay HMAC-SHA256 Verify: <code>/api/razorpay-verify.php</code>
+                </div>
+                <div>
+                  <CheckCircle2 size={14} /> Active Browser Pro License:{' '}
+                  <strong>{getProLicense() ? `${getProLicense()?.plan} (${getProLicense()?.paymentId})` : 'None'}</strong>
+                </div>
+              </div>
+              {getProLicense() && (
+                <button
+                  type="button"
+                  className="btn-danger-ghost"
+                  onClick={() => {
+                    clearProLicense();
+                    setSaveToast('License cleared');
+                  }}
+                >
+                  <Trash2 size={13} />
+                  <span>Reset Local Pro License</span>
+                </button>
+              )}
             </section>
           </div>
         )}

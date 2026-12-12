@@ -2607,3 +2607,164 @@ textarea {
   align-items: center;
   gap: 6px;
 }
+
+/* -------------------------------------------------------------------------- */
+/* Razorpay Pro Checkout Modal & Pricing Extras                               */
+/* -------------------------------------------------------------------------- */
+.pro-active-pill {
+  background: linear-gradient(135deg, #C2405C, #8E2F43);
+  color: #fff;
+  border-color: transparent;
+}
+
+.bundle-bar {
+  margin-top: 14px;
+  background: #FFF7F9;
+  border: 1.5px dashed #E3B3C0;
+  border-radius: 16px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bundle-bar div {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+
+.bundle-bar span {
+  font-size: 11.5px;
+  color: var(--mute);
+}
+
+.pro-checkout-modal {
+  max-width: 420px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.plan-select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.plan-opt {
+  width: 100%;
+  text-align: left;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  cursor: pointer;
+  color: var(--ink);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.plan-opt.active {
+  border: 2px solid var(--wine);
+  background: #FFF4F6;
+}
+
+.plan-opt-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.plan-opt-top > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.plan-badge-mini {
+  font-size: 10px;
+  font-weight: 700;
+  background: var(--line);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.plan-price {
+  font-family: 'Baloo 2', cursive, sans-serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--wine);
+}
+
+.plan-perks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11.5px;
+  color: var(--mute);
+}
+
+.plan-perks li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.checkout-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.checkout-inputs input {
+  width: 100%;
+  background: #FFFDF9;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 9px 10px;
+  font-size: 12.5px;
+  color: var(--ink);
+}
+
+.rzp-trust-bar {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--mute);
+}
+
+.receipt-box {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+
+.receipt-box h4 {
+  margin: 0;
+  font-family: 'Baloo 2', cursive, sans-serif;
+  font-size: 22px;
+}
+
+.receipt-meta {
+  width: 100%;
+  background: #EDF7F2;
+  border: 1px solid #B7E1CD;
+  border-radius: 12px;
+  padding: 10px;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { Volume2, VolumeX } from 'lucide-react';
+import { Volume2, VolumeX, Download } from 'lucide-react';
 import { ConfettiBurst, PersonaAvatar } from '../components/Illustrations';
 import { CoupleKeepsakeHub } from '../components/CoupleKeepsakeHub';
 import { FloatingDoodlesLayer } from '../components/Doodles';
@@ -17,6 +17,7 @@ import {
 import { getTemplateByKey, THEMES } from '../data/templates';
 import type { CardPayload, TemplateKey } from '../types/card';
 import { decodePayload, extractCardIdFromHash, fetchCardFromServer } from '../utils/codec';
+import { downloadKeepsakePng } from '../utils/snapshot';
 import { sound } from '../utils/sound';
 
 type ScreenStep = 'envelope' | 'game' | 'letter' | 'ending';
@@ -297,6 +298,17 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
                 </p>
 
                 <div className="ending-ctas">
+                  <button
+                    type="button"
+                    className="btn soft full"
+                    onClick={() => {
+                      sound.playFlip();
+                      downloadKeepsakePng(payload);
+                    }}
+                  >
+                    <Download size={15} />
+                    <span>{lang === 'hinglish' ? 'Keepsake PNG Save Karo 📸' : 'Save Keepsake Card 📸'}</span>
+                  </button>
                   <Link to="/" className="btn primary full link-btn">
                     {lang === 'hinglish' ? 'Reply / Apna Card Banao 💌' : 'Send a Reply / Create Yours 💌'}
                   </Link>

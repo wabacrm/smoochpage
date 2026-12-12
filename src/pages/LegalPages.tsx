@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
+import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { SiteFooter } from '../components/SiteFooter';
+import type { PlanId } from '../utils/payment';
 
 const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
   title,
@@ -58,48 +60,76 @@ export const AboutPage: React.FC = () => (
   </PageShell>
 );
 
-export const PricingPage: React.FC = () => (
-  <PageShell
-    title="Pricing & Digital Plans"
-    subtitle="Transparent, one-time pricing with instant digital delivery on smoochpage.store"
-  >
-    <div className="pricing-grid">
-      <div className="price-tier">
-        <div className="tier-badge">Free Forever</div>
-        <h3>Starter Card</h3>
-        <div className="tier-amt">₹0</div>
-        <ul>
-          <li>All 6 interactive mini-game templates</li>
-          <li>Wax-seal envelope & handwritten note</li>
-          <li>Days together timer & love poem helper</li>
-          <li>Instant shareable link & QR code</li>
-        </ul>
-        <Link to="/" className="btn soft full link-btn">
-          Create Free Card
-        </Link>
+export const PricingPage: React.FC = () => {
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [plan, setPlan] = useState<PlanId>('pro_card');
+
+  const openCheckout = (pid: PlanId) => {
+    setPlan(pid);
+    setCheckoutOpen(true);
+  };
+
+  return (
+    <PageShell
+      title="Pricing & Digital Plans"
+      subtitle="Transparent, one-time pricing with instant digital delivery on smoochpage.store"
+    >
+      <div className="pricing-grid">
+        <div className="price-tier">
+          <div className="tier-badge">Free Forever</div>
+          <h3>Starter Card</h3>
+          <div className="tier-amt">₹0</div>
+          <ul>
+            <li>All 6 interactive mini-game templates</li>
+            <li>Wax-seal envelope & handwritten note</li>
+            <li>Days together timer & love poem helper</li>
+            <li>Instant shareable link & QR code</li>
+          </ul>
+          <Link to="/" className="btn soft full link-btn">
+            Create Free Card
+          </Link>
+        </div>
+
+        <div className="price-tier featured">
+          <div className="tier-badge pro">Most Popular</div>
+          <h3>Keepsake Pro Pass</h3>
+          <div className="tier-amt">₹49 <span>/ card</span></div>
+          <ul>
+            <li>Multi-photo Polaroid memory gallery</li>
+            <li>Couple Photo custom color theme</li>
+            <li>Custom virtual gift packs & proposal mode</li>
+            <li>Secret PIN lock & priority support</li>
+          </ul>
+          <button type="button" className="btn primary full" onClick={() => openCheckout('pro_card')}>
+            Pay ₹49 with Razorpay ✨
+          </button>
+        </div>
       </div>
 
-      <div className="price-tier featured">
-        <div className="tier-badge pro">Most Popular</div>
-        <h3>Keepsake Pro Pass</h3>
-        <div className="tier-amt">₹49 <span>/ card</span></div>
-        <ul>
-          <li>Multi-photo Polaroid memory gallery</li>
-          <li>Couple Photo custom color theme</li>
-          <li>Custom virtual gift packs & proposal mode</li>
-          <li>Secret PIN lock & priority support</li>
-        </ul>
-        <Link to="/" className="btn primary full link-btn">
-          Start Building ✨
-        </Link>
+      <div className="bundle-bar">
+        <div>
+          <strong>5-Card Couple Pack — ₹149</strong>
+          <span>Save 40% · Or Lifetime VIP Studio for ₹299</span>
+        </div>
+        <button type="button" className="btn soft" onClick={() => openCheckout('couple_bundle')}>
+          View All Plans
+        </button>
       </div>
-    </div>
-    <p className="legal-note">
-      <ShieldCheck size={14} /> All plans are digital-only services delivered instantaneously online.
-      No physical shipping is involved.
-    </p>
-  </PageShell>
-);
+
+      <p className="legal-note">
+        <ShieldCheck size={14} /> All plans are digital-only services delivered instantaneously online
+        via Razorpay. No physical shipping is involved.
+      </p>
+
+      <ProUpgradeModal
+        open={checkoutOpen}
+        initialPlan={plan}
+        onClose={() => setCheckoutOpen(false)}
+        onUnlocked={() => {}}
+      />
+    </PageShell>
+  );
+};
 
 export const PrivacyPolicyPage: React.FC = () => (
   <PageShell

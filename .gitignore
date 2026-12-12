@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 *.zip
+public/api/config.php
+public/api/cards/*
+!public/api/cards/.htaccess
+public/api/orders/*
+!public/api/orders/.htaccess
 
 # Editor directories and files
 .vscode/*
