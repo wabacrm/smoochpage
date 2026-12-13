@@ -11,6 +11,10 @@ import {
   TermsPage,
 } from './pages/LegalPages';
 import { RecipientPage } from './pages/RecipientPage';
+import { MohitAuthPage } from './mohit/pages/MohitAuthPage';
+import { MohitHomePage } from './mohit/pages/MohitHomePage';
+import { MohitProductPage } from './mohit/pages/MohitProductPage';
+import { MohitTemplatesPage } from './mohit/pages/MohitTemplatesPage';
 
 export const App: React.FC = () => {
   return (
@@ -24,6 +28,11 @@ export const App: React.FC = () => {
         <Route path="/refund-policy" element={<RefundPolicyPage />} />
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/admin" element={<AdminPage />} />
+        <Route path="/mohit" element={<MohitHomePage />} />
+        <Route path="/mohit/templates" element={<MohitTemplatesPage />} />
+        <Route path="/mohit/templates/:slug" element={<MohitProductPage />} />
+        <Route path="/mohit/auth" element={<MohitAuthPage mode="auth" />} />
+        <Route path="/mohit/start" element={<MohitAuthPage mode="start" />} />
         <Route path="/sorry/*" element={<RecipientPage forcedTemplate="sorry" />} />
         <Route path="/miss/*" element={<RecipientPage forcedTemplate="miss" />} />
         <Route path="/thanks/*" element={<RecipientPage forcedTemplate="thanks" />} />
