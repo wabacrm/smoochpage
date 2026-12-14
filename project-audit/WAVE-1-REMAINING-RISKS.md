@@ -1,21 +1,26 @@
-# SmoochPage Wave 1 — Remaining Risks & Follow-Ups
+# SmoochPage Wave 1 — Remaining Risks & Deferred Issues
 
 ---
 
-## 1. Items Remaining `FIXED BUT NOT FULLY VERIFIED` (Post-Merge Staging/Live Checks)
+## 1. `PENDING` Pre-Merge / Staging Gates
 
-1. **`FE-006` — Live Signed-In Admin Coupon Deletion & Sync Verification:**
-   - All `save_settings` reactivation, tombstone, lowercase normalization, and omission-sync bugs identified in PR #5 review are **fixed in code** and verified against isolated SQLite (`56/56` passing in `wave1_backend_payload_coupon_test.php`).
-   - Remaining manual check (post-merge / staging): sign in as Admin, create a temporary test coupon, delete it via `×`, refresh `/admin`, verify it does not reappear, confirm `coupons.is_active = 0` and `admin_audit_logs` entry exists, confirm `validate_coupon` returns `404 invalid_coupon`, and test saving settings from a second stale tab to confirm the deleted coupon is skipped and remains `is_active = 0`.
-2. **`FE-014` — Live Razorpay Test Mode Checkout Receipt Check:**
-   - Full `startRazorpayCheckout()` verification, cancel, unverified, and duplicate-callback flows passed automated Node tests (`3/3` in `fe014_checkout_lifecycle_test.mjs`), and modal layout/portal centering/Escape/clearable inputs passed signed-out browser verification.
-   - Remaining manual check (post-merge / Test Mode ONLY): complete one signed-in Razorpay Test Mode purchase from `MohitCreatePage`, confirm the verified Payment ID receipt remains visible until clicking `Continue →`, confirm `Continue →` publishes the card cleanly, and confirm cancelling the Razorpay sheet shows cancellation error with no receipt.
+1. **`FE-006` — Isolated MariaDB 12.3.4 Coupon Synchronization Verification (`PENDING`):**
+   - SQLite tests (`56/56`) verify logic on PDO SQLite, **not** MariaDB 12.3.4 InnoDB behavior (`rowCount()` semantics, `ENUM`, `UNSIGNED`, rollback behavior).
+   - Environment blocker: `mariadb`, `mariadbd`, `docker`, and `podman` are not installed locally, and Homebrew `mysql 9.5.0_3` cannot launch due to a missing `abseil` dylib (`libabsl_base.2508.0.0.dylib`).
+   - Required before full closure: run all 10 coupon cases (create, update, delete, default-only tombstone, stale reactivation block, lowercase/malformed normalization, omission deactivation, unrelated DB-only coupon preservation, admin auth guard, transaction rollback) against an **isolated MariaDB 12.3.4 database** loaded with `project-audit/SMOOCHPAGE_FINAL_DATABASE.sql` (never production).
+2. **`FE-014` — Real Razorpay Test Mode Checkout Receipt Verification (`PENDING`):**
+   - Automated harness tests (`3/3`) and signed-out UI checks pass, **not** a live Razorpay Test Mode browser checkout.
+   - Environment blocker: `STAGING_URL` and `TEST_DB_HOST` are unset (no isolated staging environment configured).
+   - Required before full closure: on an isolated staging environment with Test Mode keys and a dedicated test account, complete one paid template purchase, verify server-side HMAC verification, verify actual `Payment ID` stays visible until `Continue →`, verify `Continue →` publishes cleanly, verify cancel/failure never shows success, and confirm zero duplicate cards/entitlements.
+3. **No GitHub CI Configured (`PENDING` / Operational Gap):**
+   - PR #5 reports `statusCheckRollup: []`. All verification counts come from local test runs.
 
-## 2. `FE-017` Legacy `pc` Fallback — Evidence & Safe Retirement Plan
+---
 
-- **Current state:** Retained safely in `public/api/card.php` (lines 50 and 115–116) using `hash_equals()` behind persistent per-card + per-IP rate limiting and `stripPrivateCardFields()` on both `GET` and `POST ?action=unlock`. New cards exclusively store `password_hash()` in `cards.passcode_hash` and never persist plaintext `pc`.
-- **Why not removed in PR #5:** No read-only production DB count was executed in this review session; removing the fallback blindly could unlock previously protected legacy cards if any exist without `passcode_hash`.
-- **Read-only audit query (operator to run in phpMyAdmin):**
+## 2. `FE-017` — Legacy `payload['pc']` Fallback (Preserved Intentionally)
+
+- **Status:** Fallback retained in `public/api/card.php` (lines 50, 115–116) — do NOT remove until a read-only production DB audit proves count = `0`.
+- **Step 1 — Read-only audit query (SELECT-only, safe in phpMyAdmin):**
   ```sql
   SELECT COUNT(*) AS legacy_plaintext_pc_cards
   FROM cards
@@ -23,16 +28,20 @@
     AND (passcode_hash IS NULL OR passcode_hash = '')
     AND payload_json LIKE '%"pc"%';
   ```
-- **Safe retirement plan:**
-  1. If count = `0`, retire the `payload['pc']` branch in a small follow-up PR and keep `stripPrivateCardFields()`.
-  2. If count > `0`, run a one-time backup + PHP CLI migration script that reads each matching row, sets `passcode_hash = password_hash($payload['pc'], PASSWORD_DEFAULT)`, unsets `$payload['pc']` (and sets `$payload['has_pc'] = true`), updates `cards`, re-runs the audit query until count = `0`, and only then removes the legacy branch.
+- **Step 2 — Separate migration plan (only if count > `0`, requires separate owner approval and DB backup):**
+  1. Take a full table/database backup of `cards`.
+  2. Run a one-time PHP CLI script that hashes each legacy `payload['pc']` via `password_hash($pc, PASSWORD_DEFAULT)` into `cards.passcode_hash`, unsets `$payload['pc']`, sets `$payload['has_pc'] = true`, and updates the row.
+  3. Re-run the SELECT-only audit query above until `legacy_plaintext_pc_cards = 0`.
+  4. Only then remove the `elseif (!empty($payload['pc']))` branch in a dedicated follow-up PR, while retaining `stripPrivateCardFields()`.
 
-## 3. Minor Observations / Out-of-Scope Items (Deferred)
+---
 
-1. **`public/api/account.php:26`:** Strips `pc` from owner-scoped `summary` card payloads, though does not call `stripPrivateCardFields()` to also unset legacy `ue` (scoped strictly to authenticated owner `WHERE user_id = ?`). Non-blocking; can reuse `stripPrivateCardFields()` in Wave 2.
-2. **Intentional reactivation of a deleted coupon:** `save_settings` intentionally refuses to reactivate `is_active = 0` coupons so stale tabs cannot resurrect deleted discounts. If admins later need to re-enable retired coupons, add an explicit dedicated `reactivate_coupon` action in Admin Panel 2.0 (with audit log).
-3. **320px horizontal page overflow on `/mohit/templates/for-my-princess`:** Underlying product page overflows by `24.5px` at `320px` (modal card itself at `284px` fits; `375px`/`430px`/`1280px` have zero overflow).
-4. **Custom Loveflix showcase layout (`/mohit/templates/loveflix`):** Uses dark showcase CTA (`Create yours · from ₹149`) instead of the standard sticky buy card.
-5. **Pre-existing ESLint warnings (23 warnings, 0 errors)** and **legacy Node ESM test scripts** (`phase2b_frontend_api_test.mjs`, `phase2c_unlock_test.mjs`).
-6. **Note on `git` / `github`:** PR #5 has **no automated CI checks configured** (`statusCheckRollup: []`).
-7. **Unchanged boundaries:** `FE-007`, Wave 2, Module 2, and Module 3 not started; subscription discount caps remain `NULL`; subscription checkout remains fail-closed; Razorpay remains in Test Mode.
+## 3. `DEFERRED` Issues (Outside Wave 1 Scope)
+
+1. **`public/api/account.php:26` legacy `ue` stripping (`DEFERRED`):** Currently unsets `pc` on owner-scoped `GET ?action=summary` (`WHERE user_id = ?`); does not unset legacy `ue`. No cross-user exposure exists because results are strictly scoped to the authenticated owner. Consider calling `stripPrivateCardFields()` in Wave 2.
+2. **`320px` horizontal overflow on `/mohit/templates/for-my-princess` (`DEFERRED`):** Underlying page overflows horizontally by `24.5px` at `320px` width (modal card itself at `284px` fits; `375px`/`430px`/`1280px` have zero overflow). Scheduled for next responsive-fix wave.
+3. **`normalizeCouponCode()` vs `resolveOrderPricing()` punctuation mismatch (`DEFERRED`):** `validate_coupon` strips punctuation/spaces before matching, while `payments.php:266` trims and uppercases only (fail-closed if called directly with malformed punctuation). UI checkout passes normalized codes returned by `validate_coupon`.
+4. **Dedicated `reactivate_coupon` Admin action (`DEFERRED`):** `save_settings` intentionally refuses to reactivate `is_active = 0` coupons; intentional reactivation can be added in Admin Panel 2.0 with audit logging.
+5. **Custom Loveflix showcase layout (`/mohit/templates/loveflix`) (`DEFERRED`):** Uses dark showcase CTA (`Create yours · from ₹149`) instead of the standard sticky buy card.
+6. **Legacy Node ESM tests & Oxlint warnings (`DEFERRED`):** `phase2b_frontend_api_test.mjs` and `phase2c_unlock_test.mjs` fail under bare Node v24 ESM (missing `registerHooks`); `oxlint` reports 0 errors and 25 warnings across 50 files.
+7. **Untouched boundaries:** `FE-007`, Wave 2, Module 2, and Module 3 not started; subscription discount caps remain `NULL`; subscription checkout remains fail-closed; Razorpay remains in Test Mode.
