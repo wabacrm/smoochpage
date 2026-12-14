@@ -1,8 +1,16 @@
 import React, { Suspense, lazy, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageSkeleton } from './components/PageSkeleton';
 import { initAuthListener } from './lib/auth';
 import { initTracking } from './utils/analytics';
+
+const TrackingGate: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    void initTracking(pathname);
+  }, [pathname]);
+  return null;
+};
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
 const CreatorPage = lazy(() => import('./pages/CreatorPage').then((m) => ({ default: m.CreatorPage })));
@@ -25,11 +33,11 @@ const MohitTemplatesPage = lazy(() => import('./mohit/pages/MohitTemplatesPage')
 export const App: React.FC = () => {
   useEffect(() => {
     initAuthListener();
-    initTracking();
   }, []);
 
   return (
     <BrowserRouter>
+      <TrackingGate />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           <Route path="/" element={<CreatorPage />} />
