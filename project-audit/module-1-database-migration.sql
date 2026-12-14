@@ -284,6 +284,8 @@ CREATE TABLE IF NOT EXISTS `payment_reconciliations` (
   `provider_refund_id` VARCHAR(64) NULL,
   `refunded_amount_paise` INT UNSIGNED NULL,
   `attempt_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `lease_token` VARCHAR(64) NULL,
+  `lease_expires_at` INT UNSIGNED NULL DEFAULT NULL,
   `last_error` VARCHAR(255) NULL,
   `created_at` INT UNSIGNED NOT NULL,
   `updated_at` INT UNSIGNED NOT NULL,
@@ -293,6 +295,7 @@ CREATE TABLE IF NOT EXISTS `payment_reconciliations` (
   UNIQUE KEY `uniq_prec_payment` (`payment_id`),
   UNIQUE KEY `uniq_prec_refund_ref` (`refund_reference`),
   KEY `idx_prec_status_updated` (`status`, `updated_at`),
+  KEY `idx_prec_lease` (`lease_expires_at`),
   KEY `idx_prec_user` (`user_id`),
   CONSTRAINT `fk_prec_order`
     FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)

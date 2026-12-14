@@ -130,7 +130,15 @@ try {
     } elseif ($eventType === 'refund.processed') {
         if ($paymentId !== '') {
             $refundAmount = isset($refundEntity['amount']) ? (int)$refundEntity['amount'] : null;
-            $refundRes = reconcileRefundedPayment($pdo, $paymentId, $refundAmount);
+            $refundId = sanitizeStringInput($refundEntity['id'] ?? '', 64);
+            $refundCurrency = sanitizeStringInput($refundEntity['currency'] ?? '', 10);
+            $refundRes = reconcileRefundedPayment(
+                $pdo,
+                $paymentId,
+                $refundAmount,
+                $refundId !== '' ? $refundId : null,
+                $refundCurrency !== '' ? $refundCurrency : null
+            );
             if ($refundRes['found']) {
                 $processedStatus = 'processed';
             }

@@ -170,6 +170,8 @@ CREATE TABLE payment_reconciliations (
   provider_refund_id VARCHAR(64) NULL,
   refunded_amount_paise INTEGER NULL,
   attempt_count INTEGER NOT NULL DEFAULT 0,
+  lease_token VARCHAR(64) NULL,
+  lease_expires_at INTEGER NULL,
   last_error VARCHAR(255) NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,

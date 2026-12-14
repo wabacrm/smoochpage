@@ -969,18 +969,70 @@ function defaultRazorpayRefundClient(string $action, array $params): array {
     throw new InvalidArgumentException("Unsupported refund client action: {$action}");
 }
 
+function matchExistingReconciliationRefund(array $items, array $rec): ?array {
+    $expectedPaymentId = (string)($rec['payment_id'] ?? '');
+    $expectedCurrency = strtoupper((string)($rec['currency'] ?? 'INR'));
+    $expectedAmount = (int)($rec['amount_paise'] ?? 0);
+    $expectedRef = (string)($rec['refund_reference'] ?? '');
+
+    $exactMatch = null;
+    $untaggedFullMatch = null;
+
+    foreach ($items as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+        $rfStatus = strtolower((string)($item['status'] ?? ''));
+        if (!in_array($rfStatus, ['processed', 'pending'], true)) {
+            // Never adopt failed or reversed refunds
+            continue;
+        }
+        $itemPaymentId = (string)($item['payment_id'] ?? '');
+        if ($itemPaymentId !== '' && $expectedPaymentId !== '' && $itemPaymentId !== $expectedPaymentId) {
+            continue;
+        }
+        $itemCurrency = strtoupper((string)($item['currency'] ?? ''));
+        if ($itemCurrency !== '' && $expectedCurrency !== '' && $itemCurrency !== $expectedCurrency) {
+            continue;
+        }
+
+        $itemAmount = (int)($item['amount'] ?? 0);
+        $notesRef = (string)($item['notes']['refund_reference'] ?? '');
+        $receiptRef = (string)($item['receipt'] ?? '');
+
+        if ($expectedRef !== '' && ($notesRef === $expectedRef || $receiptRef === $expectedRef)) {
+            if ($itemAmount >= $expectedAmount) {
+                $exactMatch = $item;
+                break;
+            }
+            continue;
+        }
+
+        // Untagged fallback: require NO conflicting tag AND full amount coverage
+        if ($notesRef === '' && $receiptRef === '' && $itemAmount >= $expectedAmount && $untaggedFullMatch === null) {
+            $untaggedFullMatch = $item;
+        }
+    }
+
+    return $exactMatch ?? $untaggedFullMatch;
+}
+
 function executeReconciliationRefund(
     PDO $pdo,
     string $reconciliationId,
     ?callable $providerClient = null,
-    ?int $now = null
+    ?int $now = null,
+    int $leaseSeconds = 45
 ): array {
     $nowTs = $now ?? time();
+    $leaseSeconds = max(30, $leaseSeconds); // Must exceed max external HTTP timeout (24s)
     $client = $providerClient ?? 'defaultRazorpayRefundClient';
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
+    $leaseToken = bin2hex(random_bytes(16));
+    $leaseExpiresAt = $nowTs + $leaseSeconds;
 
-    // Phase 1: Atomically lock & mark refund_processing BEFORE external HTTP call
+    // Phase 1: Atomically claim an exclusive execution lease BEFORE making external API calls
     $pdo->beginTransaction();
     try {
         $stmt = $pdo->prepare("SELECT * FROM payment_reconciliations WHERE id = ? OR order_id = ? LIMIT 1{$forUpdate}");
@@ -1001,11 +1053,37 @@ function executeReconciliationRefund(
             ];
         }
 
-        $pdo->prepare(
+        $currentLeaseExp = $rec['lease_expires_at'] !== null ? (int)$rec['lease_expires_at'] : 0;
+        if ((string)$rec['status'] === 'refund_processing' && $currentLeaseExp > $nowTs) {
+            $pdo->commit();
+            return [
+                'ok' => false,
+                'status' => 'refund_processing',
+                'in_progress' => true,
+                'lease_expires_at' => $currentLeaseExp,
+            ];
+        }
+
+        $claim = $pdo->prepare(
             "UPDATE payment_reconciliations
-             SET status = 'refund_processing', attempt_count = attempt_count + 1, updated_at = ?
-             WHERE id = ?"
-        )->execute([$nowTs, $recId]);
+             SET status = 'refund_processing',
+                 lease_token = ?,
+                 lease_expires_at = ?,
+                 attempt_count = attempt_count + 1,
+                 updated_at = ?
+             WHERE id = ?
+               AND status NOT IN ('refunded', 'resolved')
+               AND (lease_expires_at IS NULL OR lease_expires_at <= ?)"
+        );
+        $claim->execute([$leaseToken, $leaseExpiresAt, $nowTs, $recId, $nowTs]);
+        if ($claim->rowCount() === 0) {
+            $pdo->commit();
+            return [
+                'ok' => false,
+                'status' => 'refund_processing',
+                'in_progress' => true,
+            ];
+        }
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -1017,23 +1095,7 @@ function executeReconciliationRefund(
     // Phase 2: External provider reconciliation (check existing refunds first to avoid duplicates!)
     try {
         $existingList = $client('list_refunds', ['payment_id' => (string)$rec['payment_id']]);
-        $matchedRefund = null;
-        foreach (($existingList['items'] ?? []) as $item) {
-            if (!is_array($item)) {
-                continue;
-            }
-            $notesRef = (string)($item['notes']['refund_reference'] ?? '');
-            $receiptRef = (string)($item['receipt'] ?? '');
-            $rfStatus = (string)($item['status'] ?? '');
-            if (
-                $notesRef === (string)$rec['refund_reference'] ||
-                $receiptRef === (string)$rec['refund_reference'] ||
-                in_array($rfStatus, ['processed', 'pending'], true)
-            ) {
-                $matchedRefund = $item;
-                break;
-            }
-        }
+        $matchedRefund = matchExistingReconciliationRefund($existingList['items'] ?? [], $rec);
 
         $refundResult = $matchedRefund ?? $client('create_refund', [
             'payment_id' => (string)$rec['payment_id'],
@@ -1043,24 +1105,42 @@ function executeReconciliationRefund(
             'reason' => (string)$rec['reason'],
         ]);
 
+        $rfStatus = strtolower((string)($refundResult['status'] ?? 'processed'));
+        if (!in_array($rfStatus, ['processed', 'pending'], true)) {
+            throw new RuntimeException("Provider returned non-completable refund status: {$rfStatus}");
+        }
+
         $providerRefundId = (string)($refundResult['id'] ?? '');
         $refundedAmount = (int)($refundResult['amount'] ?? $rec['amount_paise']);
-        $rfState = ((string)($refundResult['status'] ?? 'processed') === 'processed') ? 'refunded' : 'refund_pending';
+        $rfState = $rfStatus === 'processed' ? 'refunded' : 'refund_pending';
+        $doneTs = time();
 
+        // Phase 3: Fenced write using `AND lease_token = ?` so an older stalled execution cannot overwrite a newer one
         $pdo->beginTransaction();
-        $pdo->prepare(
+        $upd = $pdo->prepare(
             "UPDATE payment_reconciliations
-             SET status = ?, provider_refund_id = ?, refunded_amount_paise = ?, last_error = NULL,
-                 updated_at = ?, resolved_at = ?
-             WHERE id = ?"
-        )->execute([
+             SET status = ?, provider_refund_id = ?, refunded_amount_paise = ?,
+                 lease_token = NULL, lease_expires_at = NULL,
+                 last_error = NULL, updated_at = ?, resolved_at = ?
+             WHERE id = ? AND lease_token = ?"
+        );
+        $upd->execute([
             $rfState,
             $providerRefundId !== '' ? $providerRefundId : null,
             $refundedAmount,
-            time(),
-            $rfState === 'refunded' ? time() : null,
+            $doneTs,
+            $rfState === 'refunded' ? $doneTs : null,
             (string)$rec['id'],
+            $leaseToken,
         ]);
+        if ($upd->rowCount() === 0) {
+            $pdo->rollBack();
+            return [
+                'ok' => false,
+                'status' => 'lease_lost',
+                'lease_lost' => true,
+            ];
+        }
         if ($rfState === 'refunded') {
             $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")
                 ->execute([(string)$rec['order_id']]);
@@ -1079,8 +1159,13 @@ function executeReconciliationRefund(
             $pdo->rollBack();
         }
         $safeErr = mb_substr(preg_replace('/[\r\n]+/', ' ', $e->getMessage()) ?? 'Refund attempt failed', 0, 250, 'UTF-8');
-        $pdo->prepare("UPDATE payment_reconciliations SET status = 'refund_failed', last_error = ?, updated_at = ? WHERE id = ?")
-            ->execute([$safeErr, time(), (string)$rec['id']]);
+        // Fence error update so an expired execution cannot clobber a newer execution's lease
+        $pdo->prepare(
+            "UPDATE payment_reconciliations
+             SET status = 'refund_failed', lease_token = NULL, lease_expires_at = NULL,
+                 last_error = ?, updated_at = ?
+             WHERE id = ? AND lease_token = ?"
+        )->execute([$safeErr, time(), (string)$rec['id'], $leaseToken]);
         return [
             'ok' => false,
             'status' => 'refund_failed',
@@ -1354,7 +1439,13 @@ function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string 
     return (string)$purchase['id'];
 }
 
-function reconcileRefundedPayment(PDO $pdo, string $paymentId, ?int $refundAmountPaise = null): array {
+function reconcileRefundedPayment(
+    PDO $pdo,
+    string $paymentId,
+    ?int $refundAmountPaise = null,
+    ?string $providerRefundId = null,
+    ?string $refundCurrency = null
+): array {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
 
@@ -1391,6 +1482,59 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId, ?int $refundAmoun
                 'order_id' => $orderId,
                 'user_id' => $userId,
             ];
+        }
+
+        // Synchronize any matching `payment_reconciliations` row first; reject mismatched refund IDs
+        try {
+            $recStmt = $pdo->prepare(
+                "SELECT id, amount_paise, currency, provider_refund_id, status
+                 FROM payment_reconciliations
+                 WHERE payment_id = ? AND order_id = ? LIMIT 1{$forUpdate}"
+            );
+            $recStmt->execute([$paymentId, $orderId]);
+            $recRow = $recStmt->fetch();
+            if ($recRow && !in_array((string)$recRow['status'], ['refunded', 'resolved'], true)) {
+                $recAmount = (int)$recRow['amount_paise'];
+                $currencyOk = $refundCurrency === null || strtoupper($refundCurrency) === strtoupper((string)$recRow['currency']);
+                $amountOk = $refundAmountPaise === null || $refundAmountPaise >= $recAmount;
+                $existingPrf = (string)($recRow['provider_refund_id'] ?? '');
+                $refundIdMatches = $existingPrf === '' || $providerRefundId === null || $existingPrf === $providerRefundId;
+
+                if (!$currencyOk || !$amountOk || !$refundIdMatches) {
+                    if ($startedTx) {
+                        $pdo->commit();
+                    }
+                    return [
+                        'found' => true,
+                        'already_refunded' => $alreadyRefunded,
+                        'reconciliation_mismatch' => true,
+                        'order_id' => $orderId,
+                        'user_id' => $userId,
+                    ];
+                }
+
+                $nowRf = time();
+                $pdo->prepare(
+                    "UPDATE payment_reconciliations
+                     SET status = 'refunded',
+                         provider_refund_id = COALESCE(?, provider_refund_id),
+                         refunded_amount_paise = ?,
+                         lease_token = NULL,
+                         lease_expires_at = NULL,
+                         last_error = NULL,
+                         updated_at = ?,
+                         resolved_at = ?
+                     WHERE id = ?"
+                )->execute([
+                    $providerRefundId,
+                    $refundAmountPaise ?? $recAmount,
+                    $nowRf,
+                    $nowRf,
+                    (string)$recRow['id'],
+                ]);
+            }
+        } catch (Throwable $e) {
+            // Pre-migration fallback
         }
 
         if (!$alreadyRefunded) {

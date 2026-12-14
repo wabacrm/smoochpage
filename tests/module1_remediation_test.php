@@ -129,6 +129,8 @@ CREATE TABLE payment_reconciliations (
   provider_refund_id VARCHAR(64) NULL,
   refunded_amount_paise INTEGER NULL,
   attempt_count INTEGER NOT NULL DEFAULT 0,
+  lease_token VARCHAR(64) NULL,
+  lease_expires_at INTEGER NULL,
   last_error VARCHAR(255) NULL,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -278,6 +280,87 @@ fulfillPaidOrder($pdo, 'ord_sub_old', 'pay_sub_old', null, 9900, 'INR', 'usr_a',
 
 $activeAfterOoo = $pdo->query("SELECT order_id, cycle_start FROM subscriptions WHERE user_id = 'usr_a' AND status = 'active'")->fetch();
 rAssert($activeAfterOoo && $activeAfterOoo['order_id'] === 'ord_sub_new' && (int)$activeAfterOoo['cycle_start'] === $newerStart, 'Out-of-order older renewal webhook does not overwrite newer active cycle');
+
+// =========================================================================
+// TASK 4 TESTS — Refund Execution Lease, Matching & Webhook Sync
+// =========================================================================
+// 4a. Strict Refund Matching Tests
+$recSample = [
+    'payment_id' => 'pay_match_1',
+    'currency' => 'INR',
+    'amount_paise' => 12665,
+    'refund_reference' => 'rec_rf_expected123',
+];
+// Failed & reversed refunds ignored
+rAssert(matchExistingReconciliationRefund([
+    ['id' => 'rf_fail', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'failed', 'notes' => ['refund_reference' => 'rec_rf_expected123']],
+    ['id' => 'rf_rev', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'reversed', 'notes' => ['refund_reference' => 'rec_rf_expected123']],
+], $recSample) === null, 'Failed and reversed refunds are never adopted');
+
+// Partial untagged refund ignored
+rAssert(matchExistingReconciliationRefund([
+    ['id' => 'rf_part', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 5000, 'status' => 'processed'],
+], $recSample) === null, 'Smaller partial refund is never adopted for a full reconciliation');
+
+// Wrong payment_id / wrong currency / unrelated tag ignored
+rAssert(matchExistingReconciliationRefund([
+    ['id' => 'rf_wrong_pay', 'payment_id' => 'pay_other', 'currency' => 'INR', 'amount' => 12665, 'status' => 'processed'],
+    ['id' => 'rf_wrong_cur', 'payment_id' => 'pay_match_1', 'currency' => 'USD', 'amount' => 12665, 'status' => 'processed'],
+    ['id' => 'rf_other_ref', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'processed', 'receipt' => 'unrelated_ref'],
+], $recSample) === null, 'Wrong payment ID, currency, or unrelated receipt refunds are never adopted');
+
+// Untagged full-amount refund accepted cleanly
+$untaggedFull = matchExistingReconciliationRefund([
+    ['id' => 'rf_part', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 5000, 'status' => 'processed'],
+    ['id' => 'rf_full', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'processed'],
+], $recSample);
+rAssert($untaggedFull !== null && $untaggedFull['id'] === 'rf_full', 'Full-amount untagged refund adopted cleanly while ignoring partial');
+
+// Exact reference preferred over untagged match
+$exactPreferred = matchExistingReconciliationRefund([
+    ['id' => 'rf_full', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'pending'],
+    ['id' => 'rf_exact', 'payment_id' => 'pay_match_1', 'currency' => 'INR', 'amount' => 12665, 'status' => 'processed', 'notes' => ['refund_reference' => 'rec_rf_expected123']],
+], $recSample);
+rAssert($exactPreferred !== null && $exactPreferred['id'] === 'rf_exact', 'Exact refund_reference match preferred over untagged full match');
+
+// 4b. Active Lease Blocks Concurrent Retry + Expired Lease Reclamation + Pending -> Webhook Sync
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, payment_id, created_at) VALUES ('ord_lease_1', 'usr_a', 'alice@example.com', 'template', 'template', 14900, 'INR', 'reconciliation_required', 'pay_lease_1', ?)")->execute([$now]);
+$pdo->prepare("INSERT INTO payment_reconciliations (id, order_id, payment_id, user_id, amount_paise, currency, reason, status, refund_reference, attempt_count, lease_token, lease_expires_at, created_at, updated_at) VALUES ('rec_lease_1', 'ord_lease_1', 'pay_lease_1', 'usr_a', 14900, 'INR', 'discount_reservation_invalid_quota_exceeded', 'refund_processing', 'rec_rf_lease1', 1, 'tok_active_1', ?, ?, ?)")->execute([$now + 40, $now, $now]);
+
+// Concurrent caller while lease active -> blocked with in_progress=true, ZERO provider calls
+$concurrentCalls = 0;
+$concRes = executeReconciliationRefund($pdo, 'rec_lease_1', function () use (&$concurrentCalls) {
+    $concurrentCalls++;
+    return [];
+}, $now + 5);
+rAssert($concRes['ok'] === false && !empty($concRes['in_progress']) && $concurrentCalls === 0, 'Active execution lease blocks concurrent retry with zero provider calls');
+
+// Expired lease ($now + 50 > $now + 40) reclaimed -> provider returns pending refund
+$reclaimRes = executeReconciliationRefund($pdo, 'rec_lease_1', function (string $action) {
+    if ($action === 'list_refunds') {
+        return ['items' => []];
+    }
+    return ['id' => 'rfnd_pend_1', 'amount' => 14900, 'currency' => 'INR', 'status' => 'pending'];
+}, $now + 50);
+$recAfterPend = $pdo->query("SELECT status, provider_refund_id, lease_token FROM payment_reconciliations WHERE id = 'rec_lease_1'")->fetch();
+rAssert($reclaimRes['ok'] === true && $recAfterPend['status'] === 'refund_pending' && $recAfterPend['provider_refund_id'] === 'rfnd_pend_1' && $recAfterPend['lease_token'] === null, 'Expired lease reclaimed safely and provider pending refund clears lease');
+
+// Partial refund.processed must NOT close full-refund reconciliation
+reconcileRefundedPayment($pdo, 'pay_lease_1', 5000, 'rfnd_part_x', 'INR');
+$recStillPend1 = $pdo->query("SELECT status FROM payment_reconciliations WHERE id = 'rec_lease_1'")->fetchColumn();
+rAssert($recStillPend1 === 'refund_pending', 'Partial refund.processed does not close full-refund reconciliation');
+
+// Wrong provider refund ID must NOT close reconciliation
+reconcileRefundedPayment($pdo, 'pay_lease_1', 14900, 'rfnd_mismatch', 'INR');
+$recStillPend2 = $pdo->query("SELECT status FROM payment_reconciliations WHERE id = 'rec_lease_1'")->fetchColumn();
+rAssert($recStillPend2 === 'refund_pending', 'Mismatched provider refund_id does not close reconciliation');
+
+// Correct full refund.processed transitions refund_pending -> refunded + orders.status = refunded
+reconcileRefundedPayment($pdo, 'pay_lease_1', 14900, 'rfnd_pend_1', 'INR');
+reconcileRefundedPayment($pdo, 'pay_lease_1', 14900, 'rfnd_pend_1', 'INR'); // duplicate idempotent
+$recFinal = $pdo->query("SELECT status, refunded_amount_paise, resolved_at FROM payment_reconciliations WHERE id = 'rec_lease_1'")->fetch();
+$ordFinal = $pdo->query("SELECT status FROM orders WHERE order_id = 'ord_lease_1'")->fetchColumn();
+rAssert($recFinal['status'] === 'refunded' && (int)$recFinal['refunded_amount_paise'] === 14900 && $recFinal['resolved_at'] !== null && $ordFinal === 'refunded', 'Correct refund.processed closes pending reconciliation and order idempotently');
 
 echo "\nSummary: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);
