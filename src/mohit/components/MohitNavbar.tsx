@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { MOHIT_PRODUCTS } from '../data/catalog';
+import { logout, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from './MohitAuthModal';
 
 export const MohitNavbar: React.FC = () => {
@@ -33,14 +34,7 @@ export const MohitNavbar: React.FC = () => {
     }
   });
   const [query, setQuery] = useState('');
-  const [user, setUser] = useState<{ name: string; email: string } | null>(() => {
-    try {
-      const raw = localStorage.getItem('mohit_user_v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -64,9 +58,8 @@ export const MohitNavbar: React.FC = () => {
     );
   }, [query]);
 
-  const handleSignOut = () => {
-    localStorage.removeItem('mohit_user_v1');
-    setUser(null);
+  const handleSignOut = async () => {
+    await logout();
     setDrawerOpen(false);
   };
 
@@ -180,6 +173,10 @@ export const MohitNavbar: React.FC = () => {
                   <span>{user.name.slice(0, 1).toUpperCase()}</span>
                 </Link>
               </div>
+            ) : authLoading ? (
+              <span className="m-signin-pill" style={{ opacity: 0.6, pointerEvents: 'none' }}>
+                ...
+              </span>
             ) : (
               <button
                 type="button"
@@ -380,7 +377,6 @@ export const MohitNavbar: React.FC = () => {
       <MohitAuthModal
         open={authOpen}
         onClose={() => setAuthOpen(false)}
-        onSuccess={(u) => setUser(u)}
       />
     </>
   );

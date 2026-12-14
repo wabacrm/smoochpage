@@ -1,0 +1,91 @@
+import { getFirebaseAuth } from './firebase';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, message: string, code = 'api_error') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export interface ApiRequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  body?: unknown;
+  auth?: boolean | 'optional';
+  headers?: Record<string, string>;
+}
+
+export async function getFreshIdToken(forceRefresh = false): Promise<string | null> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user) {
+    return null;
+  }
+  return user.getIdToken(forceRefresh);
+}
+
+export async function apiRequest<T = Record<string, unknown>>(
+  url: string,
+  options: ApiRequestOptions = {}
+): Promise<T> {
+  const { method = 'GET', body, auth = true, headers = {} } = options;
+
+  let token: string | null = null;
+  if (auth === true || auth === 'optional') {
+    token = await getFreshIdToken(false);
+    if (auth === true && !token) {
+      throw new ApiError(401, 'Please sign in to continue.', 'missing_token');
+    }
+  }
+
+  const executeFetch = async (bearerToken: string | null): Promise<Response> => {
+    const reqHeaders: Record<string, string> = { ...headers };
+    if (body !== undefined && !reqHeaders['Content-Type']) {
+      reqHeaders['Content-Type'] = 'application/json';
+    }
+    if (bearerToken) {
+      reqHeaders['Authorization'] = `Bearer ${bearerToken}`;
+    }
+
+    return fetch(url, {
+      method,
+      headers: reqHeaders,
+      body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+    });
+  };
+
+  let res = await executeFetch(token);
+
+  // Retry once with force-refreshed Firebase ID token if session token just expired
+  if (res.status === 401 && auth === true) {
+    const refreshed = await getFreshIdToken(true);
+    if (refreshed && refreshed !== token) {
+      res = await executeFetch(refreshed);
+    }
+  }
+
+  let data: unknown = null;
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      data = await res.json();
+    } catch {
+      data = null;
+    }
+  }
+
+  const obj = data && typeof data === 'object' ? (data as Record<string, unknown>) : null;
+  if (!res.ok || (obj && obj.ok === false)) {
+    const message =
+      (obj && typeof obj.error === 'string' && obj.error) ||
+      `Request failed with status ${res.status}`;
+    const code = (obj && typeof obj.code === 'string' && obj.code) || 'api_error';
+    throw new ApiError(res.status, message, code);
+  }
+
+  return (data ?? {}) as T;
+}

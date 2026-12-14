@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
@@ -8,8 +8,8 @@ import {
   CheckCircle2,
   Database,
   ExternalLink,
-  KeyRound,
   Lock,
+  LogOut,
   Mail,
   MessageCircle,
   Plus,
@@ -17,6 +17,7 @@ import {
   SearchCode,
   Send,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Star,
   Tag,
@@ -25,10 +26,9 @@ import {
   X,
 } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
+import { ApiError, apiRequest } from '../lib/api';
+import { logout, useAuth } from '../lib/auth';
 import { decodePayload } from '../utils/codec';
-import { clearProLicense, getProLicense } from '../utils/payment';
-
-const ADMIN_CONFIG_KEY = 'ptrexx_admin_config_v1';
 
 type AdminTab = 'overview' | 'users' | 'reviews' | 'controls' | 'tracking' | 'email' | 'tools';
 
@@ -39,7 +39,6 @@ interface CouponItem {
 }
 
 interface AdminConfig {
-  pin: string;
   announcement: string;
   maintenanceMode: boolean;
   proPriceInr: number;
@@ -57,6 +56,7 @@ interface AdminUser {
   name: string;
   email: string;
   phone?: string;
+  role?: string;
   is_pro?: boolean;
   created_at?: number;
 }
@@ -72,17 +72,56 @@ interface AdminReview {
   created_at: number;
 }
 
+interface EmailLogRow {
+  id: string;
+  recipient_email: string;
+  subject: string;
+  template_type: string;
+  status: string;
+  error_message?: string | null;
+  created_at: number;
+}
+
+interface AuditLogRow {
+  id: string;
+  admin_user_id: string | null;
+  action: string;
+  target_type: string;
+  target_id: string;
+  ip_address: string;
+  created_at: number;
+}
+
+interface FeedbackRow {
+  id: string;
+  user_email: string;
+  score: number | null;
+  heard_from: string;
+  created_at: number;
+}
+
 interface ServerStats {
   total_cards: number;
   total_orders: number;
   paid_orders: number;
   revenue_inr: number;
   recent_cards: { id: string; k: string; t: string; f: string; mtime: number }[];
-  recent_orders: { order_id: string; payment_id?: string; plan: string; amount: number; status: string; created_at: number }[];
+  recent_orders: {
+    order_id: string;
+    payment_id?: string;
+    user_email?: string;
+    plan: string;
+    amount: number;
+    status: string;
+    created_at: number;
+  }[];
+  email_logs?: EmailLogRow[];
+  audit_logs?: AuditLogRow[];
+  feedbacks?: FeedbackRow[];
+  settings?: Record<string, unknown>;
 }
 
 const DEFAULT_CONFIG: AdminConfig = {
-  pin: 'smooch2026',
   announcement: '',
   maintenanceMode: false,
   proPriceInr: 49,
@@ -96,18 +135,12 @@ const DEFAULT_CONFIG: AdminConfig = {
 };
 
 export const AdminPage: React.FC = () => {
-  const [config, setConfig] = useState<AdminConfig>(() => {
-    try {
-      const raw = localStorage.getItem(ADMIN_CONFIG_KEY);
-      return raw ? { ...DEFAULT_CONFIG, ...(JSON.parse(raw) as Partial<AdminConfig>) } : DEFAULT_CONFIG;
-    } catch {
-      return DEFAULT_CONFIG;
-    }
-  });
+  const navigate = useNavigate();
+  const { user, loading: authLoading, error: authError } = useAuth();
 
-  const [authed, setAuthed] = useState(false);
-  const [pinInput, setPinInput] = useState('');
-  const [pinErr, setPinErr] = useState(false);
+  const [config, setConfig] = useState<AdminConfig>(DEFAULT_CONFIG);
+  const [adminAuthorized, setAdminAuthorized] = useState(false);
+  const [adminError, setAdminError] = useState<{ status: number; message: string } | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   const [stats, setStats] = useState<ServerStats | null>(null);
@@ -129,116 +162,73 @@ export const AdminPage: React.FC = () => {
   const [emailStatus, setEmailStatus] = useState<string | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
 
-  const storageStats = useMemo(() => {
-    let totalBytes = 0;
-    let cardCount = 0;
-    let replyCount = 0;
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (!k) continue;
-      const val = localStorage.getItem(k) || '';
-      totalBytes += k.length + val.length;
-      if (k === 'ptrexx_card_history_v1') {
-        try {
-          cardCount = (JSON.parse(val) as unknown[]).length;
-        } catch {
-          // ignore
-        }
-      }
-      if (k.startsWith('ptrexx_partner_reply_')) replyCount++;
-    }
-    return { kb: (totalBytes / 1024).toFixed(2), cardCount, replyCount };
-  }, [authed, saveToast]);
-
   const decodedPreview = useMemo(() => {
     if (!inspectUrl.trim()) return null;
     const hashPart = inspectUrl.includes('#') ? inspectUrl.split('#')[1] : inspectUrl;
     return decodePayload(hashPart, 'sorry');
   }, [inspectUrl]);
 
-  const fetchAllAdminData = async (pin: string) => {
+  const fetchAllAdminData = useCallback(async () => {
     setLoadingStats(true);
+    setAdminError(null);
     try {
-      const [statsRes, usersRes, revRes] = await Promise.all([
-        fetch('/api/admin.php?action=stats', { headers: { 'X-Admin-Pin': pin } }),
-        fetch('/api/users.php?action=list', { headers: { 'X-Admin-Pin': pin } }),
-        fetch('/api/reviews.php?action=all', { headers: { 'X-Admin-Pin': pin } }),
+      const [statsData, usersData, revData] = await Promise.all([
+        apiRequest<ServerStats>('/api/admin.php?action=stats', { auth: true }),
+        apiRequest<{ users?: AdminUser[] }>('/api/users.php?action=list', { auth: true }),
+        apiRequest<{ reviews?: AdminReview[] }>('/api/reviews.php?action=all', { auth: true }),
       ]);
 
-      if (statsRes.ok) {
-        const data = await statsRes.json();
-        setStats(data);
-        if (data.settings) {
-          const s = data.settings;
-          const merged: AdminConfig = {
-            pin: s.admin_pin || pin,
-            announcement: s.announcement || '',
-            maintenanceMode: Boolean(s.maintenance_mode),
-            proPriceInr: Number(s.pro_price_inr) || 49,
-            bundlePriceInr: Number(s.bundle_price_inr) || 149,
-            lifetimePriceInr: Number(s.lifetime_price_inr) || 299,
-            supportEmail: s.support_email || 'support@smoochpage.store',
-            metaPixelId: s.meta_pixel_id || '',
-            ga4Id: s.ga4_id || '',
-            clarityId: s.clarity_id || '',
-            coupons: Array.isArray(s.coupons) ? s.coupons : [],
-          };
-          setConfig(merged);
-          localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(merged));
-        }
+      setAdminAuthorized(true);
+      setStats(statsData);
+      if (statsData.settings) {
+        const s = statsData.settings;
+        setConfig({
+          announcement: String(s.announcement || ''),
+          maintenanceMode: Boolean(s.maintenance_mode),
+          proPriceInr: Number(s.pro_price_inr) || 49,
+          bundlePriceInr: Number(s.bundle_price_inr) || 149,
+          lifetimePriceInr: Number(s.lifetime_price_inr) || 299,
+          supportEmail: String(s.support_email || 'support@smoochpage.store'),
+          metaPixelId: String(s.meta_pixel_id || ''),
+          ga4Id: String(s.ga4_id || ''),
+          clarityId: String(s.clarity_id || ''),
+          coupons: Array.isArray(s.coupons) ? (s.coupons as CouponItem[]) : [],
+        });
       }
-      if (usersRes.ok) {
-        const uData = await usersRes.json();
-        setUsers(uData.users || []);
+      setUsers(usersData.users || []);
+      setReviews(revData.reviews || []);
+    } catch (err) {
+      setAdminAuthorized(false);
+      if (err instanceof ApiError) {
+        setAdminError({ status: err.status, message: err.message });
+      } else {
+        setAdminError({
+          status: 500,
+          message: err instanceof Error ? err.message : 'Unable to verify administrator access.',
+        });
       }
-      if (revRes.ok) {
-        const rData = await revRes.json();
-        setReviews(rData.reviews || []);
-      }
-    } catch {
-      // Offline / local dev
     } finally {
       setLoadingStats(false);
     }
-  };
+  }, []);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const entered = pinInput.trim();
-    try {
-      const res = await fetch('/api/admin.php?action=stats', {
-        headers: { 'X-Admin-Pin': entered },
-      });
-      if (res.status === 401) {
-        setPinErr(true);
-        return;
-      }
-      if (res.ok) {
-        setAuthed(true);
-        setPinErr(false);
-        fetchAllAdminData(entered);
-        return;
-      }
-    } catch {
-      // Fallback
+  useEffect(() => {
+    if (authLoading) return;
+    if (!user) {
+      setAdminAuthorized(false);
+      setAdminError(null);
+      return;
     }
-
-    if (entered === config.pin) {
-      setAuthed(true);
-      setPinErr(false);
-    } else {
-      setPinErr(true);
-    }
-  };
+    void fetchAllAdminData();
+  }, [authLoading, user, fetchAllAdminData]);
 
   const handleSaveConfig = async () => {
-    localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(config));
+    setSaveToast('Saving...');
     try {
-      const res = await fetch('/api/admin.php?action=save_settings', {
+      await apiRequest('/api/admin.php?action=save_settings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-        body: JSON.stringify({
-          admin_pin: config.pin,
+        auth: true,
+        body: {
           announcement: config.announcement,
           maintenance_mode: config.maintenanceMode,
           pro_price_inr: config.proPriceInr,
@@ -249,53 +239,66 @@ export const AdminPage: React.FC = () => {
           ga4_id: config.ga4Id,
           clarity_id: config.clarityId,
           coupons: config.coupons,
-        }),
+        },
       });
-      setSaveToast(res.ok ? 'Saved to live server ✓' : 'Saved locally ✓');
-    } catch {
-      setSaveToast('Saved locally ✓');
+      setSaveToast('Saved to MySQL ✓');
+      void fetchAllAdminData();
+    } catch (err) {
+      setSaveToast(err instanceof Error ? err.message : 'Save failed');
     }
     window.setTimeout(() => setSaveToast(''), 2500);
   };
 
   const handleDeleteCard = async (id: string) => {
     try {
-      await fetch('/api/admin.php?action=delete_card', {
+      await apiRequest('/api/admin.php?action=delete_card', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-        body: JSON.stringify({ id }),
+        auth: true,
+        body: { id },
       });
-      fetchAllAdminData(config.pin);
+      void fetchAllAdminData();
     } catch {
       // ignore
     }
   };
 
   const handleToggleUserPro = async (id: string) => {
-    await fetch('/api/users.php?action=toggle_pro', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-      body: JSON.stringify({ id }),
-    });
-    fetchAllAdminData(config.pin);
+    try {
+      await apiRequest('/api/users.php?action=toggle_pro', {
+        method: 'POST',
+        auth: true,
+        body: { id },
+      });
+      void fetchAllAdminData();
+    } catch {
+      // ignore
+    }
   };
 
   const handleDeleteUser = async (id: string) => {
-    await fetch('/api/users.php?action=delete', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-      body: JSON.stringify({ id }),
-    });
-    fetchAllAdminData(config.pin);
+    try {
+      await apiRequest('/api/users.php?action=delete', {
+        method: 'POST',
+        auth: true,
+        body: { id },
+      });
+      void fetchAllAdminData();
+    } catch {
+      // ignore
+    }
   };
 
   const handleModerateReview = async (id: string, status: 'approved' | 'rejected' | 'delete') => {
-    await fetch('/api/reviews.php?action=moderate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-      body: JSON.stringify({ id, status }),
-    });
-    fetchAllAdminData(config.pin);
+    try {
+      await apiRequest('/api/reviews.php?action=moderate', {
+        method: 'POST',
+        auth: true,
+        body: { id, status },
+      });
+      void fetchAllAdminData();
+    } catch {
+      // ignore
+    }
   };
 
   const openFollowUpEmail = (email: string, name: string) => {
@@ -318,26 +321,22 @@ export const AdminPage: React.FC = () => {
     setSendingEmail(true);
     setEmailStatus(null);
     try {
-      const res = await fetch('/api/admin.php?action=send_email', {
+      await apiRequest('/api/admin.php?action=send_email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
-        body: JSON.stringify({
+        auth: true,
+        body: {
           to: emailTo.trim(),
           subject: emailSubject.trim(),
           message: emailBody.trim(),
-        }),
+        },
       });
-      const data = await res.json();
-      if (res.ok && data.ok) {
-        setEmailStatus('✅ Email sent successfully from ' + config.supportEmail);
-        setEmailTo('');
-        setEmailSubject('');
-        setEmailBody('');
-      } else {
-        setEmailStatus('⚠️ ' + (data.error || 'Could not send via PHP mail()'));
-      }
-    } catch {
-      setEmailStatus('⚠️ Server unreachable (works live on Hostinger smoochpage.store)');
+      setEmailStatus('✅ Email sent via SMTP & logged in MySQL!');
+      setEmailTo('');
+      setEmailSubject('');
+      setEmailBody('');
+      void fetchAllAdminData();
+    } catch (err) {
+      setEmailStatus(`⚠️ ${err instanceof Error ? err.message : 'SMTP delivery failed'}`);
     } finally {
       setSendingEmail(false);
     }
@@ -357,32 +356,59 @@ export const AdminPage: React.FC = () => {
           </span>
         </div>
 
-        {!authed ? (
-          <form className="legal-card admin-login-card" onSubmit={handleLogin}>
+        {authLoading || (user && loadingStats && !adminAuthorized && !adminError) ? (
+          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
+            <h1 style={{ fontSize: 22 }}>Verifying Admin Session…</h1>
+            <p className="legal-sub">Checking your Firebase identity and MySQL admin role.</p>
+          </div>
+        ) : !user ? (
+          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
             <div className="pin-lock-icon">
               <Lock size={22} />
             </div>
             <h1 style={{ textAlign: 'center', fontSize: 24 }}>SmoochPage Admin</h1>
             <p className="legal-sub" style={{ textAlign: 'center' }}>
-              Enter Admin PIN (default: <code>smooch2026</code>)
+              {authError || 'Sign in with your administrator Google or Email account to continue.'}
             </p>
-            <input
-              type="password"
-              className={`pin-input ${pinErr ? 'error' : ''}`}
-              placeholder="Enter Admin PIN..."
-              value={pinInput}
-              onChange={(e) => {
-                setPinInput(e.target.value);
-                setPinErr(false);
-              }}
-            />
-            {pinErr && <p className="pin-err-msg">Incorrect Admin PIN</p>}
-            <button type="submit" className="btn primary full">
-              Unlock Admin Panel
+            <button
+              type="button"
+              className="btn primary full"
+              onClick={() => navigate('/mohit/auth?next=/admin&back=/')}
+            >
+              Sign in with Firebase Admin →
             </button>
-          </form>
+          </div>
+        ) : adminError && !adminAuthorized ? (
+          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
+            <div className="pin-lock-icon">
+              <ShieldAlert size={22} color="#DC2626" />
+            </div>
+            <h1 style={{ textAlign: 'center', fontSize: 22 }}>
+              {adminError.status === 403 ? 'Access Denied (403)' : 'Admin Verification Error'}
+            </h1>
+            <p className="legal-sub" style={{ textAlign: 'center' }}>
+              Signed in as <strong>{user.email}</strong>. {adminError.message}
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+              <button type="button" className="btn-soft" onClick={() => void fetchAllAdminData()}>
+                Retry
+              </button>
+              <button type="button" className="btn-danger-ghost" onClick={() => void logout()}>
+                <LogOut size={14} /> Sign out
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="admin-stack">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: 'var(--mute)' }}>
+              <span>
+                Signed in as <strong>{user.email}</strong> (Admin)
+              </span>
+              <button type="button" className="btn-danger-ghost" onClick={() => void logout()}>
+                <LogOut size={13} /> Sign out
+              </button>
+            </div>
+
             {/* Admin Tab Bar */}
             <div className="admin-tabs">
               {(
@@ -393,7 +419,7 @@ export const AdminPage: React.FC = () => {
                   { id: 'controls', label: '⚙️ Controls & Coupons' },
                   { id: 'tracking', label: '📈 Pixels & Clarity' },
                   { id: 'email', label: '📧 Email & WA' },
-                  { id: 'tools', label: '🛠️ Tools' },
+                  { id: 'tools', label: '🛠️ Logs & Tools' },
                 ] as { id: AdminTab; label: string }[]
               ).map((tab) => (
                 <button
@@ -418,7 +444,7 @@ export const AdminPage: React.FC = () => {
                   <button
                     type="button"
                     className="icon-pill-btn"
-                    onClick={() => fetchAllAdminData(config.pin)}
+                    onClick={() => void fetchAllAdminData()}
                     disabled={loadingStats}
                   >
                     <RefreshCw size={13} />
@@ -428,7 +454,7 @@ export const AdminPage: React.FC = () => {
 
                 <div className="diag-grid">
                   <div className="diag-pill">
-                    <strong>{stats ? stats.total_cards : storageStats.cardCount}</strong>
+                    <strong>{stats ? stats.total_cards : 0}</strong>
                     <span>Active Links</span>
                   </div>
                   <div className="diag-pill">
@@ -450,6 +476,7 @@ export const AdminPage: React.FC = () => {
                           <strong>{o.plan}</strong> · ₹{(o.amount / 100).toFixed(0)}
                           <div className="admin-row-sub">
                             <code>{o.order_id}</code> {o.payment_id ? `→ ${o.payment_id}` : ''}
+                            {o.user_email ? ` · ${o.user_email}` : ''}
                           </div>
                         </div>
                         <span className={`status-badge ${o.status}`}>{o.status}</span>
@@ -482,7 +509,7 @@ export const AdminPage: React.FC = () => {
                           <button
                             type="button"
                             className="photo-remove-btn"
-                            onClick={() => handleDeleteCard(c.id)}
+                            onClick={() => void handleDeleteCard(c.id)}
                             aria-label="Delete card"
                           >
                             <Trash2 size={12} />
@@ -511,7 +538,9 @@ export const AdminPage: React.FC = () => {
                     {users.map((u) => (
                       <div key={u.id} className="admin-list-row" style={{ flexWrap: 'wrap' }}>
                         <div>
-                          <strong>{u.name}</strong> {u.is_pro && <span className="status-badge paid">PRO</span>}
+                          <strong>{u.name}</strong>{' '}
+                          {u.role === 'admin' && <span className="status-badge paid">ADMIN</span>}{' '}
+                          {u.is_pro && <span className="status-badge paid">PRO</span>}
                           <div className="admin-row-sub">
                             {u.email} {u.phone ? `· ${u.phone}` : ''}
                           </div>
@@ -520,7 +549,7 @@ export const AdminPage: React.FC = () => {
                           <button
                             type="button"
                             className="icon-pill-btn"
-                            onClick={() => handleToggleUserPro(u.id)}
+                            onClick={() => void handleToggleUserPro(u.id)}
                           >
                             {u.is_pro ? 'Revoke Pro' : 'Grant Pro'}
                           </button>
@@ -545,7 +574,7 @@ export const AdminPage: React.FC = () => {
                           <button
                             type="button"
                             className="photo-remove-btn"
-                            onClick={() => handleDeleteUser(u.id)}
+                            onClick={() => void handleDeleteUser(u.id)}
                             aria-label="Delete user"
                           >
                             <Trash2 size={12} />
@@ -577,13 +606,13 @@ export const AdminPage: React.FC = () => {
                         </div>
                         <p style={{ margin: 0, fontSize: 12.5, color: 'var(--mute)' }}>{r.text}</p>
                         <div style={{ display: 'flex', gap: 6 }}>
-                          <button type="button" className="icon-pill-btn" onClick={() => handleModerateReview(r.id, 'approved')}>
+                          <button type="button" className="icon-pill-btn" onClick={() => void handleModerateReview(r.id, 'approved')}>
                             <Check size={12} /> Approve
                           </button>
-                          <button type="button" className="icon-pill-btn" onClick={() => handleModerateReview(r.id, 'rejected')}>
+                          <button type="button" className="icon-pill-btn" onClick={() => void handleModerateReview(r.id, 'rejected')}>
                             <X size={12} /> Reject
                           </button>
-                          <button type="button" className="photo-remove-btn" onClick={() => handleModerateReview(r.id, 'delete')}>
+                          <button type="button" className="photo-remove-btn" onClick={() => void handleModerateReview(r.id, 'delete')}>
                             <Trash2 size={12} />
                           </button>
                         </div>
@@ -712,15 +741,6 @@ export const AdminPage: React.FC = () => {
                     </div>
                   </div>
 
-                  <label>
-                    <span><KeyRound size={12} /> Change Admin PIN</span>
-                    <input
-                      type="text"
-                      value={config.pin}
-                      onChange={(e) => setConfig({ ...config, pin: e.target.value })}
-                    />
-                  </label>
-
                   <div className="inline-row">
                     <span style={{ fontSize: 13, fontWeight: 600 }}>Maintenance Mode</span>
                     <button
@@ -732,14 +752,14 @@ export const AdminPage: React.FC = () => {
                     </button>
                   </div>
 
-                  <button type="button" className="btn primary full" onClick={handleSaveConfig}>
+                  <button type="button" className="btn primary full" onClick={() => void handleSaveConfig()}>
                     {saveToast || 'Save & Push Live Settings'}
                   </button>
                 </div>
               </section>
             )}
 
-            {/* TAB 5: TRACKING & PIXELS (CLARITY, META PIXEL, GA4) */}
+            {/* TAB 5: TRACKING & PIXELS */}
             {activeTab === 'tracking' && (
               <section className="legal-card">
                 <div className="admin-sec-head">
@@ -771,7 +791,7 @@ export const AdminPage: React.FC = () => {
                     />
                   </label>
                   <label>
-                    <span>Microsoft Clarity Project ID (Heatmaps &amp; Session Recordings)</span>
+                    <span>Microsoft Clarity Project ID</span>
                     <input
                       type="text"
                       placeholder="e.g. abcdef1234"
@@ -779,7 +799,7 @@ export const AdminPage: React.FC = () => {
                       onChange={(e) => setConfig({ ...config, clarityId: e.target.value })}
                     />
                   </label>
-                  <button type="button" className="btn primary full" onClick={handleSaveConfig}>
+                  <button type="button" className="btn primary full" onClick={() => void handleSaveConfig()}>
                     {saveToast || 'Save Tracking Pixels'}
                   </button>
                 </div>
@@ -791,7 +811,7 @@ export const AdminPage: React.FC = () => {
               <section className="legal-card">
                 <div className="admin-sec-head">
                   <Mail size={17} />
-                  <h2>Email &amp; WhatsApp Follow-up Reminders</h2>
+                  <h2>Email (SMTP) &amp; WhatsApp Reminders</h2>
                 </div>
                 <div className="cat-pills" style={{ marginBottom: 12 }}>
                   <button
@@ -845,15 +865,74 @@ export const AdminPage: React.FC = () => {
                   {emailStatus && <p className="legal-sub" style={{ margin: 0 }}>{emailStatus}</p>}
                   <button type="submit" className="btn primary full" disabled={sendingEmail}>
                     <Send size={15} />
-                    <span>{sendingEmail ? 'Sending...' : 'Send Email Now'}</span>
+                    <span>{sendingEmail ? 'Sending via SMTP...' : 'Send Email via SMTP'}</span>
                   </button>
                 </form>
+
+                {stats?.email_logs && stats.email_logs.length > 0 && (
+                  <>
+                    <h3 className="admin-sub-h3" style={{ marginTop: 18 }}>Recent SMTP Delivery Logs</h3>
+                    <div className="admin-list">
+                      {stats.email_logs.slice(0, 10).map((el) => (
+                        <div key={el.id} className="admin-list-row">
+                          <div>
+                            <strong>{el.recipient_email}</strong> · {el.subject}
+                            <div className="admin-row-sub">
+                              {el.template_type} {el.error_message ? `· ${el.error_message}` : ''}
+                            </div>
+                          </div>
+                          <span className={`status-badge ${el.status === 'sent' ? 'paid' : ''}`}>{el.status}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
               </section>
             )}
 
-            {/* TAB 7: TOOLS & DIAGNOSTICS */}
+            {/* TAB 7: LOGS, FEEDBACK & TOOLS */}
             {activeTab === 'tools' && (
               <>
+                <section className="legal-card">
+                  <div className="admin-sec-head">
+                    <Database size={17} />
+                    <h2>Admin Audit Logs &amp; Feedback</h2>
+                  </div>
+                  <div className="sec-checklist" style={{ marginBottom: 14 }}>
+                    <div><CheckCircle2 size={14} /> Auth: <strong>Firebase ID Token + MySQL role</strong></div>
+                    <div><CheckCircle2 size={14} /> Email Transport: <strong>PHPMailer SMTP</strong></div>
+                    <div><CheckCircle2 size={14} /> Audit Entries: <strong>{stats?.audit_logs?.length ?? 0}</strong></div>
+                  </div>
+                  {stats?.audit_logs && stats.audit_logs.length > 0 && (
+                    <div className="admin-list" style={{ marginBottom: 16 }}>
+                      {stats.audit_logs.slice(0, 10).map((al) => (
+                        <div key={al.id} className="admin-list-row">
+                          <div>
+                            <strong>{al.action}</strong> {al.target_type ? `(${al.target_type}: ${al.target_id})` : ''}
+                            <div className="admin-row-sub">{al.ip_address}</div>
+                          </div>
+                          <span className="admin-row-sub">{new Date(al.created_at * 1000).toLocaleDateString()}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {stats?.feedbacks && stats.feedbacks.length > 0 && (
+                    <>
+                      <h3 className="admin-sub-h3">User Feedback</h3>
+                      <div className="admin-list">
+                        {stats.feedbacks.slice(0, 10).map((fb) => (
+                          <div key={fb.id} className="admin-list-row">
+                            <div>
+                              <strong>Score: {fb.score ?? '-'}/5</strong> · {fb.heard_from || 'Direct'}
+                              <div className="admin-row-sub">{fb.user_email || 'Anonymous'}</div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </section>
+
                 <section className="legal-card">
                   <div className="admin-sec-head">
                     <SearchCode size={17} />
@@ -875,28 +954,6 @@ export const AdminPage: React.FC = () => {
                       <pre>{JSON.stringify(decodedPreview, null, 2)}</pre>
                     </div>
                   )}
-                </section>
-
-                <section className="legal-card">
-                  <div className="admin-sec-head">
-                    <Database size={17} />
-                    <h2>Cache &amp; Razorpay Diagnostics</h2>
-                  </div>
-                  <div className="sec-checklist">
-                    <div><CheckCircle2 size={14} /> Razorpay Orders: <code>/api/razorpay-order.php</code></div>
-                    <div><CheckCircle2 size={14} /> Razorpay Verify: <code>/api/razorpay-verify.php</code></div>
-                    <div><CheckCircle2 size={14} /> Active Browser Pro: <strong>{getProLicense()?.plan || 'None'}</strong></div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {getProLicense() && (
-                      <button type="button" className="btn-danger-ghost" onClick={() => clearProLicense()}>
-                        <Trash2 size={13} /> Reset Pro License
-                      </button>
-                    )}
-                    <button type="button" className="btn-danger-ghost" onClick={() => localStorage.clear()}>
-                      <Trash2 size={13} /> Purge Local Cache
-                    </button>
-                  </div>
                 </section>
               </>
             )}

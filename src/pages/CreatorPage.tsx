@@ -25,6 +25,7 @@ import { CoupleStudioPanel } from '../components/CoupleStudioPanel';
 import { FloatingDoodlesLayer } from '../components/Doodles';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { SiteFooter } from '../components/SiteFooter';
+import { apiRequest } from '../lib/api';
 import { getTemplateByKey, TEMPLATES, THEMES } from '../data/templates';
 import type {
   CardPayload,
@@ -43,7 +44,7 @@ import type {
 } from '../types/card';
 import { buildSmartShareUrl, compressImageToDataUrl, generateShortId } from '../utils/codec';
 import { extractPaletteFromImage } from '../utils/palette';
-import { getProLicense, type ProLicense } from '../utils/payment';
+import { refreshUserEntitlements, useEntitlements } from '../utils/payment';
 import { sound } from '../utils/sound';
 
 const HISTORY_STORAGE_KEY = 'ptrexx_card_history_v1';
@@ -104,7 +105,7 @@ export const CreatorPage: React.FC = () => {
   const [previewTargetUrl, setPreviewTargetUrl] = useState<string | null>(null);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
-  const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
+  const entitlements = useEntitlements();
   const [announcement, setAnnouncement] = useState('');
   const [maintenanceMode, setMaintenanceMode] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
@@ -309,25 +310,21 @@ export const CreatorPage: React.FC = () => {
     if (!generatedUrl || !recipientEmail.trim()) return;
     setEmailSentMsg('Sending...');
     try {
-      const res = await fetch('/api/admin.php?action=send_card_email', {
+      await apiRequest('/api/admin.php?action=send_card_email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        auth: true,
+        body: {
           to_email: recipientEmail.trim(),
           to_name: toName.trim() || 'Boo Boo',
           from_name: fromName.trim() || 'Buggu',
           card_url: generatedUrl,
-        }),
+        },
       });
-      if (res.ok) {
-        setEmailSentMsg('✅ Email sent!');
-        setRecipientEmail('');
-        sound.playCelebration();
-      } else {
-        setEmailSentMsg('⚠️ Could not send email on this host');
-      }
-    } catch {
-      setEmailSentMsg('⚠️ Works on live smoochpage.store');
+      setEmailSentMsg('✅ Email sent!');
+      setRecipientEmail('');
+      sound.playCelebration();
+    } catch (err) {
+      setEmailSentMsg(`⚠️ ${err instanceof Error ? err.message : 'Could not send email'}`);
     }
   };
 
@@ -392,12 +389,12 @@ export const CreatorPage: React.FC = () => {
 
             <button
               type="button"
-              className={`icon-pill-btn ${proLicense ? 'pro-active-pill' : ''}`}
+              className={`icon-pill-btn ${entitlements.is_pro ? 'pro-active-pill' : ''}`}
               onClick={() => setShowProModal(true)}
               title="SmoochPage Pro"
             >
               <Sparkles size={14} />
-              <span>{proLicense ? 'PRO ✓' : 'Pro'}</span>
+              <span>{entitlements.is_pro ? 'PRO ✓' : 'Pro'}</span>
             </button>
 
             <button
@@ -933,7 +930,9 @@ export const CreatorPage: React.FC = () => {
       <ProUpgradeModal
         open={showProModal}
         onClose={() => setShowProModal(false)}
-        onUnlocked={(lic) => setProLicense(lic)}
+        onUnlocked={() => {
+          void refreshUserEntitlements();
+        }}
       />
 
       {/* QR Code Modal */}

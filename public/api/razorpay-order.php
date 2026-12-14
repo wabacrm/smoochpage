@@ -1,136 +1,99 @@
 <?php
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-require_once __DIR__ . '/db.php';
+declare(strict_types=1);
 
-function respond($code, $data) {
-    http_response_code($code);
-    echo json_encode($data);
-    exit;
+require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/payments.php';
+
+requireHttpMethod(['POST']);
+
+$pdo = requireDbConnection();
+$user = requireFirebaseUser($pdo);
+
+$cfg = loadAppConfig();
+$keyId = trim((string)($cfg['razorpay_key_id'] ?? ''));
+$keySecret = trim((string)($cfg['razorpay_key_secret'] ?? ''));
+
+if ($keyId === '' || $keySecret === '') {
+    logApiError('razorpay_config_missing');
+    jsonError(500, 'Payment gateway is not configured on server', 'razorpay_not_configured');
 }
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    respond(405, ['error' => 'Method not allowed']);
+$body = readJsonBody(32768);
+$plan = sanitizeStringInput($body['plan'] ?? 'pro_card', 32);
+$couponCode = sanitizeStringInput($body['coupon'] ?? '', 32);
+$templateSlug = sanitizeStringInput($body['template_slug'] ?? '', 64);
+
+try {
+    $pricing = resolveOrderPricing($pdo, $plan, $couponCode, $templateSlug !== '' ? $templateSlug : null);
+} catch (PaymentException $e) {
+    jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
 }
 
-$configPath = __DIR__ . '/config.php';
-$config = file_exists($configPath) ? require $configPath : [];
-$keyId = $config['razorpay_key_id'] ?? getenv('RAZORPAY_KEY_ID') ?: '';
-$keySecret = $config['razorpay_key_secret'] ?? getenv('RAZORPAY_KEY_SECRET') ?: '';
-
-if (!$keyId || !$keySecret) {
-    respond(500, ['error' => 'Razorpay credentials not configured on server']);
-}
-
-$raw = file_get_contents('php://input');
-$body = json_decode($raw, true);
-$plan = $body['plan'] ?? 'pro_card';
-$userEmail = strtolower(trim($body['user_email'] ?? ''));
-$couponCode = strtoupper(trim($body['coupon'] ?? ''));
-
-$pdo = getDbConnection();
-$settingsFile = __DIR__ . '/site-settings.json';
-$siteSettings = [];
-if ($pdo) {
-    $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
-    if ($row) $siteSettings = json_decode($row['setting_value'], true) ?: [];
-} elseif (file_exists($settingsFile)) {
-    $siteSettings = json_decode(file_get_contents($settingsFile), true) ?: [];
-}
-
-// Server-side authoritative pricing in paise (INR * 100)
-$plans = [
-    'pro_card' => ['amount' => ((int)($siteSettings['pro_price_inr'] ?? 49)) * 100, 'label' => 'SmoochPage Keepsake Pro Pass (1 Card)'],
-    'couple_bundle' => ['amount' => ((int)($siteSettings['bundle_price_inr'] ?? 149)) * 100, 'label' => 'SmoochPage 5-Card Couple Pack'],
-    'lifetime_vip' => ['amount' => ((int)($siteSettings['lifetime_price_inr'] ?? 299)) * 100, 'label' => 'SmoochPage Lifetime VIP Studio'],
-];
-
-if (!isset($plans[$plan])) {
-    respond(400, ['error' => 'Invalid plan selected']);
-}
-
-$amount = $plans[$plan]['amount'];
-
-// Apply valid coupon discount if provided
-if ($couponCode && !empty($siteSettings['coupons'])) {
-    foreach ($siteSettings['coupons'] as $c) {
-        if (strtoupper($c['code'] ?? '') === $couponCode) {
-            if (($c['type'] ?? '') === 'percent') {
-                $amount = (int)round($amount * (1 - ((int)$c['value'] / 100)));
-            } else {
-                $amount = $amount - ((int)$c['value'] * 100);
-            }
-            $amount = max(100, $amount); // Razorpay minimum 1 INR (100 paise)
-            break;
-        }
-    }
-}
-$receipt = 'smp_' . substr(bin2hex(random_bytes(6)), 0, 12);
+$receipt = 'smp_' . substr(bin2hex(random_bytes(8)), 0, 14);
+$amountPaise = $pricing['amount_paise'];
 
 $ch = curl_init('https://api.razorpay.com/v1/orders');
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_POST, true);
-curl_setopt($ch, CURLOPT_USERPWD, $keyId . ':' . $keySecret);
-curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode([
-    'amount' => $amount,
-    'currency' => 'INR',
-    'receipt' => $receipt,
-    'notes' => [
-        'plan' => $plan,
-        'platform' => 'smoochpage.store',
-    ],
-]));
+curl_setopt_array($ch, [
+    CURLOPT_RETURNTRANSFER => true,
+    CURLOPT_POST => true,
+    CURLOPT_TIMEOUT => 12,
+    CURLOPT_CONNECTTIMEOUT => 5,
+    CURLOPT_USERPWD => $keyId . ':' . $keySecret,
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_POSTFIELDS => json_encode([
+        'amount' => $amountPaise,
+        'currency' => 'INR',
+        'receipt' => $receipt,
+        'notes' => [
+            'plan' => $pricing['plan'],
+            'user_id' => $user['id'],
+            'platform' => 'smoochpage.store',
+        ],
+    ]),
+]);
 
 $response = curl_exec($ch);
-$httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
 $curlErr = curl_error($ch);
 curl_close($ch);
 
-if ($response === false || $httpCode >= 400) {
-    respond(502, [
-        'error' => 'Failed to create Razorpay order',
-        'details' => $curlErr ?: json_decode($response, true),
-    ]);
+if (!is_string($response) || $httpCode >= 400 || $httpCode === 0) {
+    logApiError('razorpay_order_create_failed', null, ['http' => $httpCode, 'curl_err' => $curlErr]);
+    jsonError(502, 'Failed to create Razorpay order', 'razorpay_order_failed');
 }
 
 $order = json_decode($response, true);
-$orderId = $order['id'] ?? '';
-
-if (!$orderId) {
-    respond(502, ['error' => 'Invalid order response from Razorpay']);
+$orderId = is_array($order) ? (string)($order['id'] ?? '') : '';
+if ($orderId === '' || preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
+    logApiError('razorpay_invalid_order_response');
+    jsonError(502, 'Invalid order response from Razorpay', 'razorpay_invalid_response');
 }
 
-if ($pdo) {
-    try {
-        $stmt = $pdo->prepare('INSERT INTO orders (order_id, user_email, plan, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, ?, "INR", ?, "created", ?)');
-        $stmt->execute([$orderId, $userEmail, $plan, $amount, $receipt, time()]);
-    } catch (Throwable $e) {
-        // Fallback below
-    }
-}
+$stmt = $pdo->prepare(
+    'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+);
+$stmt->execute([
+    $orderId,
+    $user['id'],
+    $user['email'],
+    $pricing['plan'],
+    $templateSlug !== '' ? $templateSlug : null,
+    $pricing['coupon_code'],
+    $pricing['discount_paise'],
+    $amountPaise,
+    'INR',
+    $receipt,
+    'created',
+    time(),
+]);
 
-$ordersDir = __DIR__ . '/orders';
-if (!is_dir($ordersDir)) {
-    @mkdir($ordersDir, 0755, true);
-}
-
-file_put_contents($ordersDir . '/' . $orderId . '.json', json_encode([
+jsonSuccess([
     'order_id' => $orderId,
-    'user_email' => $userEmail,
-    'plan' => $plan,
-    'amount' => $amount,
-    'currency' => 'INR',
-    'receipt' => $receipt,
-    'status' => 'created',
-    'created_at' => time(),
-]));
-
-respond(200, [
-    'order_id' => $orderId,
-    'amount' => $amount,
+    'amount' => $amountPaise,
     'currency' => 'INR',
     'key_id' => $keyId,
-    'plan' => $plan,
-    'label' => $plans[$plan]['label'],
+    'plan' => $pricing['plan'],
+    'label' => $pricing['label'],
 ]);

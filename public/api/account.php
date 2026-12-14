@@ -1,152 +1,151 @@
 <?php
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-require_once __DIR__ . '/db.php';
+declare(strict_types=1);
 
-function respond($code, $data) {
-    http_response_code($code);
-    echo json_encode($data);
-    exit;
-}
+require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/payments.php';
 
-$pdo = getDbConnection();
-$action = $_GET['action'] ?? 'summary';
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$pdo = requireDbConnection();
+$action = sanitizeStringInput($_GET['action'] ?? 'summary', 32);
 
-if ($method === 'GET' && $action === 'summary') {
-    $email = strtolower(trim($_GET['email'] ?? ''));
-    if (!$email) respond(400, ['error' => 'Email required']);
+if ($action === 'summary') {
+    requireHttpMethod(['GET']);
+    $user = requireFirebaseUser($pdo);
 
+    $cStmt = $pdo->prepare(
+        'SELECT id, template_key, to_name, from_name, payload_json, opens_count, visits_count, responses_count, created_at
+         FROM cards
+         WHERE user_id = ? AND is_active = 1
+         ORDER BY created_at DESC
+         LIMIT 50'
+    );
+    $cStmt->execute([$user['id']]);
     $gifts = [];
-    $orders = [];
-
-    if ($pdo) {
-        try {
-            $cStmt = $pdo->prepare('SELECT id, template_key, to_name, from_name, payload_json, opens_count, visits_count, responses_count, created_at FROM cards WHERE user_email = ? ORDER BY created_at DESC LIMIT 50');
-            $cStmt->execute([$email]);
-            foreach ($cStmt->fetchAll() as $row) {
-                $payload = json_decode($row['payload_json'], true) ?: [];
-                $gifts[] = [
-                    'id' => $row['id'],
-                    'createdAt' => ((int)$row['created_at']) * 1000,
-                    'opens' => (int)$row['opens_count'],
-                    'visits' => (int)$row['visits_count'],
-                    'responses' => (int)$row['responses_count'],
-                    'payload' => $payload,
-                ];
-            }
-
-            $oStmt = $pdo->prepare('SELECT order_id, payment_id, plan, amount_paise, currency, status, created_at, paid_at FROM orders WHERE user_email = ? ORDER BY created_at DESC LIMIT 50');
-            $oStmt->execute([$email]);
-            $orders = $oStmt->fetchAll();
-        } catch (Throwable $e) {
-            // Fallback below
-        }
+    foreach ($cStmt->fetchAll() as $row) {
+        $payload = json_decode((string)$row['payload_json'], true) ?: [];
+        unset($payload['pc']);
+        $gifts[] = [
+            'id' => $row['id'],
+            'createdAt' => ((int)$row['created_at']) * 1000,
+            'opens' => (int)$row['opens_count'],
+            'visits' => (int)$row['visits_count'],
+            'responses' => (int)$row['responses_count'],
+            'payload' => $payload,
+        ];
     }
 
-    if (empty($orders)) {
-        $ordersDir = __DIR__ . '/orders';
-        if (is_dir($ordersDir)) {
-            foreach (glob($ordersDir . '/*.json') as $f) {
-                $o = json_decode(file_get_contents($f), true);
-                if ($o && strtolower($o['user_email'] ?? '') === $email) {
-                    $orders[] = [
-                        'order_id' => $o['order_id'] ?? '',
-                        'payment_id' => $o['payment_id'] ?? null,
-                        'plan' => $o['plan'] ?? 'pro_card',
-                        'amount_paise' => (int)($o['amount'] ?? 4900),
-                        'currency' => $o['currency'] ?? 'INR',
-                        'status' => $o['status'] ?? 'created',
-                        'created_at' => (int)($o['created_at'] ?? time()),
-                        'paid_at' => $o['paid_at'] ?? null,
-                    ];
-                }
-            }
-            usort($orders, fn($a, $b) => $b['created_at'] <=> $a['created_at']);
-        }
-    }
+    $oStmt = $pdo->prepare(
+        'SELECT order_id, payment_id, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, status, created_at, paid_at
+         FROM orders
+         WHERE user_id = ?
+         ORDER BY created_at DESC
+         LIMIT 50'
+    );
+    $oStmt->execute([$user['id']]);
+    $orders = $oStmt->fetchAll();
 
-    respond(200, [
-        'ok' => true,
+    $entitlements = getUserEntitlementSummary($pdo, $user['id']);
+
+    jsonSuccess([
+        'user' => $user,
+        'entitlements' => $entitlements,
         'gifts' => $gifts,
         'orders' => $orders,
     ]);
 }
 
-if ($method === 'POST' && $action === 'update_name') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $email = strtolower(trim($body['email'] ?? ''));
-    $name = trim($body['name'] ?? '');
-    if (!$email || !$name) respond(400, ['error' => 'Email and name required']);
-
-    if ($pdo) {
-        $pdo->prepare('UPDATE users SET name = ? WHERE email = ?')->execute([$name, $email]);
+if ($action === 'update_name') {
+    requireHttpMethod(['POST']);
+    $user = requireFirebaseUser($pdo);
+    $body = readJsonBody(16384);
+    $name = sanitizeStringInput($body['name'] ?? '', 120);
+    if ($name === '') {
+        jsonError(400, 'Name is required', 'invalid_name');
     }
-    respond(200, ['ok' => true]);
+
+    $pdo->prepare('UPDATE users SET name = ? WHERE id = ?')->execute([$name, $user['id']]);
+    jsonSuccess(['name' => $name]);
 }
 
-if ($method === 'POST' && $action === 'record_visit') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower($body['card_id'] ?? ''));
+if ($action === 'analytics') {
+    requireHttpMethod(['GET']);
+    $user = requireFirebaseUser($pdo);
+    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower((string)($_GET['id'] ?? '')));
+    if ($cardId === '') {
+        jsonError(400, 'Card ID required', 'invalid_card_id');
+    }
+
+    $stmt = $pdo->prepare(
+        'SELECT id, user_id, template_key, to_name, from_name, opens_count, visits_count, responses_count, last_opened_at, created_at
+         FROM cards WHERE id = ? AND is_active = 1 LIMIT 1'
+    );
+    $stmt->execute([$cardId]);
+    $card = $stmt->fetch();
+
+    if (!$card) {
+        jsonError(404, 'Card not found', 'card_not_found');
+    }
+    if ((string)$card['user_id'] !== $user['id']) {
+        jsonError(403, 'You do not have permission to view analytics for this card', 'forbidden');
+    }
+    unset($card['user_id']);
+
+    $sStmt = $pdo->prepare(
+        'SELECT id, event_type, created_at FROM gift_sessions WHERE card_id = ? ORDER BY created_at DESC LIMIT 30'
+    );
+    $sStmt->execute([$cardId]);
+
+    jsonSuccess([
+        'card' => $card,
+        'sessions' => $sStmt->fetchAll(),
+    ]);
+}
+
+if ($action === 'record_visit') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(16384);
+    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['card_id'] ?? '')));
     $eventType = in_array($body['event_type'] ?? '', ['visit', 'open', 'response'], true)
-        ? $body['event_type']
+        ? (string)$body['event_type']
         : 'visit';
 
-    if (!$cardId) respond(400, ['error' => 'Card ID required']);
-
-    if ($pdo) {
-        try {
-            $col = $eventType === 'open' ? 'opens_count' : ($eventType === 'response' ? 'responses_count' : 'visits_count');
-            $pdo->prepare("UPDATE cards SET {$col} = {$col} + 1, last_opened_at = ? WHERE id = ?")
-                ->execute([time(), $cardId]);
-            $sid = 'ses_' . substr(bin2hex(random_bytes(5)), 0, 10);
-            $pdo->prepare('INSERT INTO gift_sessions (id, card_id, event_type, created_at) VALUES (?, ?, ?, ?)')
-                ->execute([$sid, $cardId, $eventType, time()]);
-        } catch (Throwable $e) {
-            // ignore if schema not migrated yet
-        }
+    if ($cardId === '') {
+        jsonError(400, 'Card ID required', 'invalid_card_id');
     }
-    respond(200, ['ok' => true]);
+
+    $existsStmt = $pdo->prepare('SELECT id FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
+    $existsStmt->execute([$cardId]);
+    if (!$existsStmt->fetch()) {
+        jsonError(404, 'Card not found', 'card_not_found');
+    }
+
+    $col = $eventType === 'open' ? 'opens_count' : ($eventType === 'response' ? 'responses_count' : 'visits_count');
+    $pdo->prepare("UPDATE cards SET {$col} = {$col} + 1, last_opened_at = ? WHERE id = ?")
+        ->execute([time(), $cardId]);
+
+    $sid = 'ses_' . substr(bin2hex(random_bytes(5)), 0, 10);
+    $pdo->prepare('INSERT INTO gift_sessions (id, card_id, event_type, created_at) VALUES (?, ?, ?, ?)')
+        ->execute([$sid, $cardId, $eventType, time()]);
+
+    jsonSuccess();
 }
 
-if ($method === 'GET' && $action === 'analytics') {
-    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower($_GET['id'] ?? ''));
-    if (!$cardId) respond(400, ['error' => 'Card ID required']);
-
-    if ($pdo) {
-        try {
-            $stmt = $pdo->prepare('SELECT id, template_key, to_name, from_name, opens_count, visits_count, responses_count, last_opened_at, created_at FROM cards WHERE id = ? LIMIT 1');
-            $stmt->execute([$cardId]);
-            $card = $stmt->fetch();
-            $sStmt = $pdo->prepare('SELECT id, event_type, created_at FROM gift_sessions WHERE card_id = ? ORDER BY created_at DESC LIMIT 30');
-            $sStmt->execute([$cardId]);
-            $sessions = $sStmt->fetchAll();
-            if ($card) {
-                respond(200, ['ok' => true, 'card' => $card, 'sessions' => $sessions]);
-            }
-        } catch (Throwable $e) {
-            // ignore
-        }
+if ($action === 'feedback') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(16384);
+    $email = '';
+    if (extractBearerToken() !== null) {
+        $authUser = requireFirebaseUser($pdo);
+        $email = $authUser['email'];
     }
-    respond(200, ['ok' => true, 'card' => null, 'sessions' => []]);
+    $score = isset($body['score']) ? max(1, min(5, (int)$body['score'])) : null;
+    $heardFrom = sanitizeStringInput($body['heard_from'] ?? '', 64);
+
+    $fid = 'fb_' . substr(bin2hex(random_bytes(5)), 0, 10);
+    $pdo->prepare('INSERT INTO feedbacks (id, user_email, score, heard_from, created_at) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$fid, $email, $score, $heardFrom, time()]);
+
+    jsonSuccess();
 }
 
-if ($method === 'POST' && $action === 'feedback') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $email = strtolower(trim($body['email'] ?? ''));
-    $score = isset($body['score']) ? (int)$body['score'] : null;
-    $heardFrom = substr(trim($body['heard_from'] ?? ''), 0, 64);
-
-    if ($pdo) {
-        try {
-            $fid = 'fb_' . substr(bin2hex(random_bytes(5)), 0, 10);
-            $pdo->prepare('INSERT INTO feedbacks (id, user_email, score, heard_from, created_at) VALUES (?, ?, ?, ?, ?)')
-                ->execute([$fid, $email, $score, $heardFrom, time()]);
-        } catch (Throwable $e) {
-            // ignore
-        }
-    }
-    respond(200, ['ok' => true]);
-}
-
-respond(400, ['error' => 'Unknown action']);
+jsonError(400, 'Unknown action', 'unknown_action');

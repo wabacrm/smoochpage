@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
+import { ApiError, apiRequest } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { MohitFooter } from '../components/MohitFooter';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
@@ -25,6 +27,8 @@ interface DbSession {
 
 export const MohitAnalyticsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
 
   const entry = useMemo<SavedCardEntry | null>(() => {
     try {
@@ -38,19 +42,47 @@ export const MohitAnalyticsPage: React.FC = () => {
 
   const [dbStats, setDbStats] = useState<DbCardStats | null>(null);
   const [sessions, setSessions] = useState<DbSession[]>([]);
+  const [loadingStats, setLoadingStats] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState<{ status: number; message: string } | null>(null);
 
   useEffect(() => {
-    if (!id) return;
-    fetch(`/api/account.php?action=analytics&id=${encodeURIComponent(id)}`)
-      .then((r) => (r.ok ? r.json() : null))
+    if (!id || authLoading) return;
+    if (!user) {
+      setDbStats(null);
+      setSessions([]);
+      setAnalyticsError({ status: 401, message: 'Please sign in to view analytics for this gift.' });
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingStats(true);
+    setAnalyticsError(null);
+
+    apiRequest<{ ok?: boolean; card?: DbCardStats; sessions?: DbSession[] }>(
+      `/api/account.php?action=analytics&id=${encodeURIComponent(id)}`,
+      { auth: true }
+    )
       .then((d) => {
-        if (d && d.ok) {
-          if (d.card) setDbStats(d.card);
-          if (Array.isArray(d.sessions)) setSessions(d.sessions);
+        if (cancelled) return;
+        if (d.card) setDbStats(d.card);
+        if (Array.isArray(d.sessions)) setSessions(d.sessions);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (err instanceof ApiError) {
+          setAnalyticsError({ status: err.status, message: err.message });
+        } else {
+          setAnalyticsError({ status: 0, message: 'Unable to load analytics right now.' });
         }
       })
-      .catch(() => {});
-  }, [id]);
+      .finally(() => {
+        if (!cancelled) setLoadingStats(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [id, user, authLoading]);
 
   const createdDate = dbStats
     ? new Date(dbStats.created_at * 1000).toLocaleDateString('en-IN', {
@@ -77,6 +109,31 @@ export const MohitAnalyticsPage: React.FC = () => {
           </Link>
           <strong style={{ fontSize: 16 }}>Analytics</strong>
         </div>
+
+        {(authLoading || loadingStats) && (
+          <div className="m-gift-card-box" style={{ marginBottom: 16, textAlign: 'center', fontSize: 13, color: 'var(--m-mute)' }}>
+            Loading gift analytics…
+          </div>
+        )}
+
+        {analyticsError && !loadingStats && (
+          <div className="m-gift-card-box" style={{ marginBottom: 16, textAlign: 'center' }}>
+            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#DC2626' }}>
+              {analyticsError.status === 403
+                ? 'Access denied: this gift belongs to another account.'
+                : analyticsError.message}
+            </p>
+            {analyticsError.status === 401 && (
+              <button
+                type="button"
+                className="m-crimson-btn"
+                onClick={() => navigate(`/mohit/auth?next=${encodeURIComponent(`/mohit/analytics/${id || ''}`)}`)}
+              >
+                Sign in to View Analytics →
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Gift Header Card */}
         <div className="m-gift-card-box" style={{ padding: 0, overflow: 'hidden', marginBottom: 20 }}>

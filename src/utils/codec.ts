@@ -1,4 +1,5 @@
 import LZString from 'lz-string';
+import { apiRequest } from '../lib/api';
 import type { CardPayload, TemplateKey } from '../types/card';
 
 const VALID_TEMPLATES: TemplateKey[] = [
@@ -64,13 +65,20 @@ export function extractCardIdFromHash(hash: string): string | null {
 export async function fetchCardFromServer(
   id: string,
   fallbackTemplate: TemplateKey = 'sorry'
-): Promise<CardPayload | null> {
+): Promise<(CardPayload & { locked?: boolean }) | null> {
   try {
     const res = await fetch(`/api/card.php?id=${encodeURIComponent(id)}`, {
       cache: 'no-store',
     });
     if (!res.ok) return null;
-    const parsed = (await res.json()) as CardPayload;
+    const raw = (await res.json()) as CardPayload | { locked?: boolean; card?: CardPayload };
+    if (raw && 'card' in raw && raw.card && raw.card.k) {
+      return {
+        ...sanitizePayload(raw.card, fallbackTemplate),
+        locked: Boolean(raw.locked),
+      };
+    }
+    const parsed = raw as CardPayload;
     if (parsed && parsed.k) {
       return sanitizePayload(parsed, fallbackTemplate);
     }
@@ -80,28 +88,61 @@ export async function fetchCardFromServer(
   }
 }
 
+export type UnlockCardResult =
+  | { ok: true; card: CardPayload }
+  | { ok: false; error: string; status: number };
+
+export async function unlockCardOnServer(
+  id: string,
+  passcode: string,
+  fallbackTemplate: TemplateKey = 'sorry'
+): Promise<UnlockCardResult> {
+  try {
+    const res = await fetch('/api/card.php?action=unlock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, passcode }),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | { unlocked?: boolean; card?: CardPayload; error?: string }
+      | null;
+
+    if (res.ok && data?.unlocked && data.card && data.card.k) {
+      return {
+        ok: true,
+        card: sanitizePayload(data.card, fallbackTemplate),
+      };
+    }
+
+    return {
+      ok: false,
+      status: res.status,
+      error: data?.error || (res.status === 401 ? 'Incorrect passcode' : 'Unable to unlock card'),
+    };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'Network error. Please check your connection and try again.',
+    };
+  }
+}
+
 export async function buildSmartShareUrl(
   payload: CardPayload,
   origin = window.location.origin
 ): Promise<string> {
   try {
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 3500);
-    const res = await fetch('/api/card.php', {
+    const data = await apiRequest<{ id?: string; ok?: boolean }>('/api/card.php', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
+      auth: true,
+      body: payload,
     });
-    window.clearTimeout(timer);
-    if (res.ok) {
-      const data = (await res.json()) as { id?: string; ok?: boolean };
-      if (data.ok && data.id) {
-        return `${origin}/${payload.k}/#c=${data.id}`;
-      }
+    if (data.ok && data.id) {
+      return `${origin}/${payload.k}/#c=${data.id}`;
     }
   } catch {
-    // Fallback to URL-encoded payload (e.g. local Vite dev without PHP)
+    // Fallback to URL-encoded payload (e.g. local Vite dev without PHP or guest preview)
   }
   return buildShareUrl(payload, origin);
 }

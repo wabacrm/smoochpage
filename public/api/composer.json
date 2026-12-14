@@ -1,0 +1,14 @@
+{
+  "name": "smoochpage/api",
+  "description": "SmoochPage PHP backend API dependencies",
+  "type": "project",
+  "require": {
+    "php": ">=8.1",
+    "firebase/php-jwt": "^7.0",
+    "phpmailer/phpmailer": "^7.5"
+  },
+  "config": {
+    "sort-packages": true,
+    "optimize-autoloader": true
+  }
+}

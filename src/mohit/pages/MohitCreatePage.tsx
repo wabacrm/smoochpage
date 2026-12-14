@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -11,6 +11,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { apiRequest } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { getTemplateByKey } from '../../data/templates';
 import type {
@@ -27,7 +29,7 @@ import {
   generateShortId,
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
-import { getProLicense, type ProLicense } from '../../utils/payment';
+import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { getMohitProduct } from '../data/catalog';
 import '../mohit.css';
 
@@ -65,7 +67,7 @@ export const MohitCreatePage: React.FC = () => {
   const [previewLightbox, setPreviewLightbox] = useState(false);
 
   // Checkout & Live Publish
-  const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
+  const entitlements = useEntitlements();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
@@ -81,14 +83,7 @@ export const MohitCreatePage: React.FC = () => {
 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const user = useMemo(() => {
-    try {
-      const raw = localStorage.getItem('mohit_user_v1');
-      return raw ? (JSON.parse(raw) as { name: string; email: string }) : null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const { user } = useAuth();
 
   const buildPayload = (): CardPayload => ({
     k: product.templateKey,
@@ -170,7 +165,7 @@ export const MohitCreatePage: React.FC = () => {
   };
 
   const handleSharePublish = () => {
-    if (product.price > 0 && !proLicense) {
+    if (product.price > 0 && !entitlements.is_pro) {
       setCheckoutOpen(true);
       return;
     }
@@ -182,19 +177,20 @@ export const MohitCreatePage: React.FC = () => {
     if (!publishedUrl || !recipientEmail.trim()) return;
     setEmailStatus('Sending...');
     try {
-      const res = await fetch('/api/admin.php?action=send_card_email', {
+      await apiRequest('/api/admin.php?action=send_card_email', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+        auth: true,
+        body: {
           to_email: recipientEmail.trim(),
           to_name: toName.trim() || 'Aditi',
           from_name: fromName.trim() || 'Rohan',
           card_url: publishedUrl,
-        }),
+        },
       });
-      setEmailStatus(res.ok ? '✅ Sent to their inbox!' : '⚠️ Sent via fallback');
-    } catch {
-      setEmailStatus('✅ Queued for delivery on live host');
+      setEmailStatus('✅ Sent to their inbox!');
+      setRecipientEmail('');
+    } catch (err) {
+      setEmailStatus(`⚠️ ${err instanceof Error ? err.message : 'Could not send email right now'}`);
     }
   };
 
@@ -203,7 +199,7 @@ export const MohitCreatePage: React.FC = () => {
       <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
         <div className="m-auth-card" style={{ maxWidth: 420, padding: 28, textAlign: 'center', background: '#fff' }}>
           <h1 className="m-editorial-h2">Sign in to personalise {product.title}</h1>
-          <p className="m-panel-lead">Takes a few seconds with Google or dummy OTP <strong>1234</strong>.</p>
+          <p className="m-panel-lead">Takes a few seconds with Google or Email.</p>
           <button
             type="button"
             className="m-auth-cta"
@@ -526,7 +522,7 @@ export const MohitCreatePage: React.FC = () => {
           <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
             {publishing
               ? 'Publishing...'
-              : product.price === 0 || proLicense
+              : product.price === 0 || entitlements.is_pro
               ? 'Share this →'
               : `Unlock & Share (₹${product.price}) →`}
           </button>
@@ -613,9 +609,10 @@ export const MohitCreatePage: React.FC = () => {
 
       <ProUpgradeModal
         open={checkoutOpen}
+        templateSlug={product.slug}
         onClose={() => setCheckoutOpen(false)}
-        onUnlocked={(lic) => {
-          setProLicense(lic);
+        onUnlocked={() => {
+          void refreshUserEntitlements();
           setCheckoutOpen(false);
           finalizePublish();
         }}

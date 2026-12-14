@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { PageSkeleton } from './components/PageSkeleton';
+import { initAuthListener } from './lib/auth';
 import { initTracking } from './utils/analytics';
 
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -23,6 +24,7 @@ const MohitTemplatesPage = lazy(() => import('./mohit/pages/MohitTemplatesPage')
 
 export const App: React.FC = () => {
   useEffect(() => {
+    initAuthListener();
     initTracking();
   }, []);
 

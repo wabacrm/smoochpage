@@ -19,6 +19,7 @@ import {
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { usePageReady } from '../../hooks/usePageReady';
+import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
@@ -87,11 +88,11 @@ export const MohitProductPage: React.FC = () => {
   }, []);
 
   const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
+  const { user } = useAuth();
 
   const handleUseTemplate = () => {
     const backPath = `/mohit/templates/${product.slug}`;
     const target = `/mohit/create/${product.slug}`;
-    const user = localStorage.getItem('mohit_user_v1');
     if (!user) {
       navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(backPath)}`);
     } else {
