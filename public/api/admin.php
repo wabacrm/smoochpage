@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/coupons.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -380,13 +381,17 @@ if ($action === 'retry_reconciliation') {
 if ($action === 'delete_coupon') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(8192);
-    $code = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string)($body['code'] ?? '')));
-    if ($code === '') {
-        jsonError(400, 'Coupon code is required', 'invalid_coupon');
+    $rawCode = (string)($body['code'] ?? '');
+    try {
+        $result = deactivateCouponAuthoritatively($pdo, $rawCode, $defaultSettings);
+    } catch (InvalidArgumentException $e) {
+        jsonError(400, $e->getMessage(), 'invalid_coupon');
     }
-    $pdo->prepare('UPDATE coupons SET is_active = 0 WHERE code = ?')->execute([$code]);
-    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_coupon', 'coupon', $code);
-    jsonSuccess();
+    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_coupon', 'coupon', $result['code'], [
+        'deactivated_rows' => $result['deactivated_rows'],
+        'removed_from_config' => $result['removed_from_config'],
+    ]);
+    jsonSuccess($result);
 }
 
 if ($action === 'delete_card') {
