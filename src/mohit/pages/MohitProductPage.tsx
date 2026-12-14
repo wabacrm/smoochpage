@@ -21,7 +21,7 @@ import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { usePageReady } from '../../hooks/usePageReady';
 import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
-import { computeSubscriptionDiscountPreview, useEntitlements } from '../../utils/payment';
+import { computeSubscriptionDiscountPreview, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
@@ -638,15 +638,24 @@ export const MohitProductPage: React.FC = () => {
               <span className="m-price-mrp" style={{ fontSize: 15 }}>₹{product.mrp}</span>
               {product.price > 0 && <span className="m-save-tag">{product.discountPct}% off</span>}
             </div>
-            <div className="m-coupon-hint">
-              Use code <strong>LOVE20</strong> at checkout for 20% off
-            </div>
+            {product.price > 0 && (
+              <div className="m-coupon-hint">
+                Use code <strong>LOVE20</strong> at checkout for 20% off
+              </div>
+            )}
             <button type="button" className="m-crimson-btn" style={{ width: '100%', marginBottom: 8 }} onClick={handleUseTemplate}>
               Personalise this template →
             </button>
-            <button type="button" className="m-outline-pill" style={{ width: '100%', marginBottom: 14 }} onClick={() => setProOpen(true)}>
-              Instant Pro Pass (₹49)
-            </button>
+            {product.price > 0 && !ownsProduct && (
+              <button type="button" className="m-outline-pill" style={{ width: '100%', marginBottom: 14 }} onClick={() => setProOpen(true)}>
+                Buy Template (₹{product.price})
+              </button>
+            )}
+            {product.price > 0 && ownsProduct && (
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#15803D', marginBottom: 14 }}>
+                Owned on your account ✓
+              </div>
+            )}
             <div className="m-buy-stats">
               <span>{product.likes + (liked ? 1 : 0)} saves</span>
               <span>·</span>
@@ -708,11 +717,22 @@ export const MohitProductPage: React.FC = () => {
         </div>
       </div>
 
-      <ProUpgradeModal
-        open={proOpen}
-        onClose={() => setProOpen(false)}
-        onUnlocked={() => {}}
-      />
+      {product.price > 0 && (
+        <ProUpgradeModal
+          open={proOpen}
+          templateSlug={product.slug}
+          templateTitle={product.title}
+          templatePriceInr={product.price}
+          onClose={() => setProOpen(false)}
+          onUnlocked={() => {
+            void refreshUserEntitlements();
+          }}
+          onContinue={() => {
+            setProOpen(false);
+            handleUseTemplate();
+          }}
+        />
+      )}
     </div>
   );
 };

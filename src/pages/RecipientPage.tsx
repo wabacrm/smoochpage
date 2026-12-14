@@ -27,6 +27,7 @@ import {
   decodePayload,
   extractCardIdFromHash,
   fetchCardFromServer,
+  sanitizePalette,
   unlockCardOnServer,
 } from '../utils/codec';
 import { downloadKeepsakePng } from '../utils/snapshot';
@@ -80,9 +81,10 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
   const tpl = getTemplateByKey(payload.k);
   const lang = payload.lg ?? 'hinglish';
   const baseTheme = THEMES[payload.th ?? 'parchment'] ?? THEMES.parchment;
+  const safePalette = sanitizePalette(payload.pal);
   const themeTokens =
-    payload.th === 'photo' && payload.pal
-      ? { ...baseTheme, ...payload.pal, isDark: false }
+    payload.th === 'photo' && safePalette
+      ? { ...baseTheme, ...safePalette, isDark: false }
       : baseTheme;
 
   const [step, setStep] = useState<ScreenStep>('envelope');

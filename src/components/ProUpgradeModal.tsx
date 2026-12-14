@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { Check, CheckCircle2, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
@@ -20,6 +21,7 @@ interface ProUpgradeModalProps {
   templatePriceInr?: number;
   onClose: () => void;
   onUnlocked: (license: ProLicense) => void;
+  onContinue?: () => void;
 }
 
 export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
@@ -30,6 +32,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   templatePriceInr,
   onClose,
   onUnlocked,
+  onContinue,
 }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -42,19 +45,51 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const [email, setEmail] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; type: 'percent' | 'flat'; value: number } | null>(null);
-  const [couponMsg, setCouponMsg] = useState<string | null>(null);
+  const [couponMsg, setCouponMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ProLicense | null>(null);
+  const wasOpenRef = useRef(false);
 
+  // Reset transient checkout state cleanly on every fresh open and prefill once per open
+  // so users can clear Name/Email completely without values snapping back.
   useEffect(() => {
-    if (user) {
-      if (!name) setName(user.name || '');
-      if (!email) setEmail(user.email || '');
+    if (open && !wasOpenRef.current) {
+      setSelectedPlan(
+        initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
+      );
+      setName(user?.name || '');
+      setEmail(user?.email || '');
+      setCouponInput('');
+      setAppliedCoupon(null);
+      setCouponMsg(null);
+      setCouponBusy(false);
+      setLoading(false);
+      setError(null);
+      setReceipt(null);
     }
-  }, [user, name, email]);
+    wasOpenRef.current = open;
+  }, [open, initialPlan, user]);
+
+  // Escape key closes modal unless payment is actively processing
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !loading) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, loading, onClose]);
 
   if (!open) return null;
+
+  const handleRequestClose = () => {
+    if (loading) return;
+    onClose();
+  };
 
   const basePrice = isTemplatePurchase ? (templatePriceInr as number) : PRO_PLANS[selectedPlan].priceInr;
   const subPreview = isTemplatePurchase
@@ -68,9 +103,15 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       ? Number((subPreview.finalPaise / 100).toFixed(2))
       : basePrice;
 
-  const handleApplyCoupon = async () => {
+  const handleApplyCoupon = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (loading || couponBusy) return;
     const code = couponInput.trim().toUpperCase();
-    if (!code) return;
+    if (!code) {
+      setCouponMsg({ text: 'Enter a promo code first.', ok: false });
+      return;
+    }
+    setCouponBusy(true);
     setCouponMsg(null);
     try {
       const res = await fetch('/api/admin.php?action=validate_coupon', {
@@ -78,19 +119,28 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code }),
       });
-      const data = await res.json();
-      if (res.ok && data.valid && data.coupon) {
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
         setAppliedCoupon(data.coupon);
-        setCouponMsg(`✅ ${data.coupon.code} applied!`);
+        setCouponMsg({ text: `${data.coupon.code} applied!`, ok: true });
         sound.playFlip();
       } else {
         setAppliedCoupon(null);
-        setCouponMsg('❌ Invalid coupon code');
+        setCouponMsg({ text: data?.error || 'Invalid or inactive coupon code.', ok: false });
       }
     } catch {
       setAppliedCoupon(null);
-      setCouponMsg('❌ Could not validate coupon');
+      setCouponMsg({ text: 'Could not validate coupon. Please try again.', ok: false });
+    } finally {
+      setCouponBusy(false);
     }
+  };
+
+  const handleRemoveCoupon = () => {
+    if (loading) return;
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponMsg(null);
   };
 
   const handlePay = async () => {
@@ -110,8 +160,8 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       purchaseType: isTemplatePurchase ? 'template' : 'legacy_plan',
       coupon: appliedCoupon?.code,
       templateSlug,
-      customerName: (name || user.name).trim(),
-      customerEmail: (email || user.email).trim(),
+      customerName: name.trim(),
+      customerEmail: email.trim(),
       onSuccess: (license) => {
         setLoading(false);
         setReceipt(license);
@@ -124,20 +174,33 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       },
       onError: (msg) => {
         setLoading(false);
-        setError(msg);
+        setError(msg || 'Payment verification failed. Please contact support if charged.');
       },
     });
   };
 
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-card pro-checkout-modal" onClick={(e) => e.stopPropagation()}>
+  const modalContent = (
+    <div className="modal-backdrop" onClick={handleRequestClose}>
+      <div
+        className="modal-card pro-checkout-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pro-modal-title"
+        aria-busy={loading}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="modal-head">
-          <h3>
+          <h3 id="pro-modal-title">
             <Sparkles size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />
             {isTemplatePurchase ? `Unlock ${templateTitle || 'Template'}` : 'Unlock SmoochPage Pro'}
           </h3>
-          <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
+          <button
+            type="button"
+            className="modal-close"
+            aria-label="Close"
+            disabled={loading}
+            onClick={handleRequestClose}
+          >
             <X size={16} />
           </button>
         </div>
@@ -146,7 +209,11 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           {receipt ? (
             <div className="pro-receipt-box">
               <CheckCircle2 size={36} color="#15803D" />
-              <h4>Payment Verified! Pro Unlocked 🎉</h4>
+              <h4>
+                {isTemplatePurchase
+                  ? 'Payment Verified! Template Unlocked'
+                  : 'Payment Verified! Pro Unlocked'}
+              </h4>
               <p>
                 Unlocked:{' '}
                 <strong>
@@ -158,8 +225,12 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 </strong>
               </p>
               <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
-              <button type="button" className="btn-primary" onClick={onClose}>
-                Continue Building Card →
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => (onContinue ? onContinue() : onClose())}
+              >
+                {onContinue ? 'Continue →' : 'Done'}
               </button>
             </div>
           ) : (
@@ -170,7 +241,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     <span className="pro-plan-badge">Permanent Ownership · Never Expires</span>
                     <strong>{templateTitle || templateSlug}</strong>
                     <span className="pro-plan-price">
-                      {subPreview?.eligible && !appliedCoupon ? (
+                      {(subPreview?.eligible && !appliedCoupon) || appliedCoupon ? (
                         <>
                           <s style={{ opacity: 0.55, marginRight: 6, fontSize: 13 }}>₹{basePrice}</s>
                           ₹{finalPrice}
@@ -204,6 +275,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                         key={planId}
                         type="button"
                         className={`pro-plan-card ${active ? 'active' : ''}`}
+                        disabled={loading}
                         onClick={() => setSelectedPlan(planId)}
                       >
                         <span className="pro-plan-badge">{p.badge}</span>
@@ -233,7 +305,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
               {!user && (
                 <p className="pro-error-msg" style={{ background: '#FFF7ED', color: '#9A3412', borderColor: '#FED7AA' }}>
-                  Sign in with Google or Email first so your Pro credits are saved safely to your account.
+                  Sign in with Google or Email first so your purchase is saved safely to your account.
                 </p>
               )}
 
@@ -241,37 +313,66 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 <input
                   type="text"
                   placeholder="Your name (optional)"
+                  aria-label="Your name"
                   value={name}
+                  disabled={loading}
                   onChange={(e) => setName(e.target.value)}
                 />
                 <input
                   type="email"
                   placeholder="Email for receipt (optional)"
+                  aria-label="Email for receipt"
                   value={email}
+                  disabled={loading}
                   onChange={(e) => setEmail(e.target.value)}
                 />
               </div>
 
-              <div className="pro-coupon-row">
+              <form className="pro-coupon-row" onSubmit={(e) => void handleApplyCoupon(e)}>
                 <input
                   type="text"
                   placeholder="Promo code (e.g. LOVE20)"
+                  aria-label="Promo code"
                   value={couponInput}
-                  onChange={(e) => setCouponInput(e.target.value)}
+                  disabled={loading || couponBusy}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                 />
-                <button type="button" className="btn-soft" onClick={handleApplyCoupon}>
-                  Apply
+                <button
+                  type="submit"
+                  className="btn-soft"
+                  disabled={loading || couponBusy || !couponInput.trim()}
+                >
+                  {couponBusy ? 'Checking…' : 'Apply'}
                 </button>
-              </div>
-              {couponMsg && <p className="pro-coupon-msg">{couponMsg}</p>}
+              </form>
+              {couponMsg && (
+                <div className={`pro-coupon-msg ${couponMsg.ok ? 'ok' : 'err'}`} role="status">
+                  <span>{couponMsg.text}</span>
+                  {appliedCoupon && (
+                    <button
+                      type="button"
+                      className="pro-coupon-remove"
+                      disabled={loading}
+                      onClick={handleRemoveCoupon}
+                      aria-label={`Remove coupon ${appliedCoupon.code}`}
+                    >
+                      <X size={11} /> Remove
+                    </button>
+                  )}
+                </div>
+              )}
 
-              {error && <p className="pro-error-msg">{error}</p>}
+              {error && (
+                <p className="pro-error-msg" role="alert">
+                  {error}
+                </p>
+              )}
 
               <button
                 type="button"
                 className="btn-primary pro-pay-btn"
                 disabled={loading}
-                onClick={handlePay}
+                onClick={() => void handlePay()}
               >
                 <Lock size={15} />
                 <span>
@@ -293,4 +394,8 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined'
+    ? createPortal(modalContent, document.body)
+    : modalContent;
 };

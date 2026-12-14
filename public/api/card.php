@@ -6,82 +6,14 @@ require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/catalog.php';
 require_once __DIR__ . '/lib/rate_limit.php';
+require_once __DIR__ . '/lib/card_payload.php';
 
 $pdo = requireDbConnection();
 $method = requireHttpMethod(['GET', 'POST', 'PUT', 'DELETE']);
 $action = sanitizeStringInput($_GET['action'] ?? '', 24);
 
-const ALLOWED_TEMPLATE_KEYS = [
-    'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner',
-];
-
-function isValidCardId(string $id): bool {
-    return preg_match('/^[a-z0-9]{5,16}$/', $id) === 1;
-}
-
-function isSafeImageDataUrl(mixed $url): bool {
-    if (!is_string($url) || strlen($url) > 450000) {
-        return false;
-    }
-    return preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/', $url) === 1;
-}
-
 function sanitizeCardPayload(array $data): array {
-    $tplKey = (string)($data['k'] ?? '');
-    if (!in_array($tplKey, ALLOWED_TEMPLATE_KEYS, true)) {
-        jsonError(400, 'Invalid template key', 'invalid_template');
-    }
-
-    $clean = [
-        'k' => $tplKey,
-        't' => sanitizeStringInput($data['t'] ?? 'Boo Boo', 30),
-        'f' => sanitizeStringInput($data['f'] ?? 'Buggu', 30),
-        'm' => sanitizeStringInput($data['m'] ?? '', 400),
-        's' => ($data['s'] ?? 'b') === 'g' ? 'g' : 'b',
-        'th' => sanitizeStringInput($data['th'] ?? 'parchment', 24),
-        'lg' => sanitizeStringInput($data['lg'] ?? 'hinglish', 16),
-        'mu' => isset($data['mu']) ? (bool)$data['mu'] : true,
-    ];
-
-    if (!empty($data['oc'])) {
-        $clean['oc'] = sanitizeStringInput($data['oc'], 48);
-    }
-    if (!empty($data['pq'])) {
-        $clean['pq'] = sanitizeStringInput($data['pq'], 80);
-    }
-    if (!empty($data['pal']) && is_array($data['pal'])) {
-        $clean['pal'] = $data['pal'];
-    }
-    if (!empty($data['p'])) {
-        if (!isSafeImageDataUrl($data['p'])) {
-            jsonError(400, 'Invalid or oversized photo upload', 'invalid_image');
-        }
-        $clean['p'] = $data['p'];
-    }
-    if (!empty($data['mem']) && is_array($data['mem'])) {
-        $safeMem = [];
-        foreach (array_slice($data['mem'], 0, 8) as $m) {
-            if (is_array($m) && !empty($m['img']) && isSafeImageDataUrl($m['img'])) {
-                $safeMem[] = [
-                    'img' => $m['img'],
-                    'caption' => sanitizeStringInput($m['caption'] ?? '', 80),
-                ];
-            }
-        }
-        if (!empty($safeMem)) {
-            $clean['mem'] = $safeMem;
-        }
-    }
-
-    // Preserve extra non-sensitive template-specific fields safely
-    foreach (['pr', 'dt', 'cd', 'lv', 'gft', 'prm', 'pm', 'hs', 'dd'] as $extraKey) {
-        if (isset($data[$extraKey])) {
-            $clean[$extraKey] = $data[$extraKey];
-        }
-    }
-
-    return $clean;
+    return sanitizeCardPayloadWithCallback($data, 'jsonError');
 }
 
 function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode): bool {
@@ -134,7 +66,7 @@ if ($method === 'GET') {
         ]);
     }
 
-    unset($payload['pc']);
+    $payload = stripPrivateCardFields($payload);
     jsonResponse(200, $payload);
 }
 
@@ -211,7 +143,7 @@ if ($method === 'POST' && $action === 'unlock') {
         logApiError('unlock_rate_limit_clear_failed', $e, ['card_id' => $id]);
     }
 
-    unset($payload['pc']);
+    $payload = stripPrivateCardFields($payload);
     $payload['i'] = $row['id'];
     jsonSuccess(['unlocked' => true, 'card' => $payload]);
 }

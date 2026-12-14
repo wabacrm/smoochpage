@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Copy, Lock, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import type { CardPayload, PartnerReply } from '../types/card';
-import { buildSmartShareUrl, generateShortId } from '../utils/codec';
+import { buildPartnerReplyUrl } from '../utils/codec';
 import { sound } from '../utils/sound';
 import { ProposalCartoonSVG, VirtualGiftCard } from './Doodles';
 
@@ -61,15 +61,14 @@ export const CoupleKeepsakeHub: React.FC<CoupleKeepsakeHubProps> = ({ payload, o
     return { days, hours, mins, secs };
   })();
 
-  const handleSavePartnerSide = async () => {
+  const handleSavePartnerSide = () => {
     const rep: PartnerReply = {
       thoughts: partnerThoughts.trim(),
       betterAnswer: betterAnswer.trim(),
       updatedAt: Date.now(),
     };
     localStorage.setItem(storageKey, JSON.stringify(rep));
-    const updatedPayload: CardPayload = { ...payload, i: generateShortId(), rep };
-    const url = await buildSmartShareUrl(updatedPayload);
+    const url = buildPartnerReplyUrl(payload, rep);
     setReplyLink(url);
     sound.playCelebration();
     onCelebrate();
@@ -297,7 +296,11 @@ export const CoupleKeepsakeHub: React.FC<CoupleKeepsakeHubProps> = ({ payload, o
 
         {replyLink && (
           <div className="reply-link-box">
-            <span>{lang === 'hinglish' ? 'Ye private reply link wapas bhejo:' : 'Send this private reply link back:'}</span>
+            <span>
+              {lang === 'hinglish'
+                ? 'Ye private URL-fragment reply link wapas bhejo (account ya credits ki zarurat nahi):'
+                : 'Send this private URL-fragment reply link back (no account or credits used):'}
+            </span>
             <button type="button" className="btn soft full" onClick={handleCopyReply}>
               {copiedReply ? <Check size={14} /> : <Copy size={14} />}
               <span>{copiedReply ? 'Copied ✓' : 'Copy Reply Link'}</span>

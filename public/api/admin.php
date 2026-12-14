@@ -6,6 +6,7 @@ require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/coupons.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -75,7 +76,7 @@ if ($action === 'public_settings') {
 if ($action === 'validate_coupon') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(8192);
-    $code = strtoupper(sanitizeStringInput($body['code'] ?? '', 32));
+    $code = normalizeCouponCode(sanitizeStringInput($body['code'] ?? '', 32));
     if ($code === '') {
         jsonError(400, 'Coupon code is required', 'invalid_coupon');
     }
@@ -228,54 +229,40 @@ if ($action === 'save_settings') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(65536);
 
-    $sanitizedCoupons = [];
-    if (is_array($body['coupons'] ?? null)) {
-        foreach (array_slice($body['coupons'], 0, 50) as $c) {
-            if (!is_array($c)) continue;
-            $cCode = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string)($c['code'] ?? '')));
-            $cType = ($c['type'] ?? '') === 'flat' ? 'flat' : 'percent';
-            $cVal = max(1, min($cType === 'percent' ? 95 : 5000, (int)($c['value'] ?? 10)));
-            if ($cCode !== '') {
-                $sanitizedCoupons[] = ['code' => $cCode, 'type' => $cType, 'value' => $cVal];
-            }
-        }
-    } else {
-        $sanitizedCoupons = $settings['coupons'];
-    }
-
-    $updated = [
-        'announcement' => sanitizeStringInput($body['announcement'] ?? '', 240),
-        'maintenance_mode' => (bool)($body['maintenance_mode'] ?? false),
-        'pro_price_inr' => max(1, min(100000, (int)($body['pro_price_inr'] ?? 49))),
-        'bundle_price_inr' => max(1, min(100000, (int)($body['bundle_price_inr'] ?? 149))),
-        'lifetime_price_inr' => max(1, min(100000, (int)($body['lifetime_price_inr'] ?? 299))),
-        'support_email' => filter_var(trim((string)($body['support_email'] ?? '')), FILTER_VALIDATE_EMAIL) ?: 'support@smoochpage.store',
-        'meta_pixel_id' => preg_replace('/[^0-9]/', '', trim((string)($body['meta_pixel_id'] ?? ''))),
-        'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['ga4_id'] ?? ''))),
-        'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['clarity_id'] ?? ''))),
-        'coupons' => $sanitizedCoupons,
-    ];
-
-    $jsonPayload = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $couponsExplicitlyProvided = is_array($body['coupons'] ?? null);
+    $rawCouponsInput = $couponsExplicitlyProvided ? $body['coupons'] : $settings['coupons'];
     $now = time();
 
     $pdo->beginTransaction();
     try {
+        $syncResult = syncCouponsFromSettings(
+            $pdo,
+            $rawCouponsInput,
+            $couponsExplicitlyProvided,
+            is_array($settings['coupons'] ?? null) ? $settings['coupons'] : []
+        );
+        $syncedCoupons = $syncResult['coupons'];
+
+        $updated = [
+            'announcement' => sanitizeStringInput($body['announcement'] ?? '', 240),
+            'maintenance_mode' => (bool)($body['maintenance_mode'] ?? false),
+            'pro_price_inr' => max(1, min(100000, (int)($body['pro_price_inr'] ?? 49))),
+            'bundle_price_inr' => max(1, min(100000, (int)($body['bundle_price_inr'] ?? 149))),
+            'lifetime_price_inr' => max(1, min(100000, (int)($body['lifetime_price_inr'] ?? 299))),
+            'support_email' => filter_var(trim((string)($body['support_email'] ?? '')), FILTER_VALIDATE_EMAIL) ?: 'support@smoochpage.store',
+            'meta_pixel_id' => preg_replace('/[^0-9]/', '', trim((string)($body['meta_pixel_id'] ?? ''))),
+            'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['ga4_id'] ?? ''))),
+            'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['clarity_id'] ?? ''))),
+            'coupons' => $syncedCoupons,
+        ];
+
+        $jsonPayload = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
         $pdo->prepare(
             "INSERT INTO site_settings (setting_key, setting_value, updated_at)
              VALUES ('config', ?, ?)
              ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)"
         )->execute([$jsonPayload, $now]);
-
-        // Sync coupons into authoritative `coupons` table as well
-        $cUpsert = $pdo->prepare(
-            'INSERT INTO coupons (code, discount_type, discount_value, min_order_inr, is_active, created_at)
-             VALUES (?, ?, ?, 0, 1, ?)
-             ON DUPLICATE KEY UPDATE discount_type = VALUES(discount_type), discount_value = VALUES(discount_value), is_active = 1'
-        );
-        foreach ($sanitizedCoupons as $sc) {
-            $cUpsert->execute([$sc['code'], $sc['type'], $sc['value'], $now]);
-        }
 
         $pdo->commit();
     } catch (Throwable $e) {
@@ -288,10 +275,16 @@ if ($action === 'save_settings') {
     recordAdminAuditLog($pdo, $admin['id'], 'save_settings', 'site_settings', 'config', [
         'maintenance_mode' => $updated['maintenance_mode'],
         'pro_price_inr' => $updated['pro_price_inr'],
-        'coupons_count' => count($sanitizedCoupons),
+        'coupons_count' => count($syncedCoupons),
+        'skipped_inactive_coupons' => $syncResult['skipped_inactive_coupons'],
+        'deactivated_omitted_coupons' => $syncResult['deactivated_omitted_coupons'],
     ]);
 
-    jsonSuccess(['settings' => $updated]);
+    jsonSuccess([
+        'settings' => $updated,
+        'skipped_inactive_coupons' => $syncResult['skipped_inactive_coupons'],
+        'deactivated_omitted_coupons' => $syncResult['deactivated_omitted_coupons'],
+    ]);
 }
 
 if ($action === 'save_template') {
@@ -380,13 +373,17 @@ if ($action === 'retry_reconciliation') {
 if ($action === 'delete_coupon') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(8192);
-    $code = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string)($body['code'] ?? '')));
-    if ($code === '') {
-        jsonError(400, 'Coupon code is required', 'invalid_coupon');
+    $rawCode = (string)($body['code'] ?? '');
+    try {
+        $result = deactivateCouponAuthoritatively($pdo, $rawCode, $defaultSettings);
+    } catch (InvalidArgumentException $e) {
+        jsonError(400, $e->getMessage(), 'invalid_coupon');
     }
-    $pdo->prepare('UPDATE coupons SET is_active = 0 WHERE code = ?')->execute([$code]);
-    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_coupon', 'coupon', $code);
-    jsonSuccess();
+    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_coupon', 'coupon', $result['code'], [
+        'deactivated_rows' => $result['deactivated_rows'],
+        'removed_from_config' => $result['removed_from_config'],
+    ]);
+    jsonSuccess($result);
 }
 
 if ($action === 'delete_card') {

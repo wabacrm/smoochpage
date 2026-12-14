@@ -1,0 +1,345 @@
+<?php
+declare(strict_types=1);
+
+const ALLOWED_CARD_TEMPLATE_KEYS = [
+    'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+];
+
+const ALLOWED_CARD_THEMES = [
+    'parchment', 'blush', 'midnight', 'matcha', 'indian', 'photo',
+];
+
+const ALLOWED_CARD_LANGUAGES = ['hinglish', 'english'];
+
+const ALLOWED_GIFT_TYPES = ['rose', 'mithai', 'diya', 'teddy', 'jhumka', 'chai'];
+
+const ALLOWED_SONG_HOSTS = [
+    'open.spotify.com',
+    'spotify.link',
+    'youtube.com',
+    'www.youtube.com',
+    'm.youtube.com',
+    'music.youtube.com',
+    'youtu.be',
+];
+
+require_once __DIR__ . '/response.php';
+
+function isValidCardId(string $id): bool {
+    return preg_match('/^[a-z0-9]{5,16}$/', $id) === 1;
+}
+
+function isSafeImageDataUrl(mixed $url): bool {
+    if (!is_string($url) || strlen($url) > 450000) {
+        return false;
+    }
+    return preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/', $url) === 1;
+}
+
+function isSafeHexColor(mixed $value): bool {
+    return is_string($value) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $value) === 1;
+}
+
+function isSafeIsoDate(mixed $value): bool {
+    if (!is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
+        return false;
+    }
+    [$y, $m, $d] = array_map('intval', explode('-', $value));
+    return checkdate($m, $d, $y);
+}
+
+function sanitizeCardPalette(mixed $pal): ?array {
+    if (!is_array($pal)) {
+        return null;
+    }
+    $keys = ['bg', 'card', 'ink', 'mute', 'wine', 'line'];
+    $out = [];
+    foreach ($keys as $k) {
+        if (!isset($pal[$k]) || !isSafeHexColor($pal[$k])) {
+            return null;
+        }
+        $out[$k] = (string)$pal[$k];
+    }
+    return $out;
+}
+
+function sanitizeSongUrl(mixed $url): ?string {
+    if (!is_string($url)) {
+        return null;
+    }
+    $trimmed = trim($url);
+    if ($trimmed === '' || strlen($trimmed) > 300) {
+        return null;
+    }
+    if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {
+        return null;
+    }
+    $parts = parse_url($trimmed);
+    if (!is_array($parts)) {
+        return null;
+    }
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    $host = strtolower((string)($parts['host'] ?? ''));
+    if ($scheme !== 'https' || !in_array($host, ALLOWED_SONG_HOSTS, true)) {
+        return null;
+    }
+    return $trimmed;
+}
+
+function sanitizeStringList(mixed $items, int $maxItems, int $maxLen): array {
+    if (!is_array($items)) {
+        return [];
+    }
+    $out = [];
+    foreach ($items as $item) {
+        if (count($out) >= $maxItems) {
+            break;
+        }
+        if (!is_string($item) && !is_numeric($item)) {
+            continue;
+        }
+        $val = sanitizeStringInput($item, $maxLen);
+        if ($val !== '') {
+            $out[] = $val;
+        }
+    }
+    return $out;
+}
+
+function stripPrivateCardFields(array $payload): array {
+    unset($payload['pc'], $payload['ue']);
+    if (isset($payload['pal'])) {
+        $safePal = sanitizeCardPalette($payload['pal']);
+        if ($safePal !== null) {
+            $payload['pal'] = $safePal;
+        } else {
+            unset($payload['pal']);
+        }
+    }
+    if (isset($payload['song'])) {
+        $safeSong = sanitizeSongUrl($payload['song']);
+        if ($safeSong !== null) {
+            $payload['song'] = $safeSong;
+        } else {
+            unset($payload['song']);
+        }
+    }
+    return $payload;
+}
+
+/**
+ * Validates and normalizes a card payload using strict field allowlists.
+ * Rejects invalid template keys / malformed uploads via callback `$onError`.
+ * Never persists plaintext `pc` (passcode) or `ue` (creator email) in payload JSON.
+ */
+function sanitizeCardPayloadWithCallback(array $data, callable $onError): array {
+    $tplKey = (string)($data['k'] ?? '');
+    if (!in_array($tplKey, ALLOWED_CARD_TEMPLATE_KEYS, true)) {
+        $onError(400, 'Invalid template key', 'invalid_template');
+    }
+
+    $rawTheme = (string)($data['th'] ?? 'parchment');
+    $safeTheme = in_array($rawTheme, ALLOWED_CARD_THEMES, true) ? $rawTheme : 'parchment';
+
+    $rawLang = (string)($data['lg'] ?? 'hinglish');
+    $safeLang = in_array($rawLang, ALLOWED_CARD_LANGUAGES, true) ? $rawLang : 'hinglish';
+
+    $clean = [
+        'k' => $tplKey,
+        't' => sanitizeStringInput($data['t'] ?? 'Boo Boo', 30) ?: 'Boo Boo',
+        'f' => sanitizeStringInput($data['f'] ?? 'Buggu', 30) ?: 'Buggu',
+        'm' => sanitizeStringInput($data['m'] ?? '', 400),
+        's' => ($data['s'] ?? 'b') === 'g' ? 'g' : 'b',
+        'th' => $safeTheme,
+        'lg' => $safeLang,
+        'mu' => isset($data['mu']) ? (bool)$data['mu'] : true,
+    ];
+
+    if (!empty($data['oc'])) {
+        $clean['oc'] = sanitizeStringInput($data['oc'], 48);
+    }
+    if (!empty($data['pq'])) {
+        $clean['pq'] = sanitizeStringInput($data['pq'], 80);
+    }
+    if (isset($data['pal'])) {
+        $safePal = sanitizeCardPalette($data['pal']);
+        if ($safePal !== null) {
+            $clean['pal'] = $safePal;
+        }
+    }
+    if (!empty($data['p'])) {
+        if (!isSafeImageDataUrl($data['p'])) {
+            $onError(400, 'Invalid or oversized photo upload', 'invalid_image');
+        }
+        $clean['p'] = $data['p'];
+    }
+    if (!empty($data['mem']) && is_array($data['mem'])) {
+        $safeMem = [];
+        foreach (array_slice($data['mem'], 0, 8) as $m) {
+            if (is_array($m) && !empty($m['img']) && isSafeImageDataUrl($m['img'])) {
+                $safeMem[] = [
+                    'img' => $m['img'],
+                    'caption' => sanitizeStringInput($m['caption'] ?? '', 80),
+                ];
+            }
+        }
+        if (!empty($safeMem)) {
+            $clean['mem'] = $safeMem;
+        }
+    }
+
+    // Active Module 1 / Couple Keepsake fields (previously dropped by card.php)
+    // 1. ts — Days together start date (YYYY-MM-DD)
+    if (isset($data['ts']) && isSafeIsoDate($data['ts'])) {
+        $clean['ts'] = (string)$data['ts'];
+    }
+
+    // 2. cd — Special countdowns
+    if (!empty($data['cd']) && is_array($data['cd'])) {
+        $safeCd = [];
+        foreach (array_slice($data['cd'], 0, 6) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = sanitizeStringInput($item['label'] ?? '', 60);
+            $date = $item['date'] ?? '';
+            if ($label !== '' && isSafeIsoDate($date)) {
+                $safeCd[] = ['label' => $label, 'date' => (string)$date];
+            }
+        }
+        if (!empty($safeCd)) {
+            $clean['cd'] = $safeCd;
+        }
+    }
+
+    // 3. gf — Virtual gifts
+    if (!empty($data['gf']) && is_array($data['gf'])) {
+        $safeGf = [];
+        foreach (array_slice($data['gf'], 0, 8) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $type = (string)($item['type'] ?? '');
+            if (!in_array($type, ALLOWED_GIFT_TYPES, true)) {
+                continue;
+            }
+            $safeGf[] = [
+                'type' => $type,
+                'note' => sanitizeStringInput($item['note'] ?? '', 160),
+            ];
+        }
+        if (!empty($safeGf)) {
+            $clean['gf'] = $safeGf;
+        }
+    }
+
+    // 4. ll — Love list (traits / outfits / habits)
+    if (!empty($data['ll']) && is_array($data['ll'])) {
+        $traits = sanitizeStringList($data['ll']['traits'] ?? [], 10, 60);
+        $outfits = sanitizeStringList($data['ll']['outfits'] ?? [], 10, 60);
+        $habits = sanitizeStringList($data['ll']['habits'] ?? [], 10, 60);
+        if (!empty($traits) || !empty($outfits) || !empty($habits)) {
+            $clean['ll'] = [
+                'traits' => $traits,
+                'outfits' => $outfits,
+                'habits' => $habits,
+            ];
+        }
+    }
+
+    // 5. po — Love poem
+    if (isset($data['po']) && is_string($data['po'])) {
+        $poem = sanitizeStringInput($data['po'], 1200);
+        if ($poem !== '') {
+            $clean['po'] = $poem;
+        }
+    }
+
+    // 6. pp — Partner prompt
+    if (isset($data['pp']) && is_string($data['pp'])) {
+        $prompt = sanitizeStringInput($data['pp'], 200);
+        if ($prompt !== '') {
+            $clean['pp'] = $prompt;
+        }
+    }
+
+    // 7. rep — Partner reply
+    if (!empty($data['rep']) && is_array($data['rep'])) {
+        $thoughts = sanitizeStringInput($data['rep']['thoughts'] ?? '', 500);
+        $better = sanitizeStringInput($data['rep']['betterAnswer'] ?? '', 500);
+        $updatedAt = isset($data['rep']['updatedAt']) && is_numeric($data['rep']['updatedAt'])
+            ? max(0, (int)$data['rep']['updatedAt'])
+            : time() * 1000;
+        if ($thoughts !== '' || $better !== '') {
+            $clean['rep'] = [
+                'thoughts' => $thoughts,
+                'betterAnswer' => $better,
+                'updatedAt' => $updatedAt,
+            ];
+        }
+    }
+
+    // 8. pb — Photo booth mode
+    if (isset($data['pb'])) {
+        $clean['pb'] = (bool)$data['pb'];
+    }
+
+    // 9. song — Safe external HTTPS Spotify/YouTube link
+    if (isset($data['song'])) {
+        $safeSong = sanitizeSongUrl($data['song']);
+        if ($safeSong !== null) {
+            $clean['song'] = $safeSong;
+        }
+    }
+
+    // 10. pr — Proposal section
+    if (!empty($data['pr']) && is_array($data['pr'])) {
+        $clean['pr'] = [
+            'enabled' => (bool)($data['pr']['enabled'] ?? false),
+            'message' => sanitizeStringInput($data['pr']['message'] ?? '', 200),
+        ];
+    }
+
+    // 11. pm — Promises with optional targetDate
+    if (!empty($data['pm']) && is_array($data['pm'])) {
+        $safePm = [];
+        foreach (array_slice($data['pm'], 0, 8) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $text = sanitizeStringInput($item['text'] ?? '', 160);
+            if ($text === '') {
+                continue;
+            }
+            $row = ['text' => $text];
+            if (isset($item['targetDate']) && isSafeIsoDate($item['targetDate'])) {
+                $row['targetDate'] = (string)$item['targetDate'];
+            }
+            $safePm[] = $row;
+        }
+        if (!empty($safePm)) {
+            $clean['pm'] = $safePm;
+        }
+    }
+
+    // Preserve bounded legacy keys only if already present on older cards
+    foreach (['dt', 'lv', 'gft', 'prm', 'hs', 'dd'] as $legacyKey) {
+        if (!isset($data[$legacyKey])) {
+            continue;
+        }
+        $val = $data[$legacyKey];
+        if (is_string($val)) {
+            $clean[$legacyKey] = sanitizeStringInput($val, 300);
+        } elseif (is_bool($val) || is_int($val) || is_float($val)) {
+            $clean[$legacyKey] = $val;
+        } elseif (is_array($val)) {
+            $encoded = json_encode($val, JSON_UNESCAPED_UNICODE);
+            if (is_string($encoded) && strlen($encoded) <= 8192) {
+                $clean[$legacyKey] = $val;
+            }
+        }
+    }
+
+    return $clean;
+}

@@ -3,13 +3,14 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { loginWithGoogle, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../components/MohitAuthModal';
+import { safeInternalPath } from '../../utils/url';
 import '../mohit.css';
 
 export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'auth' }) => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const nextUrl = params.get('next') || '/mohit/templates';
-  const backUrl = params.get('back') || '/mohit';
+  const nextUrl = safeInternalPath(params.get('next'), '/mohit/templates');
+  const backUrl = safeInternalPath(params.get('back'), '/mohit');
 
   const { user, loading: authLoading } = useAuth();
   const [emailModalOpen, setEmailModalOpen] = useState(false);

@@ -154,6 +154,8 @@ export const AdminPage: React.FC = () => {
   const [newCouponCode, setNewCouponCode] = useState('');
   const [newCouponType, setNewCouponType] = useState<'percent' | 'flat'>('percent');
   const [newCouponVal, setNewCouponVal] = useState('20');
+  const [deletingCouponCode, setDeletingCouponCode] = useState<string | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   // Email Sender state
   const [emailTo, setEmailTo] = useState('');
@@ -224,8 +226,11 @@ export const AdminPage: React.FC = () => {
 
   const handleSaveConfig = async () => {
     setSaveToast('Saving...');
+    setCouponError(null);
     try {
-      await apiRequest('/api/admin.php?action=save_settings', {
+      const res = await apiRequest<{
+        skipped_inactive_coupons?: string[];
+      }>('/api/admin.php?action=save_settings', {
         method: 'POST',
         auth: true,
         body: {
@@ -241,12 +246,45 @@ export const AdminPage: React.FC = () => {
           coupons: config.coupons,
         },
       });
-      setSaveToast('Saved to MySQL ✓');
-      void fetchAllAdminData();
+      if (Array.isArray(res.skipped_inactive_coupons) && res.skipped_inactive_coupons.length > 0) {
+        setCouponError(
+          `Skipped inactive/deleted coupon(s): ${res.skipped_inactive_coupons.join(', ')}`
+        );
+        setSaveToast('Saved (inactive coupons skipped)');
+      } else {
+        setSaveToast('Saved to MySQL ✓');
+      }
+      await fetchAllAdminData();
     } catch (err) {
       setSaveToast(err instanceof Error ? err.message : 'Save failed');
     }
-    window.setTimeout(() => setSaveToast(''), 2500);
+    window.setTimeout(() => setSaveToast(''), 3000);
+  };
+
+  const handleDeleteCoupon = async (code: string) => {
+    const cleanCode = code.trim().toUpperCase();
+    if (!cleanCode || deletingCouponCode) return;
+    if (!window.confirm(`Deactivate coupon "${cleanCode}"? Customers will no longer be able to use it.`)) {
+      return;
+    }
+    setCouponError(null);
+    setDeletingCouponCode(cleanCode);
+    try {
+      await apiRequest('/api/admin.php?action=delete_coupon', {
+        method: 'POST',
+        auth: true,
+        body: { code: cleanCode },
+      });
+      setSaveToast(`Coupon ${cleanCode} deactivated ✓`);
+      window.setTimeout(() => setSaveToast(''), 2500);
+      await fetchAllAdminData();
+    } catch (err) {
+      setCouponError(
+        err instanceof Error ? err.message : `Failed to deactivate coupon ${cleanCode}.`
+      );
+    } finally {
+      setDeletingCouponCode(null);
+    }
   };
 
   const handleDeleteCard = async (id: string) => {
@@ -726,19 +764,24 @@ export const AdminPage: React.FC = () => {
                     </div>
                     <div className="tag-list">
                       {config.coupons.map((c, idx) => (
-                        <span key={idx} className="tag-pill">
+                        <span key={`${c.code}-${idx}`} className="tag-pill">
                           🏷️ {c.code} ({c.type === 'percent' ? `${c.value}%` : `₹${c.value}`} off)
                           <button
                             type="button"
-                            onClick={() =>
-                              setConfig((p) => ({ ...p, coupons: p.coupons.filter((_, i) => i !== idx) }))
-                            }
+                            disabled={deletingCouponCode === c.code.toUpperCase()}
+                            aria-label={`Deactivate coupon ${c.code}`}
+                            onClick={() => void handleDeleteCoupon(c.code)}
                           >
-                            ×
+                            {deletingCouponCode === c.code.toUpperCase() ? '…' : '×'}
                           </button>
                         </span>
                       ))}
                     </div>
+                    {couponError && (
+                      <p className="pro-error-msg" role="alert" style={{ marginTop: 8 }}>
+                        {couponError}
+                      </p>
+                    )}
                   </div>
 
                   <div className="inline-row">
