@@ -2,7 +2,8 @@
 
 **Branch:** `fix/wave-1-security-data-checkout-hardening`  
 **Base (`origin/main`):** `e2abca71acca2c3555d769065b50d57391f83a66`  
-**Reviewed Code Commit:** `d5c5db43797d1533af25d799cf1841c0018d680e`  
+**Reviewed Code Commit:** `d5c5db43797d1533af25d799cf1841c0018d680e` (pre-decision docs commit `d0e04a3746b890879fd8e18fd7bec7151b0a7f0c` verified; fresh local rerun completed 2026-12-14)  
+**Owner Option B Decision:** `FE-006` (MariaDB) and `FE-014` (real staging Razorpay Test Mode checkout) accepted as post-merge, pre-production-deployment requirements — still `PENDING` / NOT passed.  
 **Pull Request:** https://github.com/wabacrm/smoochpage/pull/5 (`OPEN`, `MERGEABLE`)  
 **GitHub CI Checks:** `statusCheckRollup: []` (**no automated GitHub CI workflows are configured on this repo — all counts below are LOCAL test runs, NOT GitHub CI results**).  
 **Environment:** macOS, Node v24.22.2, PHP CLI (PDO drivers: `dblib`, `mysql`, `odbc`, `pgsql`, `sqlite`), Vite 8.4.2.  
@@ -24,7 +25,7 @@
 | `php tests/module1_remediation_test.php` | `VERIFIED` | **25 passed, 0 failed** |
 | `npx tsc -b --noEmit` | `VERIFIED` | 0 TypeScript errors |
 | `npm run lint` (`oxlint`) | `VERIFIED` | **0 errors, 25 warnings** (50 files, 116 rules) |
-| `npm run build` | `VERIFIED` | Built `dist/` in **494 ms** |
+| `npm run build` | `VERIFIED` | Built `dist/` in **422 ms** |
 | `node --test tests/wave1_frontend_security_test.mjs tests/fe014_checkout_lifecycle_test.mjs tests/anonymous_catalog_loading_test.mjs` | `VERIFIED` | **16 passed, 0 failed** (7 + 3 + 6) |
 | `node tests/module1_catalog_parity_test.mjs` | `VERIFIED` | PASS (11/11 parity + Privacy Policy) |
 

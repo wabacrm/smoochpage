@@ -2,7 +2,11 @@
 
 ---
 
-## 1. `PENDING` Pre-Merge / Staging Gates
+## 1. `PENDING` Pre-Deployment Gates (Owner Accepted Option B as Post-Merge, Pre-Production-Deployment)
+
+> [!WARNING]
+> **Auto-deploy warning:** `.github/workflows/deploy-hostinger.yml` triggers `Deploy SmoochPage to Hostinger` automatically on `push` to `main`. Merging PR #5 into `main` will immediately deploy to Hostinger unless the workflow is temporarily disabled or these two checks are run on staging/an isolated branch before merge.
+> **Option B status:** The owner explicitly accepted `FE-006` and `FE-014` below as post-merge, pre-production-deployment requirements. Neither check has passed, and Option B does **not** authorize merging or deploying.
 
 1. **`FE-006` — Isolated MariaDB 12.3.4 Coupon Synchronization Verification (`PENDING`):**
    - SQLite tests (`56/56`) verify logic on PDO SQLite, **not** MariaDB 12.3.4 InnoDB behavior (`rowCount()` semantics, `ENUM`, `UNSIGNED`, rollback behavior).

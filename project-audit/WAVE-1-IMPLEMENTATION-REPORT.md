@@ -7,6 +7,9 @@
 **Scope:** Wave 1 ONLY (`FE-001`, `FE-002`, `FE-003`, `FE-004`, `FE-005`, `FE-006`, `FE-014`, `FE-015`, `FE-017`)  
 **Production Changes:** None (no merge, no deployment, no production DB writes, no production payments, Razorpay remains in Test Mode, subscription caps remain `NULL`, Firebase/SMTP unchanged).
 
+> [!IMPORTANT]
+> **Owner Option B Decision (2026-12-14):** The owner accepted `FE-006` (isolated MariaDB 12.3.4 coupon synchronization) and `FE-014` (real Razorpay Test Mode staging checkout receipt verification) as **post-merge, pre-production-deployment** requirements. Neither check has passed yet; Option B does **not** authorize merging or deploying. Note that `.github/workflows/deploy-hostinger.yml` auto-deploys on `push` to `main`.
+
 ---
 
 ## Final Merge Gate Classification
