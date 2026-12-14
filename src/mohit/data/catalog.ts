@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+import { apiRequest } from '../../lib/api';
 import type { TemplateKey } from '../../types/card';
 
 export type MohitCategory =
@@ -27,6 +29,7 @@ export interface MohitProduct {
   price: number;
   mrp: number;
   discountPct: number;
+  isPro?: boolean;
   rating: number;
   reviewCount: number;
   likes: number;
@@ -352,8 +355,256 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
       },
     ],
   },
+  {
+    slug: 'thank-you-note',
+    templateKey: 'thanks',
+    title: 'Thank You Note',
+    category: 'apology',
+    categoryLabel: 'Gratitude Card',
+    tagline: 'A warm, interactive thank-you card with a surprise reveal and heartfelt appreciation treats.',
+    price: 0,
+    mrp: 49,
+    discountPct: 100,
+    isPro: false,
+    rating: 4.8,
+    reviewCount: 112,
+    likes: 104,
+    badge: 'Free',
+    gradient: 'linear-gradient(135deg, #FFF8E7 0%, #FFE0B2 100%)',
+    accent: '#D97706',
+    emoji: '🙏',
+    bestFor: ['Mentor', 'Friend', 'Partner', 'Family'],
+    highlights: [
+      'Warm wax-seal reveal with personal appreciation message',
+      'Interactive bouquet & gratitude treats',
+      'Works in Hinglish & English on any phone',
+    ],
+    reviews: [
+      {
+        name: 'Karan M.',
+        city: 'Pune',
+        rating: 5,
+        date: '2 days ago',
+        text: 'Sent this to my senior after project launch — super thoughtful!',
+      },
+    ],
+  },
+  {
+    slug: 'cheer-up-hug',
+    templateKey: 'cheer',
+    title: 'Cheer Up Hug',
+    category: 'friendship',
+    categoryLabel: 'Mood Lifter',
+    tagline: 'Send an instant smile with floating doodles, comfort treats, and an interactive mood-boost surprise.',
+    price: 0,
+    mrp: 49,
+    discountPct: 100,
+    isPro: false,
+    rating: 4.8,
+    reviewCount: 128,
+    likes: 119,
+    badge: 'Free',
+    gradient: 'linear-gradient(135deg, #E0F7FA 0%, #B2EBF2 100%)',
+    accent: '#00838F',
+    emoji: '🌈',
+    bestFor: ['Best Friend', 'Partner', 'Sibling', 'Tough Day'],
+    highlights: [
+      'Interactive comfort treats & mood booster reveal',
+      'Gentle animations crafted to make them smile',
+      'Private shareable link with zero setup',
+    ],
+    reviews: [
+      {
+        name: 'Riya S.',
+        city: 'Delhi',
+        rating: 5,
+        date: '4 days ago',
+        text: 'My bestie was stressed before exams and this cheered her up immediately.',
+      },
+    ],
+  },
 ];
 
-export function getMohitProduct(slug?: string): MohitProduct {
-  return MOHIT_PRODUCTS.find((p) => p.slug === slug) ?? MOHIT_PRODUCTS[0];
+export type CatalogSource = 'live' | 'fallback';
+
+export interface ServerTemplateDto {
+  slug: string;
+  template_key: TemplateKey;
+  title: string;
+  category: Exclude<MohitCategory, 'all'>;
+  category_label?: string;
+  tagline?: string;
+  price_inr: number;
+  mrp_inr?: number;
+  discount_pct?: number;
+  rating?: number;
+  review_count?: number;
+  likes?: number;
+  badge?: string | null;
+  is_dark_special?: boolean;
+  coming_soon?: boolean;
+  gradient?: string;
+  accent?: string;
+  emoji?: string;
+  highlights?: string[];
+  best_for?: string[];
+  is_pro?: boolean;
+  is_active?: boolean;
+  sort_order?: number;
+}
+
+export interface CatalogState {
+  products: MohitProduct[];
+  loading: boolean;
+  source: CatalogSource;
+  error: string | null;
+  reload: () => void;
+}
+
+const VALID_CATEGORIES = new Set<Exclude<MohitCategory, 'all'>>([
+  'birthday',
+  'proposal',
+  'romance',
+  'friendship',
+  'festive',
+  'apology',
+]);
+
+function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
+  const localMatch = MOHIT_PRODUCTS.find(
+    (p) => p.slug === dto.slug || p.templateKey === dto.template_key
+  );
+  const category = VALID_CATEGORIES.has(dto.category)
+    ? dto.category
+    : (localMatch?.category ?? 'romance');
+  const price = typeof dto.price_inr === 'number' ? dto.price_inr : (localMatch?.price ?? 49);
+  const mrp =
+    typeof dto.mrp_inr === 'number' && dto.mrp_inr > 0
+      ? dto.mrp_inr
+      : (localMatch?.mrp ?? Math.max(price, 49));
+  const isPro = typeof dto.is_pro === 'boolean' ? dto.is_pro : price > 0;
+
+  return {
+    slug: dto.slug || localMatch?.slug || dto.template_key,
+    templateKey: dto.template_key || localMatch?.templateKey || 'love',
+    title: dto.title || localMatch?.title || 'SmoochPage Card',
+    category,
+    categoryLabel: dto.category_label || localMatch?.categoryLabel || 'Keepsake Card',
+    tagline: dto.tagline || localMatch?.tagline || '',
+    price,
+    mrp,
+    discountPct:
+      typeof dto.discount_pct === 'number' && dto.discount_pct > 0
+        ? dto.discount_pct
+        : mrp > price
+          ? Math.round(((mrp - price) / mrp) * 100)
+          : 0,
+    isPro,
+    rating: typeof dto.rating === 'number' && dto.rating > 0 ? dto.rating : (localMatch?.rating ?? 4.8),
+    reviewCount:
+      typeof dto.review_count === 'number' && dto.review_count > 0
+        ? dto.review_count
+        : (localMatch?.reviewCount ?? 0),
+    likes: typeof dto.likes === 'number' && dto.likes > 0 ? dto.likes : (localMatch?.likes ?? 0),
+    badge:
+      dto.badge !== undefined
+        ? (dto.badge ?? undefined)
+        : price === 0
+          ? 'Free'
+          : localMatch?.badge,
+    isDarkSpecial:
+      typeof dto.is_dark_special === 'boolean' ? dto.is_dark_special : localMatch?.isDarkSpecial,
+    comingSoon: typeof dto.coming_soon === 'boolean' ? dto.coming_soon : localMatch?.comingSoon,
+    gradient: dto.gradient || localMatch?.gradient || 'linear-gradient(135deg, #FFE4EB 0%, #F9B8C8 100%)',
+    accent: dto.accent || localMatch?.accent || '#E04D6D',
+    emoji: dto.emoji || localMatch?.emoji || '💌',
+    bestFor: Array.isArray(dto.best_for) && dto.best_for.length > 0 ? dto.best_for : (localMatch?.bestFor ?? []),
+    highlights:
+      Array.isArray(dto.highlights) && dto.highlights.length > 0
+        ? dto.highlights
+        : (localMatch?.highlights ?? []),
+    reviews: localMatch?.reviews ?? [],
+  };
+}
+
+let cachedCatalogProducts: MohitProduct[] = MOHIT_PRODUCTS;
+let cachedCatalogSource: CatalogSource = 'fallback';
+let cachedCatalogError: string | null = null;
+let catalogFetchInFlight: Promise<void> | null = null;
+const catalogListeners = new Set<() => void>();
+
+function notifyCatalogListeners(): void {
+  for (const listener of catalogListeners) {
+    listener();
+  }
+}
+
+export async function refreshCatalog(force = false): Promise<void> {
+  if (catalogFetchInFlight && !force) {
+    return catalogFetchInFlight;
+  }
+  catalogFetchInFlight = (async () => {
+    try {
+      const res = await apiRequest<{ ok?: boolean; templates?: ServerTemplateDto[]; source?: string }>(
+        '/api/templates.php'
+      );
+      if (Array.isArray(res.templates) && res.templates.length > 0) {
+        cachedCatalogProducts = res.templates.map(normalizeServerTemplate);
+        cachedCatalogSource = 'live';
+        cachedCatalogError = null;
+      } else {
+        cachedCatalogSource = 'fallback';
+        cachedCatalogError = 'Server returned an empty template catalog; showing default catalog.';
+      }
+    } catch (err) {
+      cachedCatalogSource = 'fallback';
+      cachedCatalogError =
+        err instanceof Error ? err.message : 'Unable to reach live catalog; showing offline fallback.';
+    } finally {
+      catalogFetchInFlight = null;
+      notifyCatalogListeners();
+    }
+  })();
+  return catalogFetchInFlight;
+}
+
+export function useCatalog(): CatalogState {
+  const [, setTick] = useState(0);
+  const [loading, setLoading] = useState<boolean>(cachedCatalogSource === 'fallback');
+
+  useEffect(() => {
+    const onUpdate = () => {
+      setLoading(false);
+      setTick((t) => t + 1);
+    };
+    catalogListeners.add(onUpdate);
+
+    if (cachedCatalogSource === 'fallback') {
+      void refreshCatalog().finally(() => setLoading(false));
+    } else {
+      setLoading(false);
+    }
+
+    return () => {
+      catalogListeners.delete(onUpdate);
+    };
+  }, []);
+
+  return {
+    products: cachedCatalogProducts,
+    loading,
+    source: cachedCatalogSource,
+    error: cachedCatalogError,
+    reload: () => {
+      setLoading(true);
+      void refreshCatalog(true).finally(() => setLoading(false));
+    },
+  };
+}
+
+export function getMohitProduct(
+  slug?: string,
+  products: MohitProduct[] = cachedCatalogProducts
+): MohitProduct {
+  return products.find((p) => p.slug === slug) ?? products[0] ?? MOHIT_PRODUCTS[0];
 }

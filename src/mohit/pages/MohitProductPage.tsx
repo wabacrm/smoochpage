@@ -21,16 +21,28 @@ import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { usePageReady } from '../../hooks/usePageReady';
 import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
+import { computeSubscriptionDiscountPreview, useEntitlements } from '../../utils/payment';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { getMohitProduct, MOHIT_PRODUCTS, type MohitReview } from '../data/catalog';
+import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
 
 export const MohitProductPage: React.FC = () => {
   const ready = usePageReady(220);
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const product = getMohitProduct(slug);
+  const { products } = useCatalog();
+  const product = getMohitProduct(slug, products);
+  const entitlements = useEntitlements();
+  const ownsProduct = Boolean(
+    entitlements.owned_templates?.some(
+      (t) => t.template_slug === product.slug || t.template_key === product.templateKey
+    )
+  );
+  const subPreview =
+    product.price > 0
+      ? computeSubscriptionDiscountPreview(product.price, entitlements.subscription)
+      : null;
 
   const [liked, setLiked] = useState(false);
   const [deviceView, setDeviceView] = useState<'phone' | 'desktop'>('phone');
@@ -87,7 +99,7 @@ export const MohitProductPage: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
+  const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
   const { user } = useAuth();
 
   const handleUseTemplate = () => {
@@ -345,6 +357,31 @@ export const MohitProductPage: React.FC = () => {
                 <span className="m-save-tag">Save {product.discountPct}%</span>
               )}
             </div>
+
+            {product.price > 0 && ownsProduct && (
+              <div style={{ fontSize: 13, color: '#15803D', fontWeight: 600, marginBottom: 12 }}>
+                ✓ Owned permanently on your account
+              </div>
+            )}
+
+            {product.price > 0 && !ownsProduct && entitlements.subscription && subPreview && (
+              <div style={{ fontSize: 13, background: '#FFF5F8', border: '1px solid #F5D0DC', borderRadius: 10, padding: '8px 12px', marginBottom: 14, color: '#475569' }}>
+                {subPreview.eligible ? (
+                  <>
+                    <strong style={{ color: '#8E2F43' }}>
+                      Your {entitlements.subscription.name} Price: ₹{(subPreview.finalPaise / 100).toFixed(2)}
+                    </strong>{' '}
+                    (Save ₹{(subPreview.discountPaise / 100).toFixed(2)} · {entitlements.subscription.redemptions_remaining} discounted purchases left this cycle)
+                  </>
+                ) : subPreview.reason === 'redemptions_exhausted' ? (
+                  <span>Monthly discounted purchases exhausted — normal catalog price (₹{product.price}) applies.</span>
+                ) : subPreview.reason === 'cap_reached' ? (
+                  <span>Monthly maximum discount cap reached — normal catalog price (₹{product.price}) applies.</span>
+                ) : (
+                  <span>Normal catalog price (₹{product.price}) applies.</span>
+                )}
+              </div>
+            )}
 
             <div className="m-prod-cta-row">
               <button type="button" className="m-crimson-btn" onClick={handleUseTemplate}>

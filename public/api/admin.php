@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
+require_once __DIR__ . '/lib/payments.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -162,6 +163,27 @@ if ($action === 'stats') {
         'SELECT slug, template_key, title, category, price_inr, is_pro, is_active, sort_order FROM templates ORDER BY sort_order ASC, created_at DESC LIMIT 100'
     )->fetchAll();
 
+    $subscriptionPlans = [];
+    try {
+        $subscriptionPlans = $pdo->query(
+            'SELECT plan_code, name, price_inr, billing_interval, discount_percent, monthly_redemption_limit, monthly_discount_cap_inr, is_active, sort_order FROM subscription_plans ORDER BY sort_order ASC'
+        )->fetchAll();
+    } catch (Throwable $e) {
+        $subscriptionPlans = [];
+    }
+
+    $reconciliations = [];
+    try {
+        $reconciliations = $pdo->query(
+            'SELECT id, order_id, payment_id, user_id, amount_paise, currency, reason, status, refund_reference, provider_refund_id, refunded_amount_paise, attempt_count, last_error, created_at, updated_at, resolved_at
+             FROM payment_reconciliations
+             ORDER BY updated_at DESC
+             LIMIT 50'
+        )->fetchAll();
+    } catch (Throwable $e) {
+        $reconciliations = [];
+    }
+
     $coupons = $pdo->query(
         'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active FROM coupons ORDER BY created_at DESC LIMIT 100'
     )->fetchAll();
@@ -186,6 +208,8 @@ if ($action === 'stats') {
         'recent_cards' => $recentCards,
         'recent_orders' => $recentOrders,
         'templates' => $templates,
+        'subscription_plans' => $subscriptionPlans,
+        'reconciliations' => $reconciliations,
         'coupons' => $coupons,
         'feedbacks' => $feedbacks,
         'email_logs' => $emailLogs,
@@ -295,6 +319,62 @@ if ($action === 'save_template') {
 
     recordAdminAuditLog($pdo, $admin['id'], 'save_template', 'template', $slug, ['price_inr' => $priceInr, 'is_active' => $isActive]);
     jsonSuccess(['slug' => $slug]);
+}
+
+if ($action === 'save_subscription_plan') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(16384);
+    $planCode = preg_replace('/[^a-z0-9_]/', '', strtolower((string)($body['plan_code'] ?? '')));
+    $name = sanitizeStringInput($body['name'] ?? '', 80);
+    $priceInr = max(1, min(100000, (int)($body['price_inr'] ?? 0)));
+    $discountPercent = max(1, min(90, (int)($body['discount_percent'] ?? 0)));
+    $redemptionLimit = max(1, min(1000, (int)($body['monthly_redemption_limit'] ?? 0)));
+    $capRaw = $body['monthly_discount_cap_inr'] ?? null;
+    $capInr = ($capRaw === null || $capRaw === '') ? null : max(1, min(500000, (int)$capRaw));
+    $isActive = (int)(bool)($body['is_active'] ?? true);
+    $sortOrder = (int)($body['sort_order'] ?? 0);
+
+    if ($planCode === '' || $name === '') {
+        jsonError(400, 'Plan code and name are required', 'invalid_subscription_plan');
+    }
+
+    $now = time();
+    $pdo->prepare(
+        'INSERT INTO subscription_plans (plan_code, name, price_inr, billing_interval, discount_percent, monthly_redemption_limit, monthly_discount_cap_inr, is_active, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, \'monthly\', ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            price_inr = VALUES(price_inr),
+            discount_percent = VALUES(discount_percent),
+            monthly_redemption_limit = VALUES(monthly_redemption_limit),
+            monthly_discount_cap_inr = VALUES(monthly_discount_cap_inr),
+            is_active = VALUES(is_active),
+            sort_order = VALUES(sort_order),
+            updated_at = VALUES(updated_at)'
+    )->execute([$planCode, $name, $priceInr, $discountPercent, $redemptionLimit, $capInr, $isActive, $sortOrder, $now, $now]);
+
+    recordAdminAuditLog($pdo, $admin['id'], 'save_subscription_plan', 'subscription_plan', $planCode, [
+        'price_inr' => $priceInr,
+        'discount_percent' => $discountPercent,
+        'monthly_redemption_limit' => $redemptionLimit,
+        'monthly_discount_cap_inr' => $capInr,
+        'is_active' => $isActive,
+    ]);
+    jsonSuccess(['plan_code' => $planCode]);
+}
+
+if ($action === 'retry_reconciliation') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(8192);
+    $recId = sanitizeStringInput($body['id'] ?? $body['order_id'] ?? '', 64);
+    if ($recId === '') {
+        jsonError(400, 'Reconciliation ID or order ID is required', 'invalid_reconciliation_id');
+    }
+    $result = executeReconciliationRefund($pdo, $recId);
+    recordAdminAuditLog($pdo, $admin['id'], 'retry_reconciliation', 'payment_reconciliation', $recId, [
+        'status' => $result['status'] ?? 'unknown',
+    ]);
+    jsonSuccess($result);
 }
 
 if ($action === 'delete_coupon') {

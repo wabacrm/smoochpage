@@ -30,7 +30,7 @@ import {
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
-import { getMohitProduct } from '../data/catalog';
+import { getMohitProduct, useCatalog } from '../data/catalog';
 import '../mohit.css';
 
 const HISTORY_KEY = 'ptrexx_card_history_v1';
@@ -49,7 +49,8 @@ const HEARD_FROM = [
 export const MohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const product = getMohitProduct(slug);
+  const { products } = useCatalog();
+  const product = getMohitProduct(slug, products);
   const tpl = getTemplateByKey(product.templateKey);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -182,8 +183,20 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
+  const isPaidTemplate = Boolean(product.isPro ?? product.price > 0);
+  const ownsCurrentTemplate = Boolean(
+    entitlements.owned_templates?.some(
+      (t) => t.template_slug === product.slug || t.template_key === product.templateKey
+    )
+  );
+  const hasPublishEntitlement =
+    !isPaidTemplate ||
+    ownsCurrentTemplate ||
+    entitlements.has_unlimited ||
+    entitlements.credits_remaining > 0;
+
   const handleSharePublish = () => {
-    if (product.price > 0 && !entitlements.is_pro) {
+    if (!hasPublishEntitlement) {
       setCheckoutOpen(true);
       return;
     }
@@ -588,7 +601,7 @@ export const MohitCreatePage: React.FC = () => {
           <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
             {publishing
               ? 'Publishing...'
-              : product.price === 0 || entitlements.is_pro
+              : hasPublishEntitlement
               ? 'Share this →'
               : `Unlock & Share (₹${product.price}) →`}
           </button>
@@ -676,6 +689,8 @@ export const MohitCreatePage: React.FC = () => {
       <ProUpgradeModal
         open={checkoutOpen}
         templateSlug={product.slug}
+        templateTitle={product.title}
+        templatePriceInr={product.price}
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
           void refreshUserEntitlements();

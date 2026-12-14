@@ -3,7 +3,48 @@ import { apiRequest, ApiError } from '../lib/api';
 import { subscribeAuth } from '../lib/auth';
 import { trackEvent } from './analytics';
 
-export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip';
+export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip' | 'template' | 'creator_starter' | 'creator_pro' | 'creator_premium';
+export type SubscriptionPlanId = 'creator_starter' | 'creator_pro' | 'creator_premium';
+
+export interface SubscriptionPlanInfo {
+  plan_code: SubscriptionPlanId;
+  name: string;
+  price_inr: number;
+  billing_interval: 'monthly';
+  discount_percent: number;
+  monthly_redemption_limit: number;
+  monthly_discount_cap_inr: number | null;
+}
+
+export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlanInfo> = {
+  creator_starter: {
+    plan_code: 'creator_starter',
+    name: 'Creator Starter',
+    price_inr: 99,
+    billing_interval: 'monthly',
+    discount_percent: 15,
+    monthly_redemption_limit: 5,
+    monthly_discount_cap_inr: null,
+  },
+  creator_pro: {
+    plan_code: 'creator_pro',
+    name: 'Creator Pro',
+    price_inr: 249,
+    billing_interval: 'monthly',
+    discount_percent: 20,
+    monthly_redemption_limit: 20,
+    monthly_discount_cap_inr: null,
+  },
+  creator_premium: {
+    plan_code: 'creator_premium',
+    name: 'Creator Premium',
+    price_inr: 599,
+    billing_interval: 'monthly',
+    discount_percent: 25,
+    monthly_redemption_limit: 75,
+    monthly_discount_cap_inr: null,
+  },
+};
 
 export interface PlanInfo {
   id: PlanId;
@@ -14,7 +55,7 @@ export interface PlanInfo {
   perks: string[];
 }
 
-export const PRO_PLANS: Record<PlanId, PlanInfo> = {
+export const PRO_PLANS: Record<'pro_card' | 'couple_bundle' | 'lifetime_vip', PlanInfo> = {
   pro_card: {
     id: 'pro_card',
     name: 'Keepsake Pro Pass',
@@ -64,11 +105,74 @@ export interface PurchaseRecord {
   created_at: number;
 }
 
+export interface OwnedTemplateRecord {
+  template_slug: string;
+  template_key: string;
+  order_id: string;
+  source: string;
+  granted_at: number;
+}
+
+export interface SubscriptionStatusRecord {
+  id: string;
+  plan_code: SubscriptionPlanId;
+  name: string;
+  status: 'active' | 'cancelled' | 'expired' | 'refunded';
+  discount_percent: number;
+  monthly_redemption_limit: number;
+  redemptions_used: number;
+  redemptions_remaining: number;
+  monthly_discount_cap_paise: number;
+  discount_used_paise: number;
+  discount_remaining_paise: number;
+  cap_configured: boolean;
+  cycle_start: number;
+  cycle_end: number;
+}
+
+export interface DiscountPreview {
+  originalPaise: number;
+  discountPaise: number;
+  finalPaise: number;
+  eligible: boolean;
+  reason?: 'no_subscription' | 'cap_not_configured' | 'redemptions_exhausted' | 'cap_reached';
+}
+
+export function computeSubscriptionDiscountPreview(
+  priceInr: number,
+  subscription?: SubscriptionStatusRecord | null
+): DiscountPreview {
+  const originalPaise = Math.max(0, Math.round(priceInr * 100));
+  if (originalPaise <= 0 || !subscription || subscription.status !== 'active') {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'no_subscription' };
+  }
+  if (!subscription.cap_configured || subscription.monthly_discount_cap_paise <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'cap_not_configured' };
+  }
+  if (subscription.redemptions_remaining <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'redemptions_exhausted' };
+  }
+  if (subscription.discount_remaining_paise <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'cap_reached' };
+  }
+  const rawDiscount = Math.round((originalPaise * subscription.discount_percent) / 100);
+  const maxAllowed = Math.max(0, originalPaise - 100);
+  const discountPaise = Math.min(rawDiscount, subscription.discount_remaining_paise, maxAllowed);
+  return {
+    originalPaise,
+    discountPaise,
+    finalPaise: Math.max(100, originalPaise - discountPaise),
+    eligible: discountPaise > 0,
+  };
+}
+
 export interface UserEntitlements {
   is_pro: boolean;
   has_unlimited: boolean;
   credits_remaining: number; // -1 for unlimited
   active_purchases: PurchaseRecord[];
+  owned_templates?: OwnedTemplateRecord[];
+  subscription?: SubscriptionStatusRecord | null;
 }
 
 export interface ProLicense {
@@ -85,6 +189,8 @@ const EMPTY_ENTITLEMENTS: UserEntitlements = {
   has_unlimited: false,
   credits_remaining: 0,
   active_purchases: [],
+  owned_templates: [],
+  subscription: null,
 };
 
 // Clear any legacy localStorage payment caches
@@ -178,6 +284,7 @@ export function loadRazorpayScript(): Promise<boolean> {
 
 interface CheckoutOptions {
   plan: PlanId;
+  purchaseType?: 'template' | 'subscription' | 'legacy_plan';
   coupon?: string;
   templateSlug?: string;
   customerName?: string;
@@ -189,6 +296,7 @@ interface CheckoutOptions {
 
 export async function startRazorpayCheckout({
   plan,
+  purchaseType,
   coupon,
   templateSlug,
   customerName,
@@ -224,6 +332,7 @@ export async function startRazorpayCheckout({
         auth: true,
         body: {
           plan,
+          ...(purchaseType ? { purchase_type: purchaseType } : {}),
           ...(coupon ? { coupon } : {}),
           ...(templateSlug ? { template_slug: templateSlug } : {}),
         },
@@ -259,7 +368,11 @@ export async function startRazorpayCheckout({
       amount: orderData.amount,
       currency: orderData.currency || 'INR',
       name: 'SmoochPage Studio',
-      description: orderData.label || PRO_PLANS[plan].name,
+      description:
+        orderData.label ||
+        (plan in PRO_PLANS
+          ? PRO_PLANS[plan as keyof typeof PRO_PLANS].name
+          : 'SmoochPage Digital Purchase'),
       order_id: orderData.order_id,
       prefill: {
         name: customerName || '',

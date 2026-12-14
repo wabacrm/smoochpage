@@ -7,8 +7,9 @@ import { apiRequest } from '../../lib/api';
 import { logout, updateLocalUserProfile, useAuth } from '../../lib/auth';
 import {
   PRO_PLANS,
+  SUBSCRIPTION_PLANS,
   useEntitlements,
-  type PlanId,
+  type SubscriptionPlanId,
   type UserEntitlements,
 } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
@@ -175,12 +176,46 @@ export const MohitAccountPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'inline-block', marginTop: 8, background: '#EFF6FF', color: '#1D4ED8', padding: '3px 10px', borderRadius: 9999, fontSize: 11.5, fontWeight: 600 }}>
-                🎁 {entitlements.has_unlimited
-                  ? 'VIP Unlimited Active'
-                  : entitlements.is_pro
-                  ? `Pro Credits Left: ${entitlements.credits_remaining}`
-                  : 'Free Plan'}
+                🎁 {entitlements.subscription
+                  ? `${entitlements.subscription.name} (${entitlements.subscription.discount_percent}% off)`
+                  : entitlements.has_unlimited
+                    ? 'VIP Unlimited Active'
+                    : entitlements.credits_remaining > 0
+                      ? `Legacy Credits Left: ${entitlements.credits_remaining}`
+                      : (entitlements.owned_templates?.length ?? 0) > 0
+                        ? `${entitlements.owned_templates?.length} Owned Template(s)`
+                        : 'Free Templates Active'}
               </div>
+
+              {(entitlements.subscription || (entitlements.owned_templates?.length ?? 0) > 0) && (
+                <div style={{ marginTop: 12, textAlign: 'left', background: '#FFF9FB', border: '1px solid #F5D0DC', borderRadius: 12, padding: '10px 12px', fontSize: 12, color: '#475569' }}>
+                  {entitlements.subscription && (
+                    <div style={{ marginBottom: (entitlements.owned_templates?.length ?? 0) > 0 ? 8 : 0 }}>
+                      <strong style={{ color: '#8E2F43' }}>
+                        {entitlements.subscription.name} · {entitlements.subscription.discount_percent}% Discount
+                      </strong>
+                      <div>
+                        Redemptions: {entitlements.subscription.redemptions_used} / {entitlements.subscription.monthly_redemption_limit} used ({entitlements.subscription.redemptions_remaining} remaining)
+                      </div>
+                      <div>
+                        Monthly discount cap:{' '}
+                        {entitlements.subscription.cap_configured
+                          ? `₹${(entitlements.subscription.discount_used_paise / 100).toFixed(2)} / ₹${(entitlements.subscription.monthly_discount_cap_paise / 100).toFixed(2)} used`
+                          : 'Pending configuration'}
+                      </div>
+                      <div>
+                        Renews / expires: {new Date(entitlements.subscription.cycle_end * 1000).toLocaleDateString('en-IN')}
+                      </div>
+                    </div>
+                  )}
+                  {(entitlements.owned_templates?.length ?? 0) > 0 && (
+                    <div>
+                      <strong style={{ color: '#1E293B' }}>Permanent Templates Owned:</strong>{' '}
+                      {entitlements.owned_templates?.map((t) => t.template_slug).join(', ')}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 4-Stat Bar */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, borderTop: '1px solid var(--m-line)', paddingTop: 14, marginTop: 16 }}>
@@ -308,7 +343,10 @@ export const MohitAccountPage: React.FC = () => {
                   </div>
                 ) : (
                   orders.map((o) => {
-                    const planName = PRO_PLANS[o.plan as PlanId]?.name || o.plan;
+                    const planName =
+                      PRO_PLANS[o.plan as keyof typeof PRO_PLANS]?.name ||
+                      SUBSCRIPTION_PLANS[o.plan as SubscriptionPlanId]?.name ||
+                      (o.plan === 'template' ? 'Permanent Template' : o.plan);
                     const dateStr = new Date(o.created_at * 1000).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',

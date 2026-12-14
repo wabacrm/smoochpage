@@ -5,7 +5,7 @@ import { PageSkeleton } from '../../components/PageSkeleton';
 import { usePageReady } from '../../hooks/usePageReady';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { MOHIT_PRODUCTS } from '../data/catalog';
+import { useCatalog } from '../data/catalog';
 import '../mohit.css';
 
 const HERO_SLIDES = [
@@ -69,6 +69,7 @@ const SOCIAL_PROOFS = [
 
 export const MohitHomePage: React.FC = () => {
   const ready = usePageReady(220);
+  const { products, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
   const [slide, setSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [proofIdx, setProofIdx] = useState(0);
@@ -168,8 +169,17 @@ export const MohitHomePage: React.FC = () => {
           </Link>
         </div>
 
+        {catalogSource === 'fallback' && catalogError && (
+          <div style={{ fontSize: 12, color: 'var(--m-mute)', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span>Showing offline catalog defaults.</span>
+            <button type="button" onClick={reloadCatalog} style={{ background: 'none', border: 'none', color: '#8E2F43', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 12 }}>
+              Retry live catalog
+            </button>
+          </div>
+        )}
+
         <div className="m-tpl-grid">
-          {MOHIT_PRODUCTS.map((p) => (
+          {products.map((p) => (
             <Link key={p.slug} to={`/mohit/templates/${p.slug}`} className="m-card">
               <div
                 className={`m-card-thumb ${p.isDarkSpecial ? 'dark-special' : ''}`}

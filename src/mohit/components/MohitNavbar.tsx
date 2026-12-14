@@ -15,12 +15,13 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { MOHIT_PRODUCTS } from '../data/catalog';
+import { useCatalog } from '../data/catalog';
 import { logout, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from './MohitAuthModal';
 
 export const MohitNavbar: React.FC = () => {
   const navigate = useNavigate();
+  const { products } = useCatalog();
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
@@ -52,11 +53,11 @@ export const MohitNavbar: React.FC = () => {
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return MOHIT_PRODUCTS.slice(0, 6);
-    return MOHIT_PRODUCTS.filter((p) =>
+    if (!q) return products.slice(0, 6);
+    return products.filter((p) =>
       `${p.title} ${p.categoryLabel} ${p.tagline}`.toLowerCase().includes(q)
     );
-  }, [query]);
+  }, [products, query]);
 
   const handleSignOut = async () => {
     await logout();

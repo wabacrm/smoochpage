@@ -21,11 +21,19 @@ if ($keyId === '' || $keySecret === '') {
 
 $body = readJsonBody(32768);
 $plan = sanitizeStringInput($body['plan'] ?? 'pro_card', 32);
+$purchaseType = sanitizeStringInput($body['purchase_type'] ?? '', 24);
 $couponCode = sanitizeStringInput($body['coupon'] ?? '', 32);
 $templateSlug = sanitizeStringInput($body['template_slug'] ?? '', 64);
 
 try {
-    $pricing = resolveOrderPricing($pdo, $plan, $couponCode, $templateSlug !== '' ? $templateSlug : null);
+    $pricing = resolveOrderPricing(
+        $pdo,
+        $plan,
+        $couponCode,
+        $templateSlug !== '' ? $templateSlug : null,
+        $purchaseType !== '' ? $purchaseType : null,
+        $user['id']
+    );
 } catch (PaymentException $e) {
     jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
 }
@@ -70,30 +78,38 @@ if ($orderId === '' || preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
     jsonError(502, 'Invalid order response from Razorpay', 'razorpay_invalid_response');
 }
 
-$stmt = $pdo->prepare(
-    'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-);
-$stmt->execute([
-    $orderId,
-    $user['id'],
-    $user['email'],
-    $pricing['plan'],
-    $templateSlug !== '' ? $templateSlug : null,
-    $pricing['coupon_code'],
-    $pricing['discount_paise'],
-    $amountPaise,
-    'INR',
-    $receipt,
-    'created',
-    time(),
-]);
+$resolvedSlug = $pricing['template_slug'] ?? ($templateSlug !== '' ? $templateSlug : null);
+$now = time();
+try {
+    persistOrderWithReservation(
+        $pdo,
+        $orderId,
+        (string)$user['id'],
+        (string)$user['email'],
+        $pricing,
+        $resolvedSlug,
+        $receipt,
+        $now
+    );
+} catch (PaymentException $e) {
+    jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
+} catch (Throwable $e) {
+    logApiError('razorpay_order_persist_failed', $e, ['order_id' => $orderId, 'user_id' => $user['id']]);
+    jsonError(500, 'Failed to save payment order cleanly', 'order_persist_failed');
+}
 
 jsonSuccess([
     'order_id' => $orderId,
     'amount' => $amountPaise,
+    'original_amount' => $pricing['original_amount_paise'],
+    'discount_amount' => $pricing['discount_paise'],
+    'subscription_discount' => $pricing['subscription_discount_paise'],
+    'coupon_discount' => $pricing['coupon_discount_paise'],
+    'discount_source' => $pricing['discount_source'],
     'currency' => 'INR',
     'key_id' => $keyId,
+    'order_type' => $pricing['order_type'],
     'plan' => $pricing['plan'],
+    'template_slug' => $resolvedSlug,
     'label' => $pricing['label'],
 ]);
