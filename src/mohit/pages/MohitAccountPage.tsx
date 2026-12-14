@@ -7,8 +7,9 @@ import { apiRequest } from '../../lib/api';
 import { logout, updateLocalUserProfile, useAuth } from '../../lib/auth';
 import {
   PRO_PLANS,
+  SUBSCRIPTION_PLANS,
   useEntitlements,
-  type PlanId,
+  type SubscriptionPlanId,
   type UserEntitlements,
 } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
@@ -308,7 +309,10 @@ export const MohitAccountPage: React.FC = () => {
                   </div>
                 ) : (
                   orders.map((o) => {
-                    const planName = PRO_PLANS[o.plan as PlanId]?.name || o.plan;
+                    const planName =
+                      PRO_PLANS[o.plan as keyof typeof PRO_PLANS]?.name ||
+                      SUBSCRIPTION_PLANS[o.plan as SubscriptionPlanId]?.name ||
+                      (o.plan === 'template' ? 'Permanent Template' : o.plan);
                     const dateStr = new Date(o.created_at * 1000).toLocaleDateString('en-IN', {
                       day: '2-digit',
                       month: 'short',

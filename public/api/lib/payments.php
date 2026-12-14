@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/catalog.php';
 
 class PaymentException extends RuntimeException {
     public int $httpStatus;
@@ -45,18 +46,168 @@ function getPlanCatalog(PDO $pdo): array {
     ];
 }
 
-function resolveOrderPricing(PDO $pdo, string $plan, string $couponCode = '', ?string $templateSlug = null): array {
-    $catalog = getPlanCatalog($pdo);
-    if (!isset($catalog[$plan])) {
-        throw new PaymentException('Invalid plan selected', 400, 'invalid_plan');
+function getSubscriptionPlans(PDO $pdo): array {
+    $fallback = [
+        'creator_starter' => [
+            'plan_code' => 'creator_starter',
+            'name' => 'Creator Starter',
+            'price_inr' => 99,
+            'amount_paise' => 9900,
+            'billing_interval' => 'monthly',
+            'monthly_allowance' => 5,
+            'is_active' => true,
+            'sort_order' => 1,
+        ],
+        'creator_pro' => [
+            'plan_code' => 'creator_pro',
+            'name' => 'Creator Pro',
+            'price_inr' => 249,
+            'amount_paise' => 24900,
+            'billing_interval' => 'monthly',
+            'monthly_allowance' => 20,
+            'is_active' => true,
+            'sort_order' => 2,
+        ],
+        'creator_premium' => [
+            'plan_code' => 'creator_premium',
+            'name' => 'Creator Premium',
+            'price_inr' => 599,
+            'amount_paise' => 59900,
+            'billing_interval' => 'monthly',
+            'monthly_allowance' => 75,
+            'is_active' => true,
+            'sort_order' => 3,
+        ],
+    ];
+
+    try {
+        $rows = $pdo->query(
+            'SELECT plan_code, name, price_inr, billing_interval, monthly_allowance, is_active, sort_order
+             FROM subscription_plans
+             WHERE is_active = 1 AND price_inr > 0
+             ORDER BY sort_order ASC'
+        )->fetchAll();
+        if (!empty($rows)) {
+            $plans = [];
+            foreach ($rows as $row) {
+                $code = (string)$row['plan_code'];
+                $priceInr = (int)$row['price_inr'];
+                $allowance = (int)$row['monthly_allowance'];
+                // Never expose or allow a free subscription plan
+                if ($priceInr <= 0 || $allowance <= 0) {
+                    continue;
+                }
+                $plans[$code] = [
+                    'plan_code' => $code,
+                    'name' => (string)$row['name'],
+                    'price_inr' => $priceInr,
+                    'amount_paise' => $priceInr * 100,
+                    'billing_interval' => (string)($row['billing_interval'] ?? 'monthly'),
+                    'monthly_allowance' => $allowance,
+                    'is_active' => true,
+                    'sort_order' => (int)($row['sort_order'] ?? 0),
+                ];
+            }
+            if (!empty($plans)) {
+                return $plans;
+            }
+        }
+    } catch (Throwable $e) {
+        // Fallback when subscription_plans table is not yet migrated
     }
 
-    $baseAmountPaise = $catalog[$plan]['amount_paise'];
-    $label = $catalog[$plan]['label'];
-    $credits = $catalog[$plan]['credits'];
+    return $fallback;
+}
 
-    // If a template slug is provided and exists in active MySQL `templates`, verify availability
-    if ($templateSlug !== null && $templateSlug !== '') {
+function userOwnsTemplate(PDO $pdo, string $userId, string $templateKey, ?string $templateSlug = null): bool {
+    if ($userId === '') {
+        return false;
+    }
+    try {
+        if ($templateSlug !== null && $templateSlug !== '') {
+            $stmt = $pdo->prepare(
+                "SELECT 1 FROM template_entitlements
+                 WHERE user_id = ? AND (template_slug = ? OR template_key = ?) AND status = 'active'
+                 LIMIT 1"
+            );
+            $stmt->execute([$userId, $templateSlug, $templateKey]);
+        } else {
+            $stmt = $pdo->prepare(
+                "SELECT 1 FROM template_entitlements
+                 WHERE user_id = ? AND template_key = ? AND status = 'active'
+                 LIMIT 1"
+            );
+            $stmt->execute([$userId, $templateKey]);
+        }
+        return (bool)$stmt->fetchColumn();
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function resolveOrderPricing(
+    PDO $pdo,
+    string $plan,
+    string $couponCode = '',
+    ?string $templateSlug = null,
+    ?string $purchaseType = null,
+    ?string $userId = null
+): array {
+    $subPlans = getSubscriptionPlans($pdo);
+    $legacyCatalog = getPlanCatalog($pdo);
+
+    $orderType = 'legacy_plan';
+    if ($purchaseType === 'template' || $plan === 'template') {
+        $orderType = 'template';
+    } elseif ($purchaseType === 'subscription' || isset($subPlans[$plan])) {
+        $orderType = 'subscription';
+    }
+
+    $templateKey = null;
+    if ($orderType === 'template') {
+        $cleanSlug = trim((string)$templateSlug);
+        if ($cleanSlug === '') {
+            throw new PaymentException('Template slug is required for template purchase', 400, 'missing_template_slug');
+        }
+        $tpl = resolveTemplateForCard($pdo, $cleanSlug, $cleanSlug);
+        if (empty($tpl['slug']) || ($tpl['slug'] !== $cleanSlug && $tpl['template_key'] !== $cleanSlug)) {
+            throw new PaymentException('Template not found', 404, 'template_not_found');
+        }
+        if (isset($tpl['is_active']) && !$tpl['is_active']) {
+            throw new PaymentException('Selected template is currently unavailable', 400, 'template_unavailable');
+        }
+        $priceInr = (int)($tpl['price_inr'] ?? 0);
+        if ($priceInr <= 0 || empty($tpl['is_pro'])) {
+            throw new PaymentException('Selected template is free and does not require purchase', 400, 'template_is_free');
+        }
+        if ($userId !== null && userOwnsTemplate($pdo, $userId, (string)$tpl['template_key'], (string)$tpl['slug'])) {
+            throw new PaymentException('You already permanently own this template', 409, 'already_owned');
+        }
+        $baseAmountPaise = $priceInr * 100;
+        $label = (string)$tpl['title'] . ' — Permanent Ownership';
+        $credits = 0;
+        $plan = 'template';
+        $templateSlug = (string)$tpl['slug'];
+        $templateKey = (string)$tpl['template_key'];
+    } elseif ($orderType === 'subscription') {
+        if (!isset($subPlans[$plan])) {
+            throw new PaymentException('Invalid subscription plan selected', 400, 'invalid_plan');
+        }
+        $sub = $subPlans[$plan];
+        $baseAmountPaise = (int)$sub['amount_paise'];
+        $label = $sub['name'] . ' (Monthly Subscription)';
+        $credits = 0;
+    } else {
+        if (!isset($legacyCatalog[$plan])) {
+            throw new PaymentException('Invalid plan selected', 400, 'invalid_plan');
+        }
+        $baseAmountPaise = $legacyCatalog[$plan]['amount_paise'];
+        $label = $legacyCatalog[$plan]['label'];
+        $credits = $legacyCatalog[$plan]['credits'];
+    }
+
+    // Legacy template availability check if templateSlug passed alongside legacy plan
+    if ($orderType === 'legacy_plan' && $templateSlug !== null && $templateSlug !== '') {
         try {
             $tStmt = $pdo->prepare('SELECT slug, title, price_inr, is_active FROM templates WHERE slug = ? LIMIT 1');
             $tStmt->execute([$templateSlug]);
@@ -133,7 +284,10 @@ function resolveOrderPricing(PDO $pdo, string $plan, string $couponCode = '', ?s
     $finalAmountPaise = max(100, $baseAmountPaise - max(0, $discountPaise));
 
     return [
+        'order_type' => $orderType,
         'plan' => $plan,
+        'template_slug' => $templateSlug,
+        'template_key' => $templateKey,
         'label' => $label,
         'credits' => $credits,
         'base_amount_paise' => $baseAmountPaise,
@@ -181,26 +335,84 @@ function fulfillPaidOrder(
             throw new PaymentException('Payment currency mismatch', 400, 'currency_mismatch');
         }
 
-        // Check if purchase already exists (idempotency against duplicate verify/webhook)
-        $pStmt = $pdo->prepare("SELECT * FROM purchases WHERE order_id = ? LIMIT 1{$forUpdate}");
-        $pStmt->execute([$orderId]);
-        $existingPurchase = $pStmt->fetch();
+        $subPlans = getSubscriptionPlans($pdo);
+        $plan = (string)$order['plan'];
+        $orderType = (string)($order['order_type'] ?? '');
+        if ($orderType === '') {
+            if ($plan === 'template') {
+                $orderType = 'template';
+            } elseif (isset($subPlans[$plan])) {
+                $orderType = 'subscription';
+            } else {
+                $orderType = 'legacy_plan';
+            }
+        }
 
-        if ($existingPurchase) {
-            if ((string)$order['status'] !== 'paid') {
-                $pdo->prepare('UPDATE orders SET status = ?, payment_id = ?, paid_at = COALESCE(paid_at, ?) WHERE order_id = ?')
-                    ->execute(['paid', $paymentId, time(), $orderId]);
+        // Check idempotency across the 3 fulfillment tables
+        if ($orderType === 'template') {
+            $teStmt = $pdo->prepare("SELECT id FROM template_entitlements WHERE order_id = ? LIMIT 1{$forUpdate}");
+            $teStmt->execute([$orderId]);
+            $existingTe = $teStmt->fetch();
+            if ($existingTe) {
+                if ((string)$order['status'] !== 'paid') {
+                    $pdo->prepare('UPDATE orders SET status = ?, payment_id = ?, paid_at = COALESCE(paid_at, ?) WHERE order_id = ?')
+                        ->execute(['paid', $paymentId, time(), $orderId]);
+                }
+                if ($startedTx) {
+                    $pdo->commit();
+                }
+                return [
+                    'already_fulfilled' => true,
+                    'order_id' => $orderId,
+                    'payment_id' => (string)($order['payment_id'] ?: $paymentId),
+                    'plan' => $plan,
+                    'order_type' => 'template',
+                    'purchase_id' => (string)$existingTe['id'],
+                ];
             }
-            if ($startedTx) {
-                $pdo->commit();
+        } elseif ($orderType === 'subscription') {
+            $subStmt = $pdo->prepare("SELECT id FROM subscriptions WHERE order_id = ? LIMIT 1{$forUpdate}");
+            $subStmt->execute([$orderId]);
+            $existingSub = $subStmt->fetch();
+            if ($existingSub) {
+                if ((string)$order['status'] !== 'paid') {
+                    $pdo->prepare('UPDATE orders SET status = ?, payment_id = ?, paid_at = COALESCE(paid_at, ?) WHERE order_id = ?')
+                        ->execute(['paid', $paymentId, time(), $orderId]);
+                }
+                if ($startedTx) {
+                    $pdo->commit();
+                }
+                return [
+                    'already_fulfilled' => true,
+                    'order_id' => $orderId,
+                    'payment_id' => (string)($order['payment_id'] ?: $paymentId),
+                    'plan' => $plan,
+                    'order_type' => 'subscription',
+                    'purchase_id' => (string)$existingSub['id'],
+                ];
             }
-            return [
-                'already_fulfilled' => true,
-                'order_id' => $orderId,
-                'payment_id' => (string)($order['payment_id'] ?: $paymentId),
-                'plan' => (string)$order['plan'],
-                'purchase_id' => (string)$existingPurchase['id'],
-            ];
+        } else {
+            $pStmt = $pdo->prepare("SELECT * FROM purchases WHERE order_id = ? LIMIT 1{$forUpdate}");
+            $pStmt->execute([$orderId]);
+            $existingPurchase = $pStmt->fetch();
+
+            if ($existingPurchase) {
+                if ((string)$order['status'] !== 'paid') {
+                    $pdo->prepare('UPDATE orders SET status = ?, payment_id = ?, paid_at = COALESCE(paid_at, ?) WHERE order_id = ?')
+                        ->execute(['paid', $paymentId, time(), $orderId]);
+                }
+                if ($startedTx) {
+                    $pdo->commit();
+                }
+                return [
+                    'already_fulfilled' => true,
+                    'order_id' => $orderId,
+                    'payment_id' => (string)($order['payment_id'] ?: $paymentId),
+                    'plan' => $plan,
+                    'order_type' => 'legacy_plan',
+                    'purchase_id' => (string)$existingPurchase['id'],
+                ];
+            }
         }
 
         $userId = (string)($order['user_id'] ?? '');
@@ -222,42 +434,70 @@ function fulfillPaidOrder(
         );
         $updOrder->execute(['paid', $paymentId, $signature, $now, $orderId]);
 
-        $catalog = getPlanCatalog($pdo);
-        $plan = (string)$order['plan'];
-        $credits = $catalog[$plan]['credits'] ?? 1;
-        $purchaseId = 'pur_' . substr(bin2hex(random_bytes(5)), 0, 10);
+        $purchaseId = '';
+        if ($orderType === 'template') {
+            $slug = (string)($order['template_slug'] ?? '');
+            $tpl = resolveTemplateForCard($pdo, $slug, $slug);
+            $tplKey = (string)($tpl['template_key'] ?? $slug);
+            $purchaseId = 'tpl_' . substr(bin2hex(random_bytes(5)), 0, 10);
 
-        $insPurchase = $pdo->prepare(
-            'INSERT INTO purchases (id, user_id, order_id, plan, template_slug, credits_total, credits_remaining, status, expires_at, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)'
-        );
-        $insPurchase->execute([
-            $purchaseId,
-            $userId,
-            $orderId,
-            $plan,
-            $order['template_slug'] ?? null,
-            $credits,
-            $credits,
-            'active',
-            $now,
-        ]);
+            $pdo->prepare(
+                "INSERT INTO template_entitlements (id, user_id, template_slug, template_key, order_id, source, status, granted_at)
+                 VALUES (?, ?, ?, ?, ?, 'purchase', 'active', ?)"
+            )->execute([$purchaseId, $userId, $slug, $tplKey, $orderId, $now]);
+        } elseif ($orderType === 'subscription') {
+            $subDef = $subPlans[$plan] ?? null;
+            if (!$subDef) {
+                throw new PaymentException('Unknown subscription plan during fulfillment', 400, 'invalid_plan');
+            }
+            $allowance = (int)$subDef['monthly_allowance'];
+            // Expire prior active subscription cycles cleanly; unused creations never roll over
+            $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'")
+                ->execute([$now, $userId]);
 
-        $txId = 'ctx_' . substr(bin2hex(random_bytes(5)), 0, 10);
-        $insCreditTx = $pdo->prepare(
-            'INSERT INTO credit_transactions (id, user_id, purchase_id, order_id, card_id, delta, balance_after, reason, created_at)
-             VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
-        );
-        $insCreditTx->execute([
-            $txId,
-            $userId,
-            $purchaseId,
-            $orderId,
-            $credits,
-            $credits,
-            'purchase_fulfilled',
-            $now,
-        ]);
+            $purchaseId = 'sub_' . substr(bin2hex(random_bytes(5)), 0, 10);
+            $cycleEnd = $now + (30 * 86400);
+            $pdo->prepare(
+                "INSERT INTO subscriptions (id, user_id, plan_code, order_id, payment_id, status, monthly_allowance, creations_used, cycle_start, cycle_end, cancelled_at, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 'active', ?, 0, ?, ?, NULL, ?, ?)"
+            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $allowance, $now, $cycleEnd, $now, $now]);
+        } else {
+            $catalog = getPlanCatalog($pdo);
+            $credits = $catalog[$plan]['credits'] ?? 1;
+            $purchaseId = 'pur_' . substr(bin2hex(random_bytes(5)), 0, 10);
+
+            $insPurchase = $pdo->prepare(
+                'INSERT INTO purchases (id, user_id, order_id, plan, template_slug, credits_total, credits_remaining, status, expires_at, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)'
+            );
+            $insPurchase->execute([
+                $purchaseId,
+                $userId,
+                $orderId,
+                $plan,
+                $order['template_slug'] ?? null,
+                $credits,
+                $credits,
+                'active',
+                $now,
+            ]);
+
+            $txId = 'ctx_' . substr(bin2hex(random_bytes(5)), 0, 10);
+            $insCreditTx = $pdo->prepare(
+                'INSERT INTO credit_transactions (id, user_id, purchase_id, order_id, card_id, delta, balance_after, reason, created_at)
+                 VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)'
+            );
+            $insCreditTx->execute([
+                $txId,
+                $userId,
+                $purchaseId,
+                $orderId,
+                $credits,
+                $credits,
+                'purchase_fulfilled',
+                $now,
+            ]);
+        }
 
         if (!empty($order['coupon_code'])) {
             $redId = 'crd_' . substr(bin2hex(random_bytes(5)), 0, 10);
@@ -301,6 +541,91 @@ function fulfillPaidOrder(
     }
 }
 
+function getActiveSubscription(PDO $pdo, string $userId, ?int $now = null): ?array {
+    $nowTs = $now ?? time();
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT id, plan_code, status, monthly_allowance, creations_used, cycle_start, cycle_end
+             FROM subscriptions
+             WHERE user_id = ? AND status = 'active' AND cycle_end > ?
+             ORDER BY cycle_end DESC
+             LIMIT 1"
+        );
+        $stmt->execute([$userId, $nowTs]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            return null;
+        }
+        $plans = getSubscriptionPlans($pdo);
+        $code = (string)$row['plan_code'];
+        $allowance = (int)$row['monthly_allowance'];
+        $used = (int)$row['creations_used'];
+        return [
+            'id' => (string)$row['id'],
+            'plan_code' => $code,
+            'name' => $plans[$code]['name'] ?? $code,
+            'status' => (string)$row['status'],
+            'monthly_allowance' => $allowance,
+            'creations_used' => $used,
+            'creations_remaining' => max(0, $allowance - $used),
+            'cycle_start' => (int)$row['cycle_start'],
+            'cycle_end' => (int)$row['cycle_end'],
+        ];
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
+function consumeSubscriptionCreationAllowance(PDO $pdo, string $userId, ?int $now = null): string {
+    $nowTs = $now ?? time();
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
+
+    $stmt = $pdo->prepare(
+        "SELECT id, monthly_allowance, creations_used, cycle_end, status
+         FROM subscriptions
+         WHERE user_id = ? AND status = 'active'
+         ORDER BY cycle_end DESC
+         LIMIT 1{$forUpdate}"
+    );
+    $stmt->execute([$userId]);
+    $sub = $stmt->fetch();
+
+    if (!$sub || (int)$sub['cycle_end'] <= $nowTs) {
+        if ($sub && (int)$sub['cycle_end'] <= $nowTs) {
+            $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE id = ?")
+                ->execute([$nowTs, $sub['id']]);
+        }
+        throw new PaymentException('Your subscription has expired or is inactive.', 402, 'subscription_expired');
+    }
+
+    if ((int)$sub['creations_used'] >= (int)$sub['monthly_allowance']) {
+        throw new PaymentException('Monthly subscription creation allowance exhausted.', 402, 'allowance_exhausted');
+    }
+
+    $upd = $pdo->prepare(
+        "UPDATE subscriptions
+         SET creations_used = creations_used + 1, updated_at = ?
+         WHERE id = ? AND status = 'active' AND cycle_end > ? AND creations_used < monthly_allowance"
+    );
+    $upd->execute([$nowTs, $sub['id'], $nowTs]);
+    if ($upd->rowCount() === 0) {
+        throw new PaymentException('Subscription allowance conflict. Please retry.', 409, 'allowance_conflict');
+    }
+
+    return (string)$sub['id'];
+}
+
+function cancelUserSubscription(PDO $pdo, string $userId, ?int $now = null): bool {
+    $nowTs = $now ?? time();
+    $stmt = $pdo->prepare(
+        "UPDATE subscriptions SET status = 'cancelled', cancelled_at = ?, updated_at = ?
+         WHERE user_id = ? AND status = 'active'"
+    );
+    $stmt->execute([$nowTs, $nowTs, $userId]);
+    return $stmt->rowCount() > 0;
+}
+
 function getUserEntitlementSummary(PDO $pdo, string $userId): array {
     $stmt = $pdo->prepare(
         "SELECT id, order_id, plan, template_slug, credits_total, credits_remaining, status, created_at
@@ -321,11 +646,29 @@ function getUserEntitlementSummary(PDO $pdo, string $userId): array {
         }
     }
 
+    $ownedTemplates = [];
+    try {
+        $teStmt = $pdo->prepare(
+            "SELECT template_slug, template_key, order_id, source, granted_at
+             FROM template_entitlements
+             WHERE user_id = ? AND status = 'active'
+             ORDER BY granted_at DESC"
+        );
+        $teStmt->execute([$userId]);
+        $ownedTemplates = $teStmt->fetchAll();
+    } catch (Throwable $e) {
+        $ownedTemplates = [];
+    }
+
+    $subscription = getActiveSubscription($pdo, $userId);
+
     return [
-        'is_pro' => $hasUnlimited || $creditsRemaining > 0,
+        'is_pro' => $hasUnlimited || $creditsRemaining > 0 || !empty($ownedTemplates) || $subscription !== null,
         'has_unlimited' => $hasUnlimited,
         'credits_remaining' => $hasUnlimited ? -1 : $creditsRemaining,
         'active_purchases' => $rows,
+        'owned_templates' => $ownedTemplates,
+        'subscription' => $subscription,
     ];
 }
 
@@ -407,6 +750,22 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
         if (!$alreadyRefunded) {
             $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$orderId]);
 
+            // Revoke ONLY matching template entitlement if this was a template order
+            try {
+                $pdo->prepare("UPDATE template_entitlements SET status = 'refunded' WHERE order_id = ? AND status = 'active'")
+                    ->execute([$orderId]);
+            } catch (Throwable $e) {
+                // Table may not exist in pre-migration tests
+            }
+
+            // Revoke ONLY matching subscription if this was a subscription order
+            try {
+                $pdo->prepare("UPDATE subscriptions SET status = 'refunded', updated_at = ? WHERE order_id = ? AND status = 'active'")
+                    ->execute([time(), $orderId]);
+            } catch (Throwable $e) {
+                // Table may not exist in pre-migration tests
+            }
+
             $pStmt = $pdo->prepare("SELECT id, credits_remaining, status FROM purchases WHERE order_id = ? LIMIT 1{$forUpdate}");
             $pStmt->execute([$orderId]);
             $pur = $pStmt->fetch();
@@ -440,6 +799,21 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
             );
             $activeStmt->execute([$userId]);
             $hasActive = ((int)$activeStmt->fetchColumn()) > 0;
+
+            if (!$hasActive) {
+                try {
+                    $teCount = $pdo->prepare("SELECT COUNT(*) FROM template_entitlements WHERE user_id = ? AND status = 'active'");
+                    $teCount->execute([$userId]);
+                    if (((int)$teCount->fetchColumn()) > 0) {
+                        $hasActive = true;
+                    }
+                } catch (Throwable $e) {
+                    // Ignore if table not present
+                }
+            }
+            if (!$hasActive && getActiveSubscription($pdo, $userId) !== null) {
+                $hasActive = true;
+            }
             $pdo->prepare('UPDATE users SET is_pro = ? WHERE id = ?')->execute([$hasActive ? 1 : 0, $userId]);
         }
 

@@ -85,14 +85,15 @@ function sanitizeCardPayload(array $data): array {
 }
 
 function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode): bool {
-    if ($hasPasscode || !empty($payload['p']) || !empty($payload['mem']) || !empty($payload['pr'])) {
-        return true;
-    }
     $tpl = resolveTemplateForCard($pdo, (string)$payload['k'], isset($payload['tpl_slug']) ? (string)$payload['tpl_slug'] : null);
     if (isset($tpl['is_active']) && !$tpl['is_active']) {
         jsonError(400, 'Selected template is currently unavailable', 'template_unavailable');
     }
-    return (bool)($tpl['is_pro'] ?? true);
+    if (!empty($tpl['is_pro'])) {
+        return true;
+    }
+    // Existing designated free templates (bday, sorry, thanks, cheer) remain free without payment/subscription
+    return false;
 }
 
 // 1. Public Recipient View (strips private content if passcode-locked)
@@ -237,27 +238,69 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
     $pdo->beginTransaction();
     try {
         $purchaseId = null;
+        $entitlementSource = 'free_template';
+        $tpl = resolveTemplateForCard($pdo, (string)$clean['k'], null);
+
         if (cardRequiresProEntitlement($pdo, $clean, $hasPasscode)) {
-            $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId);
+            if (userOwnsTemplate($pdo, $user['id'], (string)$clean['k'], (string)($tpl['slug'] ?? ''))) {
+                $entitlementSource = 'template_purchase';
+            } else {
+                // Fallback to historical legacy Pro/VIP credits if the customer holds them
+                try {
+                    $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId);
+                    $entitlementSource = 'legacy_credit';
+                } catch (PaymentException $e) {
+                    if ($e->errorCode === 'no_credits') {
+                        throw new PaymentException(
+                            'Please purchase this template to publish your card.',
+                            402,
+                            'template_purchase_required'
+                        );
+                    }
+                    throw $e;
+                }
+            }
         }
 
-        $stmt = $pdo->prepare(
-            'INSERT INTO cards (id, user_id, purchase_id, user_email, template_key, to_name, from_name, payload_json, passcode_hash, is_active, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
-        );
-        $stmt->execute([
-            $cardId,
-            $user['id'],
-            $purchaseId,
-            $user['email'],
-            $clean['k'],
-            $clean['t'],
-            $clean['f'],
-            $encoded,
-            $passcodeHash,
-            $now,
-            $now,
-        ]);
+        try {
+            $stmt = $pdo->prepare(
+                'INSERT INTO cards (id, user_id, purchase_id, entitlement_source, user_email, template_key, to_name, from_name, payload_json, passcode_hash, is_active, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+            );
+            $stmt->execute([
+                $cardId,
+                $user['id'],
+                $purchaseId,
+                $entitlementSource,
+                $user['email'],
+                $clean['k'],
+                $clean['t'],
+                $clean['f'],
+                $encoded,
+                $passcodeHash,
+                $now,
+                $now,
+            ]);
+        } catch (Throwable $colErr) {
+            // Backward-compatible insert if cards.entitlement_source column is not yet migrated
+            $stmt = $pdo->prepare(
+                'INSERT INTO cards (id, user_id, purchase_id, user_email, template_key, to_name, from_name, payload_json, passcode_hash, is_active, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+            );
+            $stmt->execute([
+                $cardId,
+                $user['id'],
+                $purchaseId,
+                $user['email'],
+                $clean['k'],
+                $clean['t'],
+                $clean['f'],
+                $encoded,
+                $passcodeHash,
+                $now,
+                $now,
+            ]);
+        }
 
         $pdo->commit();
     } catch (PaymentException $e) {

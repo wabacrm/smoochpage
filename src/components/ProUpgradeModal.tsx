@@ -14,6 +14,8 @@ interface ProUpgradeModalProps {
   open: boolean;
   initialPlan?: PlanId;
   templateSlug?: string;
+  templateTitle?: string;
+  templatePriceInr?: number;
   onClose: () => void;
   onUnlocked: (license: ProLicense) => void;
 }
@@ -22,12 +24,17 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   open,
   initialPlan = 'pro_card',
   templateSlug,
+  templateTitle,
+  templatePriceInr,
   onClose,
   onUnlocked,
 }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>(initialPlan);
+  const isTemplatePurchase = Boolean(templateSlug && templatePriceInr && templatePriceInr > 0);
+  const [selectedPlan, setSelectedPlan] = useState<'pro_card' | 'couple_bundle' | 'lifetime_vip'>(
+    initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
+  );
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [couponInput, setCouponInput] = useState('');
@@ -46,7 +53,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
   if (!open) return null;
 
-  const basePrice = PRO_PLANS[selectedPlan].priceInr;
+  const basePrice = isTemplatePurchase ? (templatePriceInr as number) : PRO_PLANS[selectedPlan].priceInr;
   const finalPrice = appliedCoupon
     ? appliedCoupon.type === 'percent'
       ? Math.max(1, Math.round(basePrice * (1 - appliedCoupon.value / 100)))
@@ -91,7 +98,8 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     setError(null);
 
     await startRazorpayCheckout({
-      plan: selectedPlan,
+      plan: isTemplatePurchase ? 'template' : selectedPlan,
+      purchaseType: isTemplatePurchase ? 'template' : 'legacy_plan',
       coupon: appliedCoupon?.code,
       templateSlug,
       customerName: (name || user.name).trim(),
@@ -119,7 +127,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
         <div className="modal-head">
           <h3>
             <Sparkles size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            Unlock SmoochPage Pro
+            {isTemplatePurchase ? `Unlock ${templateTitle || 'Template'}` : 'Unlock SmoochPage Pro'}
           </h3>
           <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
             <X size={16} />
@@ -132,7 +140,14 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               <CheckCircle2 size={36} color="#15803D" />
               <h4>Payment Verified! Pro Unlocked 🎉</h4>
               <p>
-                Plan: <strong>{PRO_PLANS[receipt.plan].name}</strong>
+                Unlocked:{' '}
+                <strong>
+                  {isTemplatePurchase
+                    ? `${templateTitle || templateSlug} (Permanent Ownership)`
+                    : receipt.plan in PRO_PLANS
+                      ? PRO_PLANS[receipt.plan as keyof typeof PRO_PLANS].name
+                      : receipt.plan}
+                </strong>
               </p>
               <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
               <button type="button" className="btn-primary" onClick={onClose}>
@@ -141,27 +156,44 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             </div>
           ) : (
             <>
-              <div className="pro-plan-grid">
-                {(Object.keys(PRO_PLANS) as PlanId[]).map((planId) => {
-                  const p = PRO_PLANS[planId];
-                  const active = selectedPlan === planId;
-                  return (
-                    <button
-                      key={planId}
-                      type="button"
-                      className={`pro-plan-card ${active ? 'active' : ''}`}
-                      onClick={() => setSelectedPlan(planId)}
-                    >
-                      <span className="pro-plan-badge">{p.badge}</span>
-                      <strong>{p.name}</strong>
-                      <span className="pro-plan-price">₹{p.priceInr}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              {isTemplatePurchase ? (
+                <div className="pro-plan-grid" style={{ gridTemplateColumns: '1fr' }}>
+                  <div className="pro-plan-card active" style={{ textAlign: 'left', cursor: 'default' }}>
+                    <span className="pro-plan-badge">Permanent Ownership · Never Expires</span>
+                    <strong>{templateTitle || templateSlug}</strong>
+                    <span className="pro-plan-price">₹{templatePriceInr}</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="pro-plan-grid">
+                  {(['pro_card', 'couple_bundle', 'lifetime_vip'] as const).map((planId) => {
+                    const p = PRO_PLANS[planId];
+                    const active = selectedPlan === planId;
+                    return (
+                      <button
+                        key={planId}
+                        type="button"
+                        className={`pro-plan-card ${active ? 'active' : ''}`}
+                        onClick={() => setSelectedPlan(planId)}
+                      >
+                        <span className="pro-plan-badge">{p.badge}</span>
+                        <strong>{p.name}</strong>
+                        <span className="pro-plan-price">₹{p.priceInr}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <ul className="pro-perks-list">
-                {PRO_PLANS[selectedPlan].perks.map((perk) => (
+                {(isTemplatePurchase
+                  ? [
+                      'One-time payment — no recurring subscription required',
+                      'Permanent ownership of this template on your account',
+                      'Published recipient links stay live permanently',
+                    ]
+                  : PRO_PLANS[selectedPlan].perks
+                ).map((perk) => (
                   <li key={perk}>
                     <Check size={14} color="#8E2F43" />
                     <span>{perk}</span>

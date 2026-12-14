@@ -43,8 +43,11 @@ foreach ($planCatalog as $planId => $planInfo) {
     ];
 }
 
+$subscriptionPlans = array_values(getSubscriptionPlans($pdo));
+
 jsonSuccess([
     'templates' => $templates,
+    'subscription_plans' => $subscriptionPlans,
     'plans' => $plans,
     'total' => count($templates),
     'source' => $source,

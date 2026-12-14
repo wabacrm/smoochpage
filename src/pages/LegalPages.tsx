@@ -1,9 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
-import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { SiteFooter } from '../components/SiteFooter';
-import type { PlanId } from '../utils/payment';
 
 const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
   title,
@@ -61,72 +59,83 @@ export const AboutPage: React.FC = () => (
 );
 
 export const PricingPage: React.FC = () => {
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const [plan, setPlan] = useState<PlanId>('pro_card');
-
-  const openCheckout = (pid: PlanId) => {
-    setPlan(pid);
-    setCheckoutOpen(true);
-  };
-
   return (
     <PageShell
       title="Pricing & Digital Plans"
-      subtitle="Transparent, one-time pricing with instant digital delivery on smoochpage.store"
+      subtitle="Transparent individual template ownership & monthly Creator plans on smoochpage.store"
     >
       <div className="pricing-grid">
         <div className="price-tier">
-          <div className="tier-badge">Free Forever</div>
-          <h3>Starter Card</h3>
+          <div className="tier-badge">Free Templates</div>
+          <h3>Free Interactive Cards</h3>
           <div className="tier-amt">₹0</div>
           <ul>
-            <li>All 6 interactive mini-game templates</li>
-            <li>Wax-seal envelope & handwritten note</li>
-            <li>Days together timer & love poem helper</li>
-            <li>Instant shareable link & QR code</li>
+            <li>Birthday Special, Seal &amp; Forgive Me, Thank You Note &amp; Cheer Up Hug</li>
+            <li>No subscription or payment required</li>
+            <li>Interactive mini-games, wax-seal reveal &amp; instant share link</li>
+            <li>Published links stay accessible permanently</li>
           </ul>
-          <Link to="/" className="btn soft full link-btn">
-            Create Free Card
+          <Link to="/mohit/templates" className="btn soft full link-btn">
+            Explore Free Templates
           </Link>
         </div>
 
         <div className="price-tier featured">
-          <div className="tier-badge pro">Most Popular</div>
-          <h3>Keepsake Pro Pass</h3>
-          <div className="tier-amt">₹49 <span>/ card</span></div>
+          <div className="tier-badge pro">One-Time Purchase</div>
+          <h3>Individual Paid Templates</h3>
+          <div className="tier-amt">₹25 – ₹149</div>
           <ul>
-            <li>Multi-photo Polaroid memory gallery</li>
-            <li>Couple Photo custom color theme</li>
-            <li>Custom virtual gift packs & proposal mode</li>
-            <li>Secret PIN lock & priority support</li>
+            <li>Pay once per template at its displayed catalog price</li>
+            <li>Permanent ownership — never expires &amp; no recurring fee</li>
+            <li>Includes LoveFlix, Sweet Proposal, For My Princess, Memory Book &amp; more</li>
+            <li>Published recipient cards remain live forever</li>
           </ul>
-          <button type="button" className="btn primary full" onClick={() => openCheckout('pro_card')}>
-            Pay ₹49 with Razorpay ✨
-          </button>
+          <Link to="/mohit/templates" className="btn primary full link-btn">
+            Browse All 11 Templates ✨
+          </Link>
         </div>
       </div>
 
-      <div className="bundle-bar">
-        <div>
-          <strong>5-Card Couple Pack — ₹149</strong>
-          <span>Save 40% · Or Lifetime VIP Studio for ₹299</span>
+      <h3 style={{ marginTop: 28, marginBottom: 12 }}>Monthly Creator Subscriptions</h3>
+      <div className="pricing-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
+        <div className="price-tier">
+          <div className="tier-badge">Monthly</div>
+          <h3>Creator Starter</h3>
+          <div className="tier-amt">₹99 <span>/ mo</span></div>
+          <ul>
+            <li>5 monthly creations</li>
+            <li>Allowance resets monthly (no rollover)</li>
+            <li>Published cards remain permanent</li>
+          </ul>
         </div>
-        <button type="button" className="btn soft" onClick={() => openCheckout('couple_bundle')}>
-          View All Plans
-        </button>
+
+        <div className="price-tier featured">
+          <div className="tier-badge pro">Monthly</div>
+          <h3>Creator Pro</h3>
+          <div className="tier-amt">₹249 <span>/ mo</span></div>
+          <ul>
+            <li>20 monthly creations</li>
+            <li>Allowance resets monthly (no rollover)</li>
+            <li>Published cards remain permanent</li>
+          </ul>
+        </div>
+
+        <div className="price-tier">
+          <div className="tier-badge">Monthly</div>
+          <h3>Creator Premium</h3>
+          <div className="tier-amt">₹599 <span>/ mo</span></div>
+          <ul>
+            <li>75 monthly creations</li>
+            <li>Allowance resets monthly (no rollover)</li>
+            <li>Published cards remain permanent</li>
+          </ul>
+        </div>
       </div>
 
       <p className="legal-note">
-        <ShieldCheck size={14} /> All plans are digital-only services delivered instantaneously online
+        <ShieldCheck size={14} /> All purchases are digital-only services delivered instantaneously online
         via Razorpay. No physical shipping is involved.
       </p>
-
-      <ProUpgradeModal
-        open={checkoutOpen}
-        initialPlan={plan}
-        onClose={() => setCheckoutOpen(false)}
-        onUnlocked={() => {}}
-      />
     </PageShell>
   );
 };

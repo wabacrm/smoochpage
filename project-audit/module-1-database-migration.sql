@@ -156,8 +156,102 @@ CREATE TABLE IF NOT EXISTS `card_unlock_attempts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
+-- 4. Paid Monthly Subscription Plans (Database-Backed Configuration)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `subscription_plans` (
+  `plan_code` VARCHAR(32) NOT NULL,
+  `name` VARCHAR(80) NOT NULL,
+  `price_inr` INT UNSIGNED NOT NULL,
+  `billing_interval` ENUM('monthly') NOT NULL DEFAULT 'monthly',
+  `monthly_allowance` INT UNSIGNED NOT NULL,
+  `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+  `sort_order` INT NOT NULL DEFAULT 0,
+  `created_at` INT UNSIGNED NOT NULL,
+  `updated_at` INT UNSIGNED NULL,
+  PRIMARY KEY (`plan_code`),
+  KEY `idx_sub_plans_active_sort` (`is_active`, `sort_order`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT IGNORE INTO `subscription_plans` (
+  `plan_code`, `name`, `price_inr`, `billing_interval`, `monthly_allowance`, `is_active`, `sort_order`, `created_at`, `updated_at`
+) VALUES
+('creator_starter', 'Creator Starter', 99,  'monthly', 5,  1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('creator_pro',     'Creator Pro',     249, 'monthly', 20, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('creator_premium', 'Creator Premium', 599, 'monthly', 75, 1, 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
+
+-- ----------------------------------------------------------------------------
+-- 5. Permanent Individual Template Ownership (`template_entitlements`)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `template_entitlements` (
+  `id` VARCHAR(32) NOT NULL,
+  `user_id` VARCHAR(32) NOT NULL,
+  `template_slug` VARCHAR(64) NOT NULL,
+  `template_key` VARCHAR(24) NOT NULL,
+  `order_id` VARCHAR(64) NULL,
+  `source` ENUM('purchase', 'legacy_pro', 'admin_grant') NOT NULL DEFAULT 'purchase',
+  `status` ENUM('active', 'refunded', 'revoked') NOT NULL DEFAULT 'active',
+  `granted_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_tpl_entitlement_order` (`order_id`),
+  KEY `idx_tpl_ent_user_slug_status` (`user_id`, `template_slug`, `status`),
+  KEY `idx_tpl_ent_user_key_status` (`user_id`, `template_key`, `status`),
+  CONSTRAINT `fk_tpl_ent_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_tpl_ent_order`
+    FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)
+    ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 6. Customer Paid Monthly Subscriptions (`subscriptions`)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `subscriptions` (
+  `id` VARCHAR(32) NOT NULL,
+  `user_id` VARCHAR(32) NOT NULL,
+  `plan_code` VARCHAR(32) NOT NULL,
+  `order_id` VARCHAR(64) NOT NULL,
+  `payment_id` VARCHAR(64) NULL,
+  `status` ENUM('active', 'cancelled', 'expired', 'refunded') NOT NULL DEFAULT 'active',
+  `monthly_allowance` INT UNSIGNED NOT NULL,
+  `creations_used` INT UNSIGNED NOT NULL DEFAULT 0,
+  `cycle_start` INT UNSIGNED NOT NULL,
+  `cycle_end` INT UNSIGNED NOT NULL,
+  `cancelled_at` INT UNSIGNED NULL,
+  `created_at` INT UNSIGNED NOT NULL,
+  `updated_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_subscriptions_order` (`order_id`),
+  KEY `idx_subscriptions_user_status_end` (`user_id`, `status`, `cycle_end`),
+  KEY `idx_subscriptions_plan` (`plan_code`),
+  CONSTRAINT `fk_subscriptions_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_subscriptions_plan`
+    FOREIGN KEY (`plan_code`) REFERENCES `subscription_plans` (`plan_code`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_subscriptions_order`
+    FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- 7. Additive columns on `orders` and `cards` (preserve all existing rows)
+-- ----------------------------------------------------------------------------
+ALTER TABLE `orders`
+  ADD COLUMN IF NOT EXISTS `order_type` ENUM('legacy_plan', 'template', 'subscription') NOT NULL DEFAULT 'legacy_plan' AFTER `plan`;
+
+ALTER TABLE `cards`
+  ADD COLUMN IF NOT EXISTS `entitlement_source` ENUM('free_template', 'template_purchase', 'subscription', 'legacy_credit') NULL AFTER `purchase_id`;
+
+-- ----------------------------------------------------------------------------
 -- ROLLBACK REFERENCE (Execute manually ONLY if reverting Module 1)
 -- ----------------------------------------------------------------------------
+-- ALTER TABLE `cards` DROP COLUMN IF EXISTS `entitlement_source`;
+-- ALTER TABLE `orders` DROP COLUMN IF EXISTS `order_type`;
+-- DROP TABLE IF EXISTS `subscriptions`;
+-- DROP TABLE IF EXISTS `template_entitlements`;
+-- DROP TABLE IF EXISTS `subscription_plans`;
 -- DROP TABLE IF EXISTS `card_unlock_attempts`;
 -- ALTER TABLE `templates`
 --   DROP COLUMN IF EXISTS `best_for_json`,

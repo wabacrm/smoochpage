@@ -3,7 +3,40 @@ import { apiRequest, ApiError } from '../lib/api';
 import { subscribeAuth } from '../lib/auth';
 import { trackEvent } from './analytics';
 
-export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip';
+export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip' | 'template' | 'creator_starter' | 'creator_pro' | 'creator_premium';
+export type SubscriptionPlanId = 'creator_starter' | 'creator_pro' | 'creator_premium';
+
+export interface SubscriptionPlanInfo {
+  plan_code: SubscriptionPlanId;
+  name: string;
+  price_inr: number;
+  billing_interval: 'monthly';
+  monthly_allowance: number;
+}
+
+export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlanInfo> = {
+  creator_starter: {
+    plan_code: 'creator_starter',
+    name: 'Creator Starter',
+    price_inr: 99,
+    billing_interval: 'monthly',
+    monthly_allowance: 5,
+  },
+  creator_pro: {
+    plan_code: 'creator_pro',
+    name: 'Creator Pro',
+    price_inr: 249,
+    billing_interval: 'monthly',
+    monthly_allowance: 20,
+  },
+  creator_premium: {
+    plan_code: 'creator_premium',
+    name: 'Creator Premium',
+    price_inr: 599,
+    billing_interval: 'monthly',
+    monthly_allowance: 75,
+  },
+};
 
 export interface PlanInfo {
   id: PlanId;
@@ -14,7 +47,7 @@ export interface PlanInfo {
   perks: string[];
 }
 
-export const PRO_PLANS: Record<PlanId, PlanInfo> = {
+export const PRO_PLANS: Record<'pro_card' | 'couple_bundle' | 'lifetime_vip', PlanInfo> = {
   pro_card: {
     id: 'pro_card',
     name: 'Keepsake Pro Pass',
@@ -64,11 +97,33 @@ export interface PurchaseRecord {
   created_at: number;
 }
 
+export interface OwnedTemplateRecord {
+  template_slug: string;
+  template_key: string;
+  order_id: string;
+  source: string;
+  granted_at: number;
+}
+
+export interface SubscriptionStatusRecord {
+  id: string;
+  plan_code: SubscriptionPlanId;
+  name: string;
+  status: 'active' | 'cancelled' | 'expired' | 'refunded';
+  monthly_allowance: number;
+  creations_used: number;
+  creations_remaining: number;
+  cycle_start: number;
+  cycle_end: number;
+}
+
 export interface UserEntitlements {
   is_pro: boolean;
   has_unlimited: boolean;
   credits_remaining: number; // -1 for unlimited
   active_purchases: PurchaseRecord[];
+  owned_templates?: OwnedTemplateRecord[];
+  subscription?: SubscriptionStatusRecord | null;
 }
 
 export interface ProLicense {
@@ -85,6 +140,8 @@ const EMPTY_ENTITLEMENTS: UserEntitlements = {
   has_unlimited: false,
   credits_remaining: 0,
   active_purchases: [],
+  owned_templates: [],
+  subscription: null,
 };
 
 // Clear any legacy localStorage payment caches
@@ -178,6 +235,7 @@ export function loadRazorpayScript(): Promise<boolean> {
 
 interface CheckoutOptions {
   plan: PlanId;
+  purchaseType?: 'template' | 'subscription' | 'legacy_plan';
   coupon?: string;
   templateSlug?: string;
   customerName?: string;
@@ -189,6 +247,7 @@ interface CheckoutOptions {
 
 export async function startRazorpayCheckout({
   plan,
+  purchaseType,
   coupon,
   templateSlug,
   customerName,
@@ -224,6 +283,7 @@ export async function startRazorpayCheckout({
         auth: true,
         body: {
           plan,
+          ...(purchaseType ? { purchase_type: purchaseType } : {}),
           ...(coupon ? { coupon } : {}),
           ...(templateSlug ? { template_slug: templateSlug } : {}),
         },
@@ -259,7 +319,11 @@ export async function startRazorpayCheckout({
       amount: orderData.amount,
       currency: orderData.currency || 'INR',
       name: 'SmoochPage Studio',
-      description: orderData.label || PRO_PLANS[plan].name,
+      description:
+        orderData.label ||
+        (plan in PRO_PLANS
+          ? PRO_PLANS[plan as keyof typeof PRO_PLANS].name
+          : 'SmoochPage Digital Purchase'),
       order_id: orderData.order_id,
       prefill: {
         name: customerName || '',

@@ -183,13 +183,20 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
-  const requiresPro =
-    (product.isPro ?? product.price > 0) ||
-    Boolean(passcode.trim()) ||
-    Boolean(photoDataUrl);
+  const isPaidTemplate = Boolean(product.isPro ?? product.price > 0);
+  const ownsCurrentTemplate = Boolean(
+    entitlements.owned_templates?.some(
+      (t) => t.template_slug === product.slug || t.template_key === product.templateKey
+    )
+  );
+  const hasPublishEntitlement =
+    !isPaidTemplate ||
+    ownsCurrentTemplate ||
+    entitlements.has_unlimited ||
+    entitlements.credits_remaining > 0;
 
   const handleSharePublish = () => {
-    if (requiresPro && !entitlements.is_pro) {
+    if (!hasPublishEntitlement) {
       setCheckoutOpen(true);
       return;
     }
@@ -594,9 +601,9 @@ export const MohitCreatePage: React.FC = () => {
           <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
             {publishing
               ? 'Publishing...'
-              : !requiresPro || entitlements.is_pro
+              : hasPublishEntitlement
               ? 'Share this →'
-              : `Unlock & Share (₹${product.price || 49}) →`}
+              : `Unlock & Share (₹${product.price}) →`}
           </button>
         </div>
       )}
@@ -682,6 +689,8 @@ export const MohitCreatePage: React.FC = () => {
       <ProUpgradeModal
         open={checkoutOpen}
         templateSlug={product.slug}
+        templateTitle={product.title}
+        templatePriceInr={product.price}
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
           void refreshUserEntitlements();
