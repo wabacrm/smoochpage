@@ -3,20 +3,26 @@ import { Link } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
+  BarChart3,
+  Check,
   CheckCircle2,
   Database,
   ExternalLink,
   KeyRound,
   Lock,
   Mail,
+  MessageCircle,
   Plus,
   RefreshCw,
   SearchCode,
   Send,
   Settings,
   ShieldCheck,
+  Star,
   Tag,
   Trash2,
+  Users,
+  X,
 } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
 import { decodePayload } from '../utils/codec';
@@ -24,7 +30,7 @@ import { clearProLicense, getProLicense } from '../utils/payment';
 
 const ADMIN_CONFIG_KEY = 'ptrexx_admin_config_v1';
 
-type AdminTab = 'overview' | 'controls' | 'email' | 'tools';
+type AdminTab = 'overview' | 'users' | 'reviews' | 'controls' | 'tracking' | 'email' | 'tools';
 
 interface CouponItem {
   code: string;
@@ -40,7 +46,30 @@ interface AdminConfig {
   bundlePriceInr: number;
   lifetimePriceInr: number;
   supportEmail: string;
+  metaPixelId: string;
+  ga4Id: string;
+  clarityId: string;
   coupons: CouponItem[];
+}
+
+interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  is_pro?: boolean;
+  created_at?: number;
+}
+
+interface AdminReview {
+  id: string;
+  slug: string;
+  name: string;
+  city: string;
+  rating: number;
+  text: string;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: number;
 }
 
 interface ServerStats {
@@ -60,6 +89,9 @@ const DEFAULT_CONFIG: AdminConfig = {
   bundlePriceInr: 149,
   lifetimePriceInr: 299,
   supportEmail: 'support@smoochpage.store',
+  metaPixelId: '',
+  ga4Id: '',
+  clarityId: '',
   coupons: [{ code: 'LOVE20', type: 'percent', value: 20 }],
 };
 
@@ -79,6 +111,8 @@ export const AdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   const [stats, setStats] = useState<ServerStats | null>(null);
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [reviews, setReviews] = useState<AdminReview[]>([]);
   const [loadingStats, setLoadingStats] = useState(false);
   const [inspectUrl, setInspectUrl] = useState('');
   const [saveToast, setSaveToast] = useState('');
@@ -113,11 +147,7 @@ export const AdminPage: React.FC = () => {
       }
       if (k.startsWith('ptrexx_partner_reply_')) replyCount++;
     }
-    return {
-      kb: (totalBytes / 1024).toFixed(2),
-      cardCount,
-      replyCount,
-    };
+    return { kb: (totalBytes / 1024).toFixed(2), cardCount, replyCount };
   }, [authed, saveToast]);
 
   const decodedPreview = useMemo(() => {
@@ -126,14 +156,17 @@ export const AdminPage: React.FC = () => {
     return decodePayload(hashPart, 'sorry');
   }, [inspectUrl]);
 
-  const fetchServerStats = async (pin: string) => {
+  const fetchAllAdminData = async (pin: string) => {
     setLoadingStats(true);
     try {
-      const res = await fetch('/api/admin.php?action=stats', {
-        headers: { 'X-Admin-Pin': pin },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const [statsRes, usersRes, revRes] = await Promise.all([
+        fetch('/api/admin.php?action=stats', { headers: { 'X-Admin-Pin': pin } }),
+        fetch('/api/users.php?action=list', { headers: { 'X-Admin-Pin': pin } }),
+        fetch('/api/reviews.php?action=all', { headers: { 'X-Admin-Pin': pin } }),
+      ]);
+
+      if (statsRes.ok) {
+        const data = await statsRes.json();
         setStats(data);
         if (data.settings) {
           const s = data.settings;
@@ -145,14 +178,25 @@ export const AdminPage: React.FC = () => {
             bundlePriceInr: Number(s.bundle_price_inr) || 149,
             lifetimePriceInr: Number(s.lifetime_price_inr) || 299,
             supportEmail: s.support_email || 'support@smoochpage.store',
+            metaPixelId: s.meta_pixel_id || '',
+            ga4Id: s.ga4_id || '',
+            clarityId: s.clarity_id || '',
             coupons: Array.isArray(s.coupons) ? s.coupons : [],
           };
           setConfig(merged);
           localStorage.setItem(ADMIN_CONFIG_KEY, JSON.stringify(merged));
         }
       }
+      if (usersRes.ok) {
+        const uData = await usersRes.json();
+        setUsers(uData.users || []);
+      }
+      if (revRes.ok) {
+        const rData = await revRes.json();
+        setReviews(rData.reviews || []);
+      }
     } catch {
-      // Offline / local dev without PHP
+      // Offline / local dev
     } finally {
       setLoadingStats(false);
     }
@@ -161,7 +205,6 @@ export const AdminPage: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const entered = pinInput.trim();
-    // Try server auth first if available
     try {
       const res = await fetch('/api/admin.php?action=stats', {
         headers: { 'X-Admin-Pin': entered },
@@ -171,14 +214,13 @@ export const AdminPage: React.FC = () => {
         return;
       }
       if (res.ok) {
-        const data = await res.json();
-        setStats(data);
         setAuthed(true);
         setPinErr(false);
+        fetchAllAdminData(entered);
         return;
       }
     } catch {
-      // Fallback to local PIN check on localhost
+      // Fallback
     }
 
     if (entered === config.pin) {
@@ -194,10 +236,7 @@ export const AdminPage: React.FC = () => {
     try {
       const res = await fetch('/api/admin.php?action=save_settings', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Pin': config.pin,
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
         body: JSON.stringify({
           admin_pin: config.pin,
           announcement: config.announcement,
@@ -206,6 +245,9 @@ export const AdminPage: React.FC = () => {
           bundle_price_inr: config.bundlePriceInr,
           lifetime_price_inr: config.lifetimePriceInr,
           support_email: config.supportEmail,
+          meta_pixel_id: config.metaPixelId,
+          ga4_id: config.ga4Id,
+          clarity_id: config.clarityId,
           coupons: config.coupons,
         }),
       });
@@ -220,16 +262,55 @@ export const AdminPage: React.FC = () => {
     try {
       await fetch('/api/admin.php?action=delete_card', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Pin': config.pin,
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
         body: JSON.stringify({ id }),
       });
-      fetchServerStats(config.pin);
+      fetchAllAdminData(config.pin);
     } catch {
       // ignore
     }
+  };
+
+  const handleToggleUserPro = async (id: string) => {
+    await fetch('/api/users.php?action=toggle_pro', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
+      body: JSON.stringify({ id }),
+    });
+    fetchAllAdminData(config.pin);
+  };
+
+  const handleDeleteUser = async (id: string) => {
+    await fetch('/api/users.php?action=delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
+      body: JSON.stringify({ id }),
+    });
+    fetchAllAdminData(config.pin);
+  };
+
+  const handleModerateReview = async (id: string, status: 'approved' | 'rejected' | 'delete') => {
+    await fetch('/api/reviews.php?action=moderate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
+      body: JSON.stringify({ id, status }),
+    });
+    fetchAllAdminData(config.pin);
+  };
+
+  const openFollowUpEmail = (email: string, name: string) => {
+    setEmailTo(email);
+    setEmailSubject(`💌 ${name}, your SmoochPage surprise is waiting!`);
+    setEmailBody(
+      `Hey ${name},\n\nWe noticed you started creating a surprise on SmoochPage! Finish personalising it in 60 seconds and unlock Pro Keepsakes with code LOVE20 for 20% off:\nhttps://smoochpage.store/mohit\n\nWith love,\nSmoochPage Team`
+    );
+    setActiveTab('email');
+  };
+
+  const openWhatsAppReminder = (phone: string, name: string) => {
+    const clean = phone.replace(/[^0-9]/g, '');
+    const text = `Hey ${name}! 💌 Your SmoochPage surprise draft is waiting. Use code LOVE20 for 20% off Pro Keepsakes today: https://smoochpage.store/mohit`;
+    window.open(`https://wa.me/${clean}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleSendEmail = async (e: React.FormEvent) => {
@@ -239,10 +320,7 @@ export const AdminPage: React.FC = () => {
     try {
       const res = await fetch('/api/admin.php?action=send_email', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Pin': config.pin,
-        },
+        headers: { 'Content-Type': 'application/json', 'X-Admin-Pin': config.pin },
         body: JSON.stringify({
           to: emailTo.trim(),
           subject: emailSubject.trim(),
@@ -309,9 +387,12 @@ export const AdminPage: React.FC = () => {
             <div className="admin-tabs">
               {(
                 [
-                  { id: 'overview', label: '📊 Overview & Orders' },
+                  { id: 'overview', label: '📊 Orders & Links' },
+                  { id: 'users', label: `👥 Users (${users.length})` },
+                  { id: 'reviews', label: `⭐ Reviews (${reviews.filter((r) => r.status === 'pending').length})` },
                   { id: 'controls', label: '⚙️ Controls & Coupons' },
-                  { id: 'email', label: '📧 Email Sender' },
+                  { id: 'tracking', label: '📈 Pixels & Clarity' },
+                  { id: 'email', label: '📧 Email & WA' },
                   { id: 'tools', label: '🛠️ Tools' },
                 ] as { id: AdminTab; label: string }[]
               ).map((tab) => (
@@ -326,99 +407,194 @@ export const AdminPage: React.FC = () => {
               ))}
             </div>
 
-            {/* TAB 1: OVERVIEW & LIVE ORDERS */}
+            {/* TAB 1: OVERVIEW, PAYMENTS & ACTIVE LINKS */}
             {activeTab === 'overview' && (
-              <>
-                <section className="legal-card">
-                  <div className="admin-sec-head" style={{ justifyContent: 'space-between' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <Activity size={17} />
-                      <h2>Live Platform Metrics</h2>
-                    </div>
-                    <button
-                      type="button"
-                      className="icon-pill-btn"
-                      onClick={() => fetchServerStats(config.pin)}
-                      disabled={loadingStats}
-                    >
-                      <RefreshCw size={13} />
-                      <span>{loadingStats ? 'Syncing...' : 'Refresh'}</span>
-                    </button>
+              <section className="legal-card">
+                <div className="admin-sec-head" style={{ justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Activity size={17} />
+                    <h2>Total Payments &amp; Active Links</h2>
                   </div>
+                  <button
+                    type="button"
+                    className="icon-pill-btn"
+                    onClick={() => fetchAllAdminData(config.pin)}
+                    disabled={loadingStats}
+                  >
+                    <RefreshCw size={13} />
+                    <span>{loadingStats ? 'Syncing...' : 'Refresh'}</span>
+                  </button>
+                </div>
 
-                  <div className="diag-grid">
-                    <div className="diag-pill">
-                      <strong>{stats ? stats.total_cards : storageStats.cardCount}</strong>
-                      <span>Server Cards</span>
-                    </div>
-                    <div className="diag-pill">
-                      <strong>{stats ? stats.paid_orders : 0}</strong>
-                      <span>Paid Orders</span>
-                    </div>
-                    <div className="diag-pill">
-                      <strong>₹{stats ? stats.revenue_inr : 0}</strong>
-                      <span>Revenue</span>
-                    </div>
+                <div className="diag-grid">
+                  <div className="diag-pill">
+                    <strong>{stats ? stats.total_cards : storageStats.cardCount}</strong>
+                    <span>Active Links</span>
                   </div>
+                  <div className="diag-pill">
+                    <strong>{stats ? stats.paid_orders : 0}</strong>
+                    <span>Paid Orders</span>
+                  </div>
+                  <div className="diag-pill">
+                    <strong>₹{stats ? stats.revenue_inr : 0}</strong>
+                    <span>Total Revenue</span>
+                  </div>
+                </div>
 
-                  <h3 className="admin-sub-h3">Recent Razorpay Orders</h3>
-                  {stats && stats.recent_orders.length > 0 ? (
-                    <div className="admin-list">
-                      {stats.recent_orders.map((o) => (
-                        <div key={o.order_id} className="admin-list-row">
-                          <div>
-                            <strong>{o.plan}</strong> · ₹{(o.amount / 100).toFixed(0)}
-                            <div className="admin-row-sub">
-                              <code>{o.order_id}</code> {o.payment_id ? `→ ${o.payment_id}` : ''}
-                            </div>
-                          </div>
-                          <span className={`status-badge ${o.status}`}>{o.status}</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="legal-sub">No server orders recorded yet.</p>
-                  )}
-
-                  <h3 className="admin-sub-h3" style={{ marginTop: 16 }}>
-                    Recent Short-Link Cards
-                  </h3>
-                  {stats && stats.recent_cards.length > 0 ? (
-                    <div className="admin-list">
-                      {stats.recent_cards.map((c) => (
-                        <div key={c.id} className="admin-list-row">
-                          <div>
-                            <strong>/{c.k}/#c={c.id}</strong> — {c.f} → {c.t}
-                          </div>
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <a
-                              href={`/${c.k}/#c=${c.id}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="icon-pill-btn"
-                            >
-                              <ExternalLink size={12} />
-                            </a>
-                            <button
-                              type="button"
-                              className="photo-remove-btn"
-                              onClick={() => handleDeleteCard(c.id)}
-                              aria-label="Delete card"
-                            >
-                              <Trash2 size={12} />
-                            </button>
+                <h3 className="admin-sub-h3">Recent Razorpay Payments</h3>
+                {stats && stats.recent_orders.length > 0 ? (
+                  <div className="admin-list">
+                    {stats.recent_orders.map((o) => (
+                      <div key={o.order_id} className="admin-list-row">
+                        <div>
+                          <strong>{o.plan}</strong> · ₹{(o.amount / 100).toFixed(0)}
+                          <div className="admin-row-sub">
+                            <code>{o.order_id}</code> {o.payment_id ? `→ ${o.payment_id}` : ''}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="legal-sub">No server cards recorded yet.</p>
-                  )}
-                </section>
-              </>
+                        <span className={`status-badge ${o.status}`}>{o.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="legal-sub">No server orders recorded yet.</p>
+                )}
+
+                <h3 className="admin-sub-h3" style={{ marginTop: 16 }}>
+                  User Active Links
+                </h3>
+                {stats && stats.recent_cards.length > 0 ? (
+                  <div className="admin-list">
+                    {stats.recent_cards.map((c) => (
+                      <div key={c.id} className="admin-list-row">
+                        <div>
+                          <strong>/{c.k}/#c={c.id}</strong> — {c.f} → {c.t}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <a
+                            href={`/${c.k}/#c=${c.id}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="icon-pill-btn"
+                          >
+                            <ExternalLink size={12} />
+                          </a>
+                          <button
+                            type="button"
+                            className="photo-remove-btn"
+                            onClick={() => handleDeleteCard(c.id)}
+                            aria-label="Delete card"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="legal-sub">No active short links yet.</p>
+                )}
+              </section>
             )}
 
-            {/* TAB 2: SITE CONTROLS, PRICING & COUPONS */}
+            {/* TAB 2: USER ACCOUNTS MANAGEMENT */}
+            {activeTab === 'users' && (
+              <section className="legal-card">
+                <div className="admin-sec-head">
+                  <Users size={17} />
+                  <h2>User Accounts Management</h2>
+                </div>
+                {users.length === 0 ? (
+                  <p className="legal-sub">No registered user accounts yet.</p>
+                ) : (
+                  <div className="admin-list">
+                    {users.map((u) => (
+                      <div key={u.id} className="admin-list-row" style={{ flexWrap: 'wrap' }}>
+                        <div>
+                          <strong>{u.name}</strong> {u.is_pro && <span className="status-badge paid">PRO</span>}
+                          <div className="admin-row-sub">
+                            {u.email} {u.phone ? `· ${u.phone}` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="icon-pill-btn"
+                            onClick={() => handleToggleUserPro(u.id)}
+                          >
+                            {u.is_pro ? 'Revoke Pro' : 'Grant Pro'}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-pill-btn"
+                            onClick={() => openFollowUpEmail(u.email, u.name)}
+                            title="Send Email Reminder"
+                          >
+                            <Mail size={12} />
+                          </button>
+                          {u.phone && (
+                            <button
+                              type="button"
+                              className="icon-pill-btn"
+                              onClick={() => openWhatsAppReminder(u.phone!, u.name)}
+                              title="Send WhatsApp Reminder"
+                            >
+                              <MessageCircle size={12} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="photo-remove-btn"
+                            onClick={() => handleDeleteUser(u.id)}
+                            aria-label="Delete user"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* TAB 3: REVIEWS MODERATION */}
+            {activeTab === 'reviews' && (
+              <section className="legal-card">
+                <div className="admin-sec-head">
+                  <Star size={17} />
+                  <h2>Customer Reviews Moderation</h2>
+                </div>
+                {reviews.length === 0 ? (
+                  <p className="legal-sub">No user-submitted reviews awaiting moderation.</p>
+                ) : (
+                  <div className="admin-list">
+                    {reviews.map((r) => (
+                      <div key={r.id} className="admin-list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <strong>{r.name} ({r.city}) · {r.rating}★ on {r.slug}</strong>
+                          <span className={`status-badge ${r.status === 'approved' ? 'paid' : ''}`}>{r.status}</span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--mute)' }}>{r.text}</p>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <button type="button" className="icon-pill-btn" onClick={() => handleModerateReview(r.id, 'approved')}>
+                            <Check size={12} /> Approve
+                          </button>
+                          <button type="button" className="icon-pill-btn" onClick={() => handleModerateReview(r.id, 'rejected')}>
+                            <X size={12} /> Reject
+                          </button>
+                          <button type="button" className="photo-remove-btn" onClick={() => handleModerateReview(r.id, 'delete')}>
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* TAB 4: SITE CONTROLS, PRICING & COUPONS */}
             {activeTab === 'controls' && (
               <section className="legal-card">
                 <div className="admin-sec-head">
@@ -427,7 +603,7 @@ export const AdminPage: React.FC = () => {
                 </div>
                 <div className="admin-form-grid">
                   <label>
-                    <span>Live Announcement Banner (shown on home page)</span>
+                    <span>Live Announcement Banner</span>
                     <input
                       type="text"
                       placeholder="e.g. ✨ Use code LOVE20 for 20% off Pro Keepsakes!"
@@ -442,9 +618,7 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="number"
                         value={config.proPriceInr}
-                        onChange={(e) =>
-                          setConfig({ ...config, proPriceInr: Number(e.target.value) || 49 })
-                        }
+                        onChange={(e) => setConfig({ ...config, proPriceInr: Number(e.target.value) || 49 })}
                       />
                     </label>
                     <label>
@@ -452,9 +626,7 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="number"
                         value={config.bundlePriceInr}
-                        onChange={(e) =>
-                          setConfig({ ...config, bundlePriceInr: Number(e.target.value) || 149 })
-                        }
+                        onChange={(e) => setConfig({ ...config, bundlePriceInr: Number(e.target.value) || 149 })}
                       />
                     </label>
                   </div>
@@ -465,9 +637,7 @@ export const AdminPage: React.FC = () => {
                       <input
                         type="number"
                         value={config.lifetimePriceInr}
-                        onChange={(e) =>
-                          setConfig({ ...config, lifetimePriceInr: Number(e.target.value) || 299 })
-                        }
+                        onChange={(e) => setConfig({ ...config, lifetimePriceInr: Number(e.target.value) || 299 })}
                       />
                     </label>
                     <label>
@@ -516,11 +686,7 @@ export const AdminPage: React.FC = () => {
                             ...prev,
                             coupons: [
                               ...prev.coupons,
-                              {
-                                code: newCouponCode.trim(),
-                                type: newCouponType,
-                                value: Number(newCouponVal) || 10,
-                              },
+                              { code: newCouponCode.trim(), type: newCouponType, value: Number(newCouponVal) || 10 },
                             ],
                           }));
                           setNewCouponCode('');
@@ -536,10 +702,7 @@ export const AdminPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() =>
-                              setConfig((p) => ({
-                                ...p,
-                                coupons: p.coupons.filter((_, i) => i !== idx),
-                              }))
+                              setConfig((p) => ({ ...p, coupons: p.coupons.filter((_, i) => i !== idx) }))
                             }
                           >
                             ×
@@ -550,9 +713,7 @@ export const AdminPage: React.FC = () => {
                   </div>
 
                   <label>
-                    <span>
-                      <KeyRound size={12} /> Change Admin PIN
-                    </span>
+                    <span><KeyRound size={12} /> Change Admin PIN</span>
                     <input
                       type="text"
                       value={config.pin}
@@ -565,9 +726,7 @@ export const AdminPage: React.FC = () => {
                     <button
                       type="button"
                       className={`mini-switch ${config.maintenanceMode ? 'on' : ''}`}
-                      onClick={() =>
-                        setConfig({ ...config, maintenanceMode: !config.maintenanceMode })
-                      }
+                      onClick={() => setConfig({ ...config, maintenanceMode: !config.maintenanceMode })}
                     >
                       {config.maintenanceMode ? 'ON' : 'OFF'}
                     </button>
@@ -580,42 +739,84 @@ export const AdminPage: React.FC = () => {
               </section>
             )}
 
-            {/* TAB 3: BUILT-IN EMAIL SENDER */}
+            {/* TAB 5: TRACKING & PIXELS (CLARITY, META PIXEL, GA4) */}
+            {activeTab === 'tracking' && (
+              <section className="legal-card">
+                <div className="admin-sec-head">
+                  <BarChart3 size={17} />
+                  <h2>Tracking: Clarity, Meta Pixel &amp; GA4</h2>
+                </div>
+                <p className="legal-sub">
+                  Paste your IDs below and click Save. SmoochPage automatically fires{' '}
+                  <code>PageView</code>, <code>ViewContent</code>, <code>InitiateCheckout</code>, and{' '}
+                  <code>Purchase</code> events across the site.
+                </p>
+                <div className="admin-form-grid">
+                  <label>
+                    <span>Meta Pixel ID (Facebook / Instagram Ads)</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. 123456789012345"
+                      value={config.metaPixelId}
+                      onChange={(e) => setConfig({ ...config, metaPixelId: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Google Analytics 4 Measurement ID</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. G-XXXXXXXXXX"
+                      value={config.ga4Id}
+                      onChange={(e) => setConfig({ ...config, ga4Id: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    <span>Microsoft Clarity Project ID (Heatmaps &amp; Session Recordings)</span>
+                    <input
+                      type="text"
+                      placeholder="e.g. abcdef1234"
+                      value={config.clarityId}
+                      onChange={(e) => setConfig({ ...config, clarityId: e.target.value })}
+                    />
+                  </label>
+                  <button type="button" className="btn primary full" onClick={handleSaveConfig}>
+                    {saveToast || 'Save Tracking Pixels'}
+                  </button>
+                </div>
+              </section>
+            )}
+
+            {/* TAB 6: EMAIL & WHATSAPP FOLLOW-UP REMINDERS */}
             {activeTab === 'email' && (
               <section className="legal-card">
                 <div className="admin-sec-head">
                   <Mail size={17} />
-                  <h2>Email Sender ({config.supportEmail})</h2>
+                  <h2>Email &amp; WhatsApp Follow-up Reminders</h2>
                 </div>
-                <p className="legal-sub">
-                  Send HTML emails directly from <code>smoochpage.store</code> for customer receipts,
-                  card deliveries, or support replies.
-                </p>
-
                 <div className="cat-pills" style={{ marginBottom: 12 }}>
                   <button
                     type="button"
                     className="cat-pill"
                     onClick={() => {
-                      setEmailSubject('✨ Your SmoochPage Pro Pass Receipt');
+                      setEmailSubject('✨ Finish your SmoochPage surprise! (20% off inside)');
                       setEmailBody(
-                        'Hi there!\n\nThank you for upgrading to SmoochPage Pro! Your Keepsake Pro features are now unlocked.\n\nCreate your card anytime at https://smoochpage.store\n\nWith love,\nSmoochPage Team'
+                        'Hey there!\n\nYour SmoochPage surprise draft is waiting. Complete it in 60 seconds and use code LOVE20 for 20% off:\nhttps://smoochpage.store/mohit\n\nWith love,\nSmoochPage Team'
                       );
                     }}
                   >
-                    🧾 Pro Receipt Template
+                    ⏰ Follow-up Reminder
                   </button>
                   <button
                     type="button"
                     className="cat-pill"
                     onClick={() => {
-                      setEmailSubject('💌 Someone sent you a SmoochPage surprise!');
+                      setEmailSubject('🧾 Your SmoochPage Pro Pass Receipt');
                       setEmailBody(
-                        'Hey!\n\nA special interactive mini-game card is waiting for you at:\nhttps://smoochpage.store/\n\nOpen it when you have a quiet minute!'
+                        'Hi there!\n\nThank you for upgrading to SmoochPage Pro! Your Keepsake Pro features are now unlocked.\n\nhttps://smoochpage.store/mohit'
                       );
                     }}
                   >
-                    💌 Card Delivery Template
+                    🧾 Pro Receipt
                   </button>
                 </div>
 
@@ -623,7 +824,7 @@ export const AdminPage: React.FC = () => {
                   <input
                     type="email"
                     required
-                    placeholder="Recipient Email (e.g. customer@gmail.com)"
+                    placeholder="Recipient Email"
                     value={emailTo}
                     onChange={(e) => setEmailTo(e.target.value)}
                   />
@@ -635,7 +836,7 @@ export const AdminPage: React.FC = () => {
                     onChange={(e) => setEmailSubject(e.target.value)}
                   />
                   <textarea
-                    rows={5}
+                    rows={4}
                     required
                     placeholder="Write your email message..."
                     value={emailBody}
@@ -650,7 +851,7 @@ export const AdminPage: React.FC = () => {
               </section>
             )}
 
-            {/* TAB 4: TOOLS & DIAGNOSTICS */}
+            {/* TAB 7: TOOLS & DIAGNOSTICS */}
             {activeTab === 'tools' && (
               <>
                 <section className="legal-card">
@@ -658,10 +859,6 @@ export const AdminPage: React.FC = () => {
                     <SearchCode size={17} />
                     <h2>Card Link Inspector &amp; Debugger</h2>
                   </div>
-                  <p className="legal-sub">
-                    Paste any generated <code>smoochpage.store/.../#m=...</code> link to inspect its
-                    decoded payload and check URL size.
-                  </p>
                   <textarea
                     rows={2}
                     className="ks-input"
@@ -683,63 +880,21 @@ export const AdminPage: React.FC = () => {
                 <section className="legal-card">
                   <div className="admin-sec-head">
                     <Database size={17} />
-                    <h2>Cache, Storage &amp; Razorpay Diagnostics</h2>
+                    <h2>Cache &amp; Razorpay Diagnostics</h2>
                   </div>
-                  <div className="diag-grid">
-                    <div className="diag-pill">
-                      <strong>{storageStats.cardCount}</strong>
-                      <span>Local Cards</span>
-                    </div>
-                    <div className="diag-pill">
-                      <strong>{storageStats.replyCount}</strong>
-                      <span>Local Replies</span>
-                    </div>
-                    <div className="diag-pill">
-                      <strong>{storageStats.kb} KB</strong>
-                      <span>Local Storage</span>
-                    </div>
-                  </div>
-
                   <div className="sec-checklist">
-                    <div>
-                      <CheckCircle2 size={14} /> Razorpay Orders API: <code>/api/razorpay-order.php</code>
-                    </div>
-                    <div>
-                      <CheckCircle2 size={14} /> Razorpay HMAC-SHA256 Verify: <code>/api/razorpay-verify.php</code>
-                    </div>
-                    <div>
-                      <CheckCircle2 size={14} /> Active Browser Pro License:{' '}
-                      <strong>
-                        {getProLicense() ? `${getProLicense()?.plan} (${getProLicense()?.paymentId})` : 'None'}
-                      </strong>
-                    </div>
+                    <div><CheckCircle2 size={14} /> Razorpay Orders: <code>/api/razorpay-order.php</code></div>
+                    <div><CheckCircle2 size={14} /> Razorpay Verify: <code>/api/razorpay-verify.php</code></div>
+                    <div><CheckCircle2 size={14} /> Active Browser Pro: <strong>{getProLicense()?.plan || 'None'}</strong></div>
                   </div>
-
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {getProLicense() && (
-                      <button
-                        type="button"
-                        className="btn-danger-ghost"
-                        onClick={() => {
-                          clearProLicense();
-                          setSaveToast('License cleared');
-                        }}
-                      >
-                        <Trash2 size={13} />
-                        <span>Reset Pro License</span>
+                      <button type="button" className="btn-danger-ghost" onClick={() => clearProLicense()}>
+                        <Trash2 size={13} /> Reset Pro License
                       </button>
                     )}
-                    <button
-                      type="button"
-                      className="btn-danger-ghost"
-                      onClick={() => {
-                        localStorage.clear();
-                        setSaveToast('Cleared!');
-                        window.setTimeout(() => setSaveToast(''), 2000);
-                      }}
-                    >
-                      <Trash2 size={13} />
-                      <span>Purge All Local Cache</span>
+                    <button type="button" className="btn-danger-ghost" onClick={() => localStorage.clear()}>
+                      <Trash2 size={13} /> Purge Local Cache
                     </button>
                   </div>
                 </section>

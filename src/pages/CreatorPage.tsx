@@ -57,7 +57,10 @@ const CATEGORIES: { key: TemplateCategory; label: Record<LanguageMode, string> }
 
 export const CreatorPage: React.FC = () => {
   const [lang, setLang] = useState<LanguageMode>('hinglish');
-  const [selectedKey, setSelectedKey] = useState<TemplateKey>('sorry');
+  const [selectedKey, setSelectedKey] = useState<TemplateKey>(() => {
+    const param = new URLSearchParams(window.location.search).get('template') as TemplateKey | null;
+    return param && TEMPLATES.some((t) => t.key === param) ? param : 'sorry';
+  });
   const [category, setCategory] = useState<TemplateCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
 

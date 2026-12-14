@@ -57,15 +57,29 @@ const FAQS = [
   },
 ];
 
+const SOCIAL_PROOFS = [
+  '💌 Priya in Mumbai just created Birthday Special',
+  '🔥 Rohan in Pune just unlocked For My Princess',
+  '✨ Ananya in Delhi just sent Best Friend Box',
+  '🪔 Kabir in Bengaluru just sent Diwali Lights',
+];
+
 export const MohitHomePage: React.FC = () => {
   const [slide, setSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [proofIdx, setProofIdx] = useState(0);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setSlide((s) => (s + 1) % HERO_SLIDES.length);
     }, 4800);
-    return () => window.clearInterval(timer);
+    const proofTimer = window.setInterval(() => {
+      setProofIdx((i) => (i + 1) % SOCIAL_PROOFS.length);
+    }, 6000);
+    return () => {
+      window.clearInterval(timer);
+      window.clearInterval(proofTimer);
+    };
   }, []);
 
   return (
@@ -208,10 +222,17 @@ export const MohitHomePage: React.FC = () => {
           <span>© {new Date().getFullYear()} SmoochPage · Make every moment unforgettable.</span>
           <div className="m-footer-links">
             <Link to="/mohit/templates">All Templates</Link>
+            <Link to="/mohit/account">My Account</Link>
             <Link to="/mohit/auth">Sign in</Link>
             <Link to="/">Classic Studio (/)</Link>
           </div>
         </footer>
+      </div>
+
+      {/* Live Social Proof Toast */}
+      <div className="m-proof-toast" role="status" aria-live="polite">
+        <span className="m-proof-dot" />
+        <span>{SOCIAL_PROOFS[proofIdx]}</span>
       </div>
     </div>
   );

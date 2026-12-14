@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { initTracking } from './utils/analytics';
 import { AdminPage } from './pages/AdminPage';
 import { CreatorPage } from './pages/CreatorPage';
 import {
@@ -11,12 +12,17 @@ import {
   TermsPage,
 } from './pages/LegalPages';
 import { RecipientPage } from './pages/RecipientPage';
+import { MohitAccountPage } from './mohit/pages/MohitAccountPage';
 import { MohitAuthPage } from './mohit/pages/MohitAuthPage';
 import { MohitHomePage } from './mohit/pages/MohitHomePage';
 import { MohitProductPage } from './mohit/pages/MohitProductPage';
 import { MohitTemplatesPage } from './mohit/pages/MohitTemplatesPage';
 
 export const App: React.FC = () => {
+  useEffect(() => {
+    initTracking();
+  }, []);
+
   return (
     <BrowserRouter>
       <Routes>
@@ -33,6 +39,7 @@ export const App: React.FC = () => {
         <Route path="/mohit/templates/:slug" element={<MohitProductPage />} />
         <Route path="/mohit/auth" element={<MohitAuthPage mode="auth" />} />
         <Route path="/mohit/start" element={<MohitAuthPage mode="start" />} />
+        <Route path="/mohit/account" element={<MohitAccountPage />} />
         <Route path="/sorry/*" element={<RecipientPage forcedTemplate="sorry" />} />
         <Route path="/miss/*" element={<RecipientPage forcedTemplate="miss" />} />
         <Route path="/thanks/*" element={<RecipientPage forcedTemplate="thanks" />} />

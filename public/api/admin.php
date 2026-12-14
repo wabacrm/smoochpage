@@ -20,6 +20,9 @@ $defaultSettings = [
     'bundle_price_inr' => 149,
     'lifetime_price_inr' => 299,
     'support_email' => 'support@smoochpage.store',
+    'meta_pixel_id' => '',
+    'ga4_id' => '',
+    'clarity_id' => '',
     'coupons' => [
         ['code' => 'LOVE20', 'type' => 'percent', 'value' => 20],
     ],
@@ -44,6 +47,9 @@ if ($method === 'GET' && $action === 'public_settings') {
         'bundle_price_inr' => (int)$settings['bundle_price_inr'],
         'lifetime_price_inr' => (int)$settings['lifetime_price_inr'],
         'support_email' => $settings['support_email'],
+        'meta_pixel_id' => $settings['meta_pixel_id'] ?? '',
+        'ga4_id' => $settings['ga4_id'] ?? '',
+        'clarity_id' => $settings['clarity_id'] ?? '',
     ]);
 }
 
@@ -145,6 +151,9 @@ if ($method === 'POST' && $action === 'save_settings') {
         'bundle_price_inr' => max(1, (int)($body['bundle_price_inr'] ?? 149)),
         'lifetime_price_inr' => max(1, (int)($body['lifetime_price_inr'] ?? 299)),
         'support_email' => trim($body['support_email'] ?? 'support@smoochpage.store'),
+        'meta_pixel_id' => preg_replace('/[^0-9]/', '', trim($body['meta_pixel_id'] ?? '')),
+        'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim($body['ga4_id'] ?? '')),
+        'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim($body['clarity_id'] ?? '')),
         'coupons' => is_array($body['coupons'] ?? null) ? $body['coupons'] : $settings['coupons'],
     ];
 

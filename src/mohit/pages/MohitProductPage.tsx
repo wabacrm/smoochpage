@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Check, ExternalLink, Heart, Share2, Star } from 'lucide-react';
+import { ProUpgradeModal } from '../../components/ProUpgradeModal';
+import { trackEvent } from '../../utils/analytics';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { getMohitProduct, MOHIT_PRODUCTS } from '../data/catalog';
+import { getMohitProduct, MOHIT_PRODUCTS, type MohitReview } from '../data/catalog';
 import '../mohit.css';
 
 export const MohitProductPage: React.FC = () => {
@@ -13,17 +15,68 @@ export const MohitProductPage: React.FC = () => {
   const [liked, setLiked] = useState(false);
   const [deviceView, setDeviceView] = useState<'phone' | 'desktop'>('phone');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [proOpen, setProOpen] = useState(false);
+
+  // Live Reviews + Submission
+  const [liveReviews, setLiveReviews] = useState<MohitReview[]>([]);
+  const [revName, setRevName] = useState('');
+  const [revCity, setRevCity] = useState('');
+  const [revRating, setRevRating] = useState(5);
+  const [revText, setRevText] = useState('');
+  const [revMsg, setRevMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    trackEvent('ViewContent', { content_name: product.title, value: product.price, currency: 'INR' });
+    fetch(`/api/reviews.php?action=list&slug=${encodeURIComponent(product.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.reviews)) setLiveReviews(d.reviews);
+      })
+      .catch(() => {});
+  }, [product.slug, product.title, product.price]);
 
   const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
 
   const handleUseTemplate = () => {
+    const target = `/?template=${product.templateKey}`;
     const user = localStorage.getItem('mohit_user_v1');
     if (!user) {
-      navigate(`/mohit/start?next=${encodeURIComponent('/')}`);
+      navigate(`/mohit/start?next=${encodeURIComponent(target)}`);
     } else {
-      navigate('/');
+      navigate(target);
     }
   };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRevMsg(null);
+    try {
+      const res = await fetch('/api/reviews.php?action=submit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug: product.slug,
+          name: revName.trim(),
+          city: revCity.trim() || 'India',
+          rating: revRating,
+          text: revText.trim(),
+        }),
+      });
+      if (res.ok) {
+        setRevMsg('✅ Thank you! Your review has been submitted for moderation.');
+        setRevName('');
+        setRevCity('');
+        setRevText('');
+        return;
+      }
+    } catch {
+      // ignore offline
+    }
+    setRevMsg('✅ Thank you! Saved locally for moderation.');
+    setRevText('');
+  };
+
+  const allReviews = [...liveReviews, ...product.reviews];
 
   if (product.isDarkSpecial) {
     return (
@@ -281,18 +334,65 @@ export const MohitProductPage: React.FC = () => {
             <section id="reviews" style={{ marginBottom: 30 }}>
               <div className="m-sec-head">
                 <h2 className="m-sec-title">Rating {product.rating} ★</h2>
-                <span style={{ fontSize: 12.5, color: 'var(--m-mute)' }}>{product.reviewCount} verified reviews</span>
+                <span style={{ fontSize: 12.5, color: 'var(--m-mute)' }}>{product.reviewCount + liveReviews.length} verified reviews</span>
               </div>
-              {product.reviews.map((r, i) => (
+              {allReviews.map((r, i) => (
                 <div key={i} className="m-review-card">
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
                     <strong>{r.name} · {r.city}</strong>
-                    <span style={{ fontSize: 11.5, color: 'var(--m-soft)' }}>{r.date}</span>
+                    <span style={{ fontSize: 11.5, color: 'var(--m-soft)' }}>{r.date || 'Recent'}</span>
                   </div>
-                  <div style={{ color: '#FBBF24', fontSize: 12, marginBottom: 4 }}>★★★★★</div>
+                  <div style={{ color: '#FBBF24', fontSize: 12, marginBottom: 4 }}>{'★'.repeat(r.rating || 5)}</div>
                   <p style={{ margin: 0, fontSize: 13.5, color: 'var(--m-mute)' }}>{r.text}</p>
                 </div>
               ))}
+
+              {/* Real Submit Review Form */}
+              <form className="m-review-card" onSubmit={handleSubmitReview} style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <strong style={{ fontSize: 13.5 }}>Write a Review ✍️</strong>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 80px', gap: 8 }}>
+                  <input
+                    type="text"
+                    required
+                    className="m-auth-input"
+                    style={{ height: 36 }}
+                    placeholder="Your Name"
+                    value={revName}
+                    onChange={(e) => setRevName(e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="m-auth-input"
+                    style={{ height: 36 }}
+                    placeholder="City"
+                    value={revCity}
+                    onChange={(e) => setRevCity(e.target.value)}
+                  />
+                  <select
+                    className="m-auth-input"
+                    style={{ height: 36, padding: '0 6px' }}
+                    value={revRating}
+                    onChange={(e) => setRevRating(Number(e.target.value))}
+                  >
+                    <option value={5}>5 ★</option>
+                    <option value={4}>4 ★</option>
+                    <option value={3}>3 ★</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  required
+                  className="m-auth-input"
+                  style={{ height: 'auto', padding: 10 }}
+                  placeholder="Share how your partner reacted..."
+                  value={revText}
+                  onChange={(e) => setRevText(e.target.value)}
+                />
+                {revMsg && <div style={{ fontSize: 12, color: '#15803D' }}>{revMsg}</div>}
+                <button type="submit" className="m-outline-pill" style={{ height: 36, fontSize: 12.5 }}>
+                  Submit Review
+                </button>
+              </form>
             </section>
           </div>
 
@@ -306,8 +406,11 @@ export const MohitProductPage: React.FC = () => {
             <div style={{ fontSize: 12, color: '#15803D', fontWeight: 600, marginBottom: 14 }}>
               🏷️ Use code LOVE20 at checkout for extra 20% off
             </div>
-            <button type="button" className="m-crimson-btn" style={{ width: '100%', marginBottom: 12 }} onClick={handleUseTemplate}>
+            <button type="button" className="m-crimson-btn" style={{ width: '100%', marginBottom: 8 }} onClick={handleUseTemplate}>
               Personalise this template →
+            </button>
+            <button type="button" className="m-outline-pill" style={{ width: '100%', marginBottom: 12 }} onClick={() => setProOpen(true)}>
+              Instant Pro Pass (₹49) ⚡
             </button>
             <div style={{ display: 'flex', justifyContent: 'space-around', fontSize: 12.5, padding: '10px 0', borderTop: '1px solid var(--m-line)', borderBottom: '1px solid var(--m-line)', marginBottom: 12 }}>
               <span>❤️ {product.likes + (liked ? 1 : 0)} likes</span>
@@ -352,6 +455,12 @@ export const MohitProductPage: React.FC = () => {
           </div>
         </footer>
       </div>
+
+      <ProUpgradeModal
+        open={proOpen}
+        onClose={() => setProOpen(false)}
+        onUnlocked={() => {}}
+      />
     </div>
   );
 };

@@ -66,17 +66,13 @@ export const MohitNavbar: React.FC = () => {
             </Link>
 
             {user ? (
-              <button
-                type="button"
+              <Link
+                to="/mohit/account"
                 className="m-signin-pill"
-                onClick={() => {
-                  localStorage.removeItem('mohit_user_v1');
-                  setUser(null);
-                }}
-                title="Sign out"
+                style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
               >
-                {user.name} · Out
-              </button>
+                {user.name} · Account
+              </Link>
             ) : (
               <button
                 type="button"

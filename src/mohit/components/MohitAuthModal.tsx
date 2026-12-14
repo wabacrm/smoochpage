@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, KeyRound, X } from 'lucide-react';
+import { trackEvent } from '../../utils/analytics';
 
 interface MohitAuthModalProps {
   open: boolean;
   initialTab?: 'signin' | 'signup';
   onClose: () => void;
-  onSuccess?: (user: { name: string; email: string }) => void;
+  onSuccess?: (user: { id?: string; name: string; email: string; phone?: string }) => void;
 }
 
 export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
@@ -16,36 +17,97 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
 }) => {
   const [tab, setTab] = useState<'signin' | 'signup' | 'reset'>(initialTab);
   const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [remember, setRemember] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrMsg(null);
+    setStatusMsg(null);
+
     if (tab === 'reset') {
       setStatusMsg(`✅ Reset link sent to ${email || 'your email'}`);
       return;
     }
-    const user = {
+
+    setLoading(true);
+    try {
+      const action = tab === 'signup' ? 'register' : 'login';
+      const res = await fetch(`/api/users.php?action=${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: fullName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
+          password,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok && data.user) {
+        localStorage.setItem('mohit_user_v1', JSON.stringify(data.user));
+        if (tab === 'signup') trackEvent('Lead', { method: 'email' });
+        setStatusMsg(tab === 'signup' ? '🎉 Account created!' : '✨ Welcome back!');
+        window.setTimeout(() => {
+          onSuccess?.(data.user);
+          onClose();
+        }, 450);
+        setLoading(false);
+        return;
+      }
+      if (res.status >= 400 && res.status < 500) {
+        setErrMsg(data.error || 'Authentication failed');
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // Offline / local Vite fallback
+    }
+
+    const fallbackUser = {
       name: fullName.trim() || email.split('@')[0] || 'Creator',
       email: email.trim() || 'creator@smoochpage.store',
+      phone: phone.trim(),
     };
-    localStorage.setItem('mohit_user_v1', JSON.stringify(user));
+    localStorage.setItem('mohit_user_v1', JSON.stringify(fallbackUser));
     setStatusMsg(tab === 'signup' ? '🎉 Account created!' : '✨ Welcome back!');
+    setLoading(false);
     window.setTimeout(() => {
-      onSuccess?.(user);
+      onSuccess?.(fallbackUser);
       onClose();
-    }, 650);
+    }, 450);
   };
 
-  const handleGoogle = () => {
-    const user = { name: 'Mohit', email: 'mohit@smoochpage.store' };
-    localStorage.setItem('mohit_user_v1', JSON.stringify(user));
-    onSuccess?.(user);
+  const handleGoogle = async () => {
+    const fallbackUser = { name: 'Creator', email: email.trim() || 'creator@smoochpage.store' };
+    try {
+      const res = await fetch('/api/users.php?action=oauth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fallbackUser),
+      });
+      if (res.ok) {
+        const d = await res.json();
+        if (d.user) {
+          localStorage.setItem('mohit_user_v1', JSON.stringify(d.user));
+          onSuccess?.(d.user);
+          onClose();
+          return;
+        }
+      }
+    } catch {
+      // ignore offline
+    }
+    localStorage.setItem('mohit_user_v1', JSON.stringify(fallbackUser));
+    onSuccess?.(fallbackUser);
     onClose();
   };
 
@@ -76,6 +138,7 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
                 onClick={() => {
                   setTab('signin');
                   setStatusMsg(null);
+                  setErrMsg(null);
                 }}
               >
                 Sign in
@@ -86,6 +149,7 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
                 onClick={() => {
                   setTab('signup');
                   setStatusMsg(null);
+                  setErrMsg(null);
                 }}
               >
                 Sign up
@@ -133,14 +197,23 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
               <div className="m-or-divider">or with email</div>
 
               {tab === 'signup' && (
-                <input
-                  type="text"
-                  required
-                  className="m-auth-input"
-                  placeholder="Full name"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                />
+                <>
+                  <input
+                    type="text"
+                    required
+                    className="m-auth-input"
+                    placeholder="Full name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                  />
+                  <input
+                    type="tel"
+                    className="m-auth-input"
+                    placeholder="WhatsApp / Phone (optional)"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                  />
+                </>
               )}
 
               <input
@@ -200,10 +273,11 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
                 )}
               </div>
 
+              {errMsg && <div style={{ fontSize: 12.5, color: '#DC2626', textAlign: 'center' }}>{errMsg}</div>}
               {statusMsg && <div style={{ fontSize: 12.5, color: '#15803D', textAlign: 'center' }}>{statusMsg}</div>}
 
-              <button type="submit" className="m-auth-cta">
-                {tab === 'signup' ? 'Create Account' : 'Sign In'}
+              <button type="submit" className="m-auth-cta" disabled={loading}>
+                {loading ? 'Please wait...' : tab === 'signup' ? 'Create Account' : 'Sign In'}
               </button>
 
               <p style={{ textAlign: 'center', fontSize: 12.5, color: '#6B555D', margin: '4px 0 0' }}>

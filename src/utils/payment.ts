@@ -1,3 +1,5 @@
+import { trackEvent } from './analytics';
+
 export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip';
 
 export interface PlanInfo {
@@ -145,6 +147,12 @@ export async function startRazorpayCheckout({
 
   const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
 
+  trackEvent('InitiateCheckout', {
+    currency: 'INR',
+    value: (orderData.amount || 4900) / 100,
+    plan,
+  });
+
   const rzp = new RazorpayCtor({
     key: orderData.key_id,
     amount: orderData.amount,
@@ -184,6 +192,12 @@ export async function startRazorpayCheckout({
           purchasedAt: Date.now(),
         };
         saveProLicense(license);
+        trackEvent('Purchase', {
+          currency: 'INR',
+          value: (orderData.amount || 4900) / 100,
+          transaction_id: verifyData.payment_id,
+          plan,
+        });
         onSuccess(license);
       } catch {
         onError('Network error while verifying payment.');
