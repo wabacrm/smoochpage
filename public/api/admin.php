@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+require_once __DIR__ . '/db.php';
 
 function respond($code, $data) {
     http_response_code($code);
@@ -28,13 +29,26 @@ $defaultSettings = [
     ],
 ];
 
-function loadSettings($file, $defaults) {
+$pdo = getDbConnection();
+
+function loadSettings($file, $defaults, $pdo) {
+    if ($pdo) {
+        try {
+            $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
+            if ($row && !empty($row['setting_value'])) {
+                $raw = json_decode($row['setting_value'], true);
+                if (is_array($raw)) return array_merge($defaults, $raw);
+            }
+        } catch (Throwable $e) {
+            // fallback
+        }
+    }
     if (!file_exists($file)) return $defaults;
     $raw = json_decode(file_get_contents($file), true);
     return is_array($raw) ? array_merge($defaults, $raw) : $defaults;
 }
 
-$settings = loadSettings($settingsFile, $defaultSettings);
+$settings = loadSettings($settingsFile, $defaultSettings, $pdo);
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -94,6 +108,26 @@ if (!$providedPin || !hash_equals((string)$settings['admin_pin'], (string)$provi
 }
 
 if ($method === 'GET' && $action === 'stats') {
+    if ($pdo) {
+        $totalCards = (int)$pdo->query('SELECT COUNT(*) FROM cards')->fetchColumn();
+        $recentCards = $pdo->query('SELECT id, template_key AS k, to_name AS t, from_name AS f, created_at AS mtime FROM cards ORDER BY created_at DESC LIMIT 25')->fetchAll();
+        $totalOrders = (int)$pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
+        $paidOrders = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'paid'")->fetchColumn();
+        $revenuePaise = (int)$pdo->query("SELECT COALESCE(SUM(amount_paise), 0) FROM orders WHERE status = 'paid'")->fetchColumn();
+        $recentOrders = $pdo->query('SELECT order_id, payment_id, plan, amount_paise AS amount, status, created_at FROM orders ORDER BY created_at DESC LIMIT 25')->fetchAll();
+
+        respond(200, [
+            'total_cards' => $totalCards,
+            'total_orders' => $totalOrders,
+            'paid_orders' => $paidOrders,
+            'revenue_inr' => round($revenuePaise / 100, 2),
+            'recent_cards' => $recentCards,
+            'recent_orders' => $recentOrders,
+            'settings' => $settings,
+            'db_connected' => true,
+        ]);
+    }
+
     $cards = [];
     if (is_dir($cardsDir)) {
         foreach (glob($cardsDir . '/*.json') as $f) {
@@ -157,7 +191,16 @@ if ($method === 'POST' && $action === 'save_settings') {
         'coupons' => is_array($body['coupons'] ?? null) ? $body['coupons'] : $settings['coupons'],
     ];
 
-    file_put_contents($settingsFile, json_encode($updated, JSON_PRETTY_PRINT));
+    $jsonPayload = json_encode($updated, JSON_PRETTY_PRINT);
+    if ($pdo) {
+        $stmt = $pdo->prepare(
+            "INSERT INTO site_settings (setting_key, setting_value, updated_at)
+             VALUES ('config', ?, ?)
+             ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)"
+        );
+        $stmt->execute([$jsonPayload, time()]);
+    }
+    file_put_contents($settingsFile, $jsonPayload);
     respond(200, ['ok' => true, 'settings' => $updated]);
 }
 
@@ -165,6 +208,9 @@ if ($method === 'POST' && $action === 'delete_card') {
     $body = json_decode(file_get_contents('php://input'), true) ?: [];
     $id = $body['id'] ?? '';
     if (!preg_match('/^[a-z0-9]{5,12}$/', $id)) respond(400, ['error' => 'Invalid card ID']);
+    if ($pdo) {
+        $pdo->prepare('DELETE FROM cards WHERE id = ?')->execute([$id]);
+    }
     $file = $cardsDir . '/' . $id . '.json';
     if (file_exists($file)) @unlink($file);
     respond(200, ['ok' => true]);

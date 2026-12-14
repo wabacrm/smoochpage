@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+require_once __DIR__ . '/db.php';
 
 function respond($code, $data) {
     http_response_code($code);
@@ -26,8 +27,15 @@ $body = json_decode($raw, true);
 $plan = $body['plan'] ?? 'pro_card';
 $couponCode = strtoupper(trim($body['coupon'] ?? ''));
 
+$pdo = getDbConnection();
 $settingsFile = __DIR__ . '/site-settings.json';
-$siteSettings = file_exists($settingsFile) ? (json_decode(file_get_contents($settingsFile), true) ?: []) : [];
+$siteSettings = [];
+if ($pdo) {
+    $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
+    if ($row) $siteSettings = json_decode($row['setting_value'], true) ?: [];
+} elseif (file_exists($settingsFile)) {
+    $siteSettings = json_decode(file_get_contents($settingsFile), true) ?: [];
+}
 
 // Server-side authoritative pricing in paise (INR * 100)
 $plans = [
@@ -90,6 +98,15 @@ $orderId = $order['id'] ?? '';
 
 if (!$orderId) {
     respond(502, ['error' => 'Invalid order response from Razorpay']);
+}
+
+if ($pdo) {
+    try {
+        $stmt = $pdo->prepare('INSERT INTO orders (order_id, plan, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, "INR", ?, "created", ?)');
+        $stmt->execute([$orderId, $plan, $amount, $receipt, time()]);
+    } catch (Throwable $e) {
+        // Fallback below
+    }
 }
 
 $ordersDir = __DIR__ . '/orders';

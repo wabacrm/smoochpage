@@ -1,5 +1,6 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
+require_once __DIR__ . '/db.php';
 
 $configPath = __DIR__ . '/config.php';
 $config = file_exists($configPath) ? require $configPath : [];
@@ -25,6 +26,11 @@ if ($eventType === 'payment.captured' || $eventType === 'order.paid') {
     $orderId = $payment['order_id'] ?? '';
     $paymentId = $payment['id'] ?? '';
     if ($orderId && preg_match('/^order_[A-Za-z0-9]+$/', $orderId)) {
+        $pdo = getDbConnection();
+        if ($pdo) {
+            $pdo->prepare('UPDATE orders SET status = "paid", payment_id = ?, paid_at = ? WHERE order_id = ?')
+                ->execute([$paymentId, time(), $orderId]);
+        }
         $orderFile = __DIR__ . '/orders/' . $orderId . '.json';
         if (file_exists($orderFile)) {
             $data = json_decode(file_get_contents($orderFile), true) ?: [];

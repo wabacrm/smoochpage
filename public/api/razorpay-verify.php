@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
+require_once __DIR__ . '/db.php';
 
 function respond($code, $data) {
     http_response_code($code);
@@ -40,9 +41,19 @@ if (!hash_equals($expectedSignature, $signature)) {
     respond(400, ['verified' => false, 'error' => 'Invalid payment signature']);
 }
 
+$pdo = getDbConnection();
 $ordersDir = __DIR__ . '/orders';
 $orderFile = $ordersDir . '/' . $orderId . '.json';
 $plan = 'pro_card';
+
+if ($pdo) {
+    $row = $pdo->prepare('SELECT plan FROM orders WHERE order_id = ? LIMIT 1');
+    $row->execute([$orderId]);
+    $found = $row->fetch();
+    if ($found && !empty($found['plan'])) $plan = $found['plan'];
+    $pdo->prepare('UPDATE orders SET status = "paid", payment_id = ?, paid_at = ? WHERE order_id = ?')
+        ->execute([$paymentId, time(), $orderId]);
+}
 
 if (file_exists($orderFile)) {
     $orderData = json_decode(file_get_contents($orderFile), true) ?: [];
