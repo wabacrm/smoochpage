@@ -1,46 +1,132 @@
 <?php
-header('Content-Type: application/json; charset=utf-8');
-require_once __DIR__ . '/db.php';
+declare(strict_types=1);
 
-$configPath = __DIR__ . '/config.php';
-$config = file_exists($configPath) ? require $configPath : [];
-$webhookSecret = $config['razorpay_webhook_secret'] ?? getenv('RAZORPAY_WEBHOOK_SECRET') ?: '';
+require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/payments.php';
 
-$payload = file_get_contents('php://input');
-$signature = $_SERVER['HTTP_X_RAZORPAY_SIGNATURE'] ?? '';
+requireHttpMethod(['POST']);
 
-if ($webhookSecret && $signature) {
-    $expected = hash_hmac('sha256', $payload, $webhookSecret);
-    if (!hash_equals($expected, $signature)) {
-        http_response_code(400);
-        echo json_encode(['error' => 'Invalid webhook signature']);
-        exit;
+$cfg = loadAppConfig();
+$webhookSecret = trim((string)($cfg['razorpay_webhook_secret'] ?? ''));
+if ($webhookSecret === '') {
+    logApiError('razorpay_webhook_secret_missing');
+    jsonError(500, 'Webhook secret is not configured', 'webhook_not_configured');
+}
+
+$rawPayload = file_get_contents('php://input');
+if (!is_string($rawPayload) || $rawPayload === '') {
+    jsonError(400, 'Empty webhook payload', 'empty_payload');
+}
+
+$signature = (string)($_SERVER['HTTP_X_RAZORPAY_SIGNATURE'] ?? '');
+$expected = hash_hmac('sha256', $rawPayload, $webhookSecret);
+$signatureValid = $signature !== '' && hash_equals($expected, $signature);
+
+$pdo = requireDbConnection();
+$event = json_decode($rawPayload, true);
+$eventType = is_array($event) ? sanitizeStringInput($event['event'] ?? 'unknown', 64) : 'invalid_json';
+$eventIdHeader = sanitizeStringInput($_SERVER['HTTP_X_RAZORPAY_EVENT_ID'] ?? '', 96);
+$eventId = $eventIdHeader !== '' ? $eventIdHeader : null;
+
+$paymentEntity = is_array($event) ? ($event['payload']['payment']['entity'] ?? []) : [];
+$orderEntity = is_array($event) ? ($event['payload']['order']['entity'] ?? []) : [];
+$refundEntity = is_array($event) ? ($event['payload']['refund']['entity'] ?? []) : [];
+
+$orderId = sanitizeStringInput($paymentEntity['order_id'] ?? $orderEntity['id'] ?? '', 64);
+$paymentId = sanitizeStringInput($paymentEntity['id'] ?? $refundEntity['payment_id'] ?? '', 64);
+
+if (!$signatureValid) {
+    $logId = 'wh_' . substr(bin2hex(random_bytes(6)), 0, 12);
+    try {
+        $pdo->prepare(
+            'INSERT INTO payment_webhook_logs (id, event_id, event_type, order_id, payment_id, signature_valid, payload_json, processed_status, created_at)
+             VALUES (?, NULL, ?, ?, ?, 0, ?, ?, ?)'
+        )->execute([$logId, $eventType, $orderId !== '' ? $orderId : null, $paymentId !== '' ? $paymentId : null, $rawPayload, 'rejected_signature', time()]);
+    } catch (Throwable $e) {
+        logApiError('webhook_invalid_sig_log_failed', $e);
+    }
+    jsonError(400, 'Invalid webhook signature', 'invalid_webhook_signature');
+}
+
+if (!is_array($event)) {
+    jsonError(400, 'Malformed webhook JSON', 'invalid_json');
+}
+
+// Idempotency check by X-Razorpay-Event-Id
+if ($eventId !== null) {
+    $dupStmt = $pdo->prepare('SELECT id, processed_status FROM payment_webhook_logs WHERE event_id = ? LIMIT 1');
+    $dupStmt->execute([$eventId]);
+    $existingLog = $dupStmt->fetch();
+    if ($existingLog && (string)$existingLog['processed_status'] === 'processed') {
+        jsonSuccess(['duplicate' => true, 'event_id' => $eventId]);
     }
 }
 
-$event = json_decode($payload, true);
-$eventType = $event['event'] ?? '';
-
-if ($eventType === 'payment.captured' || $eventType === 'order.paid') {
-    $payment = $event['payload']['payment']['entity'] ?? [];
-    $orderId = $payment['order_id'] ?? '';
-    $paymentId = $payment['id'] ?? '';
-    if ($orderId && preg_match('/^order_[A-Za-z0-9]+$/', $orderId)) {
-        $pdo = getDbConnection();
-        if ($pdo) {
-            $pdo->prepare('UPDATE orders SET status = "paid", payment_id = ?, paid_at = ? WHERE order_id = ?')
-                ->execute([$paymentId, time(), $orderId]);
-        }
-        $orderFile = __DIR__ . '/orders/' . $orderId . '.json';
-        if (file_exists($orderFile)) {
-            $data = json_decode(file_get_contents($orderFile), true) ?: [];
-            $data['status'] = 'paid';
-            $data['payment_id'] = $paymentId;
-            $data['webhook_verified_at'] = time();
-            file_put_contents($orderFile, json_encode($data));
-        }
+$logId = 'wh_' . substr(bin2hex(random_bytes(6)), 0, 12);
+try {
+    $pdo->prepare(
+        'INSERT INTO payment_webhook_logs (id, event_id, event_type, order_id, payment_id, signature_valid, payload_json, processed_status, created_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)'
+    )->execute([
+        $logId,
+        $eventId,
+        $eventType,
+        $orderId !== '' ? $orderId : null,
+        $paymentId !== '' ? $paymentId : null,
+        $rawPayload,
+        'processing',
+        time(),
+    ]);
+} catch (Throwable $e) {
+    // Unique constraint on event_id caught a concurrent duplicate delivery
+    if ($eventId !== null) {
+        jsonSuccess(['duplicate' => true, 'event_id' => $eventId]);
     }
+    logApiError('webhook_log_insert_failed', $e);
 }
 
-http_response_code(200);
-echo json_encode(['ok' => true]);
+$processedStatus = 'ignored';
+
+try {
+    if ($eventType === 'payment.captured' || $eventType === 'order.paid') {
+        if ($orderId !== '' && preg_match('/^order_[A-Za-z0-9]+$/', $orderId) === 1 && $paymentId !== '') {
+            $paidAmount = isset($paymentEntity['amount']) ? (int)$paymentEntity['amount'] : null;
+            $paidCurrency = sanitizeStringInput($paymentEntity['currency'] ?? 'INR', 10) ?: 'INR';
+            fulfillPaidOrder($pdo, $orderId, $paymentId, null, $paidAmount, $paidCurrency, null);
+            $processedStatus = 'processed';
+        }
+    } elseif ($eventType === 'payment.failed') {
+        if ($orderId !== '' && preg_match('/^order_[A-Za-z0-9]+$/', $orderId) === 1) {
+            $reason = sanitizeStringInput($paymentEntity['error_description'] ?? $paymentEntity['error_reason'] ?? 'payment_failed', 255);
+            $pdo->prepare("UPDATE orders SET status = 'failed', failure_reason = ? WHERE order_id = ? AND status = 'created'")
+                ->execute([$reason, $orderId]);
+            $processedStatus = 'processed';
+        }
+    } elseif ($eventType === 'refund.processed') {
+        if ($paymentId !== '') {
+            $pdo->beginTransaction();
+            $oStmt = $pdo->prepare('SELECT order_id, user_id FROM orders WHERE payment_id = ? LIMIT 1');
+            $oStmt->execute([$paymentId]);
+            $ord = $oStmt->fetch();
+            if ($ord) {
+                $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$ord['order_id']]);
+                $pdo->prepare("UPDATE purchases SET status = 'refunded' WHERE order_id = ?")->execute([$ord['order_id']]);
+                $processedStatus = 'processed';
+            }
+            $pdo->commit();
+        }
+    }
+
+    $pdo->prepare('UPDATE payment_webhook_logs SET processed_status = ? WHERE id = ?')
+        ->execute([$processedStatus, $logId]);
+} catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+    $pdo->prepare('UPDATE payment_webhook_logs SET processed_status = ? WHERE id = ?')
+        ->execute(['failed', $logId]);
+    logApiError('webhook_process_failed', $e, ['event_type' => $eventType, 'order_id' => $orderId]);
+    jsonError(500, 'Webhook processing failed', 'webhook_process_failed');
+}
+
+jsonSuccess(['status' => $processedStatus]);

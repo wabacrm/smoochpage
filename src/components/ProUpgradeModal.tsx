@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Check, CheckCircle2, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { useAuth } from '../lib/auth';
 import {
   PRO_PLANS,
   startRazorpayCheckout,
@@ -11,6 +13,7 @@ import { sound } from '../utils/sound';
 interface ProUpgradeModalProps {
   open: boolean;
   initialPlan?: PlanId;
+  templateSlug?: string;
   onClose: () => void;
   onUnlocked: (license: ProLicense) => void;
 }
@@ -18,9 +21,12 @@ interface ProUpgradeModalProps {
 export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   open,
   initialPlan = 'pro_card',
+  templateSlug,
   onClose,
   onUnlocked,
 }) => {
+  const navigate = useNavigate();
+  const { user } = useAuth();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>(initialPlan);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -30,6 +36,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ProLicense | null>(null);
+
+  useEffect(() => {
+    if (user) {
+      if (!name) setName(user.name || '');
+      if (!email) setEmail(user.email || '');
+    }
+  }, [user, name, email]);
 
   if (!open) return null;
 
@@ -60,36 +73,44 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
         setCouponMsg('❌ Invalid coupon code');
       }
     } catch {
-      if (code === 'LOVE20') {
-        setAppliedCoupon({ code: 'LOVE20', type: 'percent', value: 20 });
-        setCouponMsg('✅ LOVE20 applied (20% off)!');
-      } else {
-        setCouponMsg('❌ Could not validate coupon');
-      }
+      setAppliedCoupon(null);
+      setCouponMsg('❌ Could not validate coupon');
     }
   };
 
   const handlePay = async () => {
+    if (loading) return;
+    if (!user) {
+      onClose();
+      navigate(`/mohit/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      return;
+    }
+
     sound.playTap();
     setLoading(true);
     setError(null);
+
     await startRazorpayCheckout({
       plan: selectedPlan,
       coupon: appliedCoupon?.code,
-      customerName: name.trim(),
-      customerEmail: email.trim(),
+      templateSlug,
+      customerName: (name || user.name).trim(),
+      customerEmail: (email || user.email).trim(),
       onSuccess: (license) => {
         setLoading(false);
         setReceipt(license);
         sound.playCelebration();
         onUnlocked(license);
       },
+      onCancel: () => {
+        setLoading(false);
+        setError('Payment was cancelled. No amount was charged.');
+      },
       onError: (msg) => {
         setLoading(false);
         setError(msg);
       },
     });
-    setLoading(false);
   };
 
   return (
@@ -101,110 +122,112 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
             Unlock SmoochPage Pro
           </h3>
           <button type="button" className="modal-close" aria-label="Close" onClick={onClose}>
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
-        {receipt ? (
-          <div className="receipt-box">
-            <CheckCircle2 size={38} color="#1E6B4B" />
-            <h4>Payment Verified! 🎉</h4>
-            <p>
-              <strong>{PRO_PLANS[receipt.plan].name}</strong> is now active.
-            </p>
-            <div className="receipt-meta">
-              <div>Order ID: <code>{receipt.orderId}</code></div>
-              <div>Payment ID: <code>{receipt.paymentId}</code></div>
-            </div>
-            <button type="button" className="btn primary full" onClick={onClose}>
-              Start Creating Pro Cards 💌
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="plan-select-list">
-              {(Object.keys(PRO_PLANS) as PlanId[]).map((pid) => {
-                const p = PRO_PLANS[pid];
-                const active = selectedPlan === pid;
-                return (
-                  <button
-                    key={pid}
-                    type="button"
-                    className={`plan-opt ${active ? 'active' : ''}`}
-                    onClick={() => {
-                      sound.playTap();
-                      setSelectedPlan(pid);
-                    }}
-                  >
-                    <div className="plan-opt-top">
-                      <div>
-                        <strong>{p.name}</strong>
-                        <span className="plan-badge-mini">{p.badge}</span>
-                      </div>
-                      <div className="plan-price">₹{p.priceInr}</div>
-                    </div>
-                    <ul className="plan-perks">
-                      {p.perks.map((perk, idx) => (
-                        <li key={idx}>
-                          <Check size={12} /> {perk}
-                        </li>
-                      ))}
-                    </ul>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="checkout-inputs">
-              <input
-                type="text"
-                placeholder="Your Name (optional)"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <input
-                type="email"
-                placeholder="Email for receipt"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="inline-add-row" style={{ marginBottom: 8 }}>
-              <input
-                type="text"
-                placeholder="Promo code (e.g. LOVE20)"
-                value={couponInput}
-                onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-              />
-              <button type="button" className="mini-add-btn wide" onClick={handleApplyCoupon}>
-                Apply
+        <div className="modal-body">
+          {receipt ? (
+            <div className="pro-receipt-box">
+              <CheckCircle2 size={36} color="#15803D" />
+              <h4>Payment Verified! Pro Unlocked 🎉</h4>
+              <p>
+                Plan: <strong>{PRO_PLANS[receipt.plan].name}</strong>
+              </p>
+              <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
+              <button type="button" className="btn-primary" onClick={onClose}>
+                Continue Building Card →
               </button>
             </div>
-            {couponMsg && <p className="legal-sub" style={{ marginBottom: 8 }}>{couponMsg}</p>}
+          ) : (
+            <>
+              <div className="pro-plan-grid">
+                {(Object.keys(PRO_PLANS) as PlanId[]).map((planId) => {
+                  const p = PRO_PLANS[planId];
+                  const active = selectedPlan === planId;
+                  return (
+                    <button
+                      key={planId}
+                      type="button"
+                      className={`pro-plan-card ${active ? 'active' : ''}`}
+                      onClick={() => setSelectedPlan(planId)}
+                    >
+                      <span className="pro-plan-badge">{p.badge}</span>
+                      <strong>{p.name}</strong>
+                      <span className="pro-plan-price">₹{p.priceInr}</span>
+                    </button>
+                  );
+                })}
+              </div>
 
-            {error && <p className="pin-err-msg" style={{ marginBottom: 8 }}>{error}</p>}
+              <ul className="pro-perks-list">
+                {PRO_PLANS[selectedPlan].perks.map((perk) => (
+                  <li key={perk}>
+                    <Check size={14} color="#8E2F43" />
+                    <span>{perk}</span>
+                  </li>
+                ))}
+              </ul>
 
-            <button
-              type="button"
-              className="btn primary full big-cta"
-              onClick={handlePay}
-              disabled={loading}
-            >
-              <Lock size={15} />
-              <span>
-                {loading
-                  ? 'Opening Razorpay...'
-                  : `Pay ₹${finalPrice} via Razorpay`}
-              </span>
-            </button>
+              {!user && (
+                <p className="pro-error-msg" style={{ background: '#FFF7ED', color: '#9A3412', borderColor: '#FED7AA' }}>
+                  Sign in with Google or Email first so your Pro credits are saved safely to your account.
+                </p>
+              )}
 
-            <div className="rzp-trust-bar">
-              <ShieldCheck size={13} />
-              <span>Secured by Razorpay · UPI, Cards, NetBanking &amp; Wallets</span>
-            </div>
-          </>
-        )}
+              <div className="pro-form-row">
+                <input
+                  type="text"
+                  placeholder="Your name (optional)"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+                <input
+                  type="email"
+                  placeholder="Email for receipt (optional)"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+
+              <div className="pro-coupon-row">
+                <input
+                  type="text"
+                  placeholder="Promo code (e.g. LOVE20)"
+                  value={couponInput}
+                  onChange={(e) => setCouponInput(e.target.value)}
+                />
+                <button type="button" className="btn-soft" onClick={handleApplyCoupon}>
+                  Apply
+                </button>
+              </div>
+              {couponMsg && <p className="pro-coupon-msg">{couponMsg}</p>}
+
+              {error && <p className="pro-error-msg">{error}</p>}
+
+              <button
+                type="button"
+                className="btn-primary pro-pay-btn"
+                disabled={loading}
+                onClick={handlePay}
+              >
+                <Lock size={15} />
+                <span>
+                  {!user
+                    ? 'Sign in to Continue →'
+                    : loading
+                    ? 'Processing Payment…'
+                    : `Pay ₹${finalPrice} via UPI / Card (Razorpay)`}
+                </span>
+              </button>
+
+              <p className="pro-trust-line">
+                <ShieldCheck size={13} />
+                <span>100% Secure Razorpay Checkout · Instant UPI, GPay, PhonePe &amp; Cards</span>
+              </p>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -1,20 +1,15 @@
 <?php
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-require_once __DIR__ . '/db.php';
+declare(strict_types=1);
 
-function respond($code, $data) {
-    http_response_code($code);
-    echo json_encode($data);
-    exit;
-}
+require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/mailer.php';
+require_once __DIR__ . '/lib/audit.php';
 
-$settingsFile = __DIR__ . '/site-settings.json';
-$cardsDir = __DIR__ . '/cards';
-$ordersDir = __DIR__ . '/orders';
+$pdo = requireDbConnection();
+$action = sanitizeStringInput($_GET['action'] ?? '', 32);
 
 $defaultSettings = [
-    'admin_pin' => 'smooch2026',
     'announcement' => '',
     'maintenance_mode' => false,
     'pro_price_inr' => 49,
@@ -29,215 +24,325 @@ $defaultSettings = [
     ],
 ];
 
-$pdo = getDbConnection();
-
-function loadSettings($file, $defaults, $pdo) {
-    if ($pdo) {
-        try {
-            $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
-            if ($row && !empty($row['setting_value'])) {
-                $raw = json_decode($row['setting_value'], true);
-                if (is_array($raw)) return array_merge($defaults, $raw);
-            }
-        } catch (Throwable $e) {
-            // fallback
+function loadSiteSettings(PDO $pdo, array $defaults): array {
+    $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
+    if ($row && !empty($row['setting_value'])) {
+        $raw = json_decode((string)$row['setting_value'], true);
+        if (is_array($raw)) {
+            unset($raw['admin_pin']);
+            return array_merge($defaults, $raw);
         }
     }
-    if (!file_exists($file)) return $defaults;
-    $raw = json_decode(file_get_contents($file), true);
-    return is_array($raw) ? array_merge($defaults, $raw) : $defaults;
+    return $defaults;
 }
 
-$settings = loadSettings($settingsFile, $defaultSettings, $pdo);
-$action = $_GET['action'] ?? '';
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+function isAllowedCardUrl(string $url): bool {
+    $parts = parse_url($url);
+    if (!is_array($parts)) {
+        return false;
+    }
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    $host = strtolower((string)($parts['host'] ?? ''));
+    if ($scheme === 'https' && in_array($host, ['smoochpage.store', 'www.smoochpage.store'], true)) {
+        return true;
+    }
+    if ($scheme === 'http' && in_array($host, ['localhost', '127.0.0.1'], true)) {
+        return true;
+    }
+    return false;
+}
 
-// Public endpoints (no admin PIN required)
-if ($method === 'GET' && $action === 'public_settings') {
-    respond(200, [
-        'announcement' => $settings['announcement'],
+$settings = loadSiteSettings($pdo, $defaultSettings);
+
+// 1. Public Read-Only Settings
+if ($action === 'public_settings') {
+    requireHttpMethod(['GET']);
+    jsonSuccess([
+        'announcement' => (string)$settings['announcement'],
         'maintenance_mode' => (bool)$settings['maintenance_mode'],
         'pro_price_inr' => (int)$settings['pro_price_inr'],
         'bundle_price_inr' => (int)$settings['bundle_price_inr'],
         'lifetime_price_inr' => (int)$settings['lifetime_price_inr'],
-        'support_email' => $settings['support_email'],
-        'meta_pixel_id' => $settings['meta_pixel_id'] ?? '',
-        'ga4_id' => $settings['ga4_id'] ?? '',
-        'clarity_id' => $settings['clarity_id'] ?? '',
+        'support_email' => (string)$settings['support_email'],
+        'meta_pixel_id' => (string)($settings['meta_pixel_id'] ?? ''),
+        'ga4_id' => (string)($settings['ga4_id'] ?? ''),
+        'clarity_id' => (string)($settings['clarity_id'] ?? ''),
     ]);
 }
 
-if ($method === 'POST' && $action === 'validate_coupon') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $code = strtoupper(trim($body['code'] ?? ''));
-    foreach ($settings['coupons'] as $c) {
-        if (strtoupper($c['code']) === $code) {
-            respond(200, ['valid' => true, 'coupon' => $c]);
+// 2. Public Coupon Validation (Authoritative MySQL first, site_settings fallback)
+if ($action === 'validate_coupon') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(8192);
+    $code = strtoupper(sanitizeStringInput($body['code'] ?? '', 32));
+    if ($code === '') {
+        jsonError(400, 'Coupon code is required', 'invalid_coupon');
+    }
+
+    $cStmt = $pdo->prepare(
+        'SELECT code, discount_type, discount_value, max_uses, used_count, expires_at, is_active FROM coupons WHERE code = ? LIMIT 1'
+    );
+    $cStmt->execute([$code]);
+    $cRow = $cStmt->fetch();
+    if ($cRow) {
+        if (!(bool)$cRow['is_active']) {
+            jsonError(404, 'Coupon is inactive', 'invalid_coupon');
         }
-    }
-    respond(404, ['valid' => false, 'error' => 'Invalid coupon code']);
-}
-
-if ($method === 'POST' && $action === 'send_card_email') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $toEmail = filter_var(trim($body['to_email'] ?? ''), FILTER_VALIDATE_EMAIL);
-    $toName = htmlspecialchars(trim($body['to_name'] ?? 'Someone Special'), ENT_QUOTES, 'UTF-8');
-    $fromName = htmlspecialchars(trim($body['from_name'] ?? 'Your Secret Admirer'), ENT_QUOTES, 'UTF-8');
-    $cardUrl = trim($body['card_url'] ?? '');
-
-    if (!$toEmail || !preg_match('#^https?://#i', $cardUrl)) {
-        respond(400, ['error' => 'Valid recipient email and card URL required']);
-    }
-
-    $subject = "💌 $fromName sent you a SmoochPage surprise!";
-    $html = "<div style='font-family:sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#F6F1E8;border-radius:16px;color:#2B2320'>"
-        . "<h2 style='color:#8E2F43;margin-top:0'>Hey $toName! 💌</h2>"
-        . "<p><strong>$fromName</strong> made an interactive mini-game card just for you on SmoochPage.</p>"
-        . "<p style='margin:24px 0'><a href='" . htmlspecialchars($cardUrl, ENT_QUOTES, 'UTF-8') . "' style='background:#8E2F43;color:#fff;padding:12px 24px;border-radius:999px;text-decoration:none;font-weight:bold'>Open Your Surprise ✨</a></p>"
-        . "<p style='font-size:12px;color:#5E5650'>Private link · smoochpage.store</p></div>";
-
-    $headers = "MIME-Version: 1.0\r\nContent-type:text/html;charset=UTF-8\r\nFrom: SmoochPage <{$settings['support_email']}>\r\nReply-To: {$settings['support_email']}\r\n";
-    $sent = @mail($toEmail, $subject, $html, $headers);
-    respond($sent ? 200 : 500, $sent ? ['ok' => true] : ['error' => 'Mail server could not send email']);
-}
-
-// Protected Admin Endpoints
-$providedPin = $_SERVER['HTTP_X_ADMIN_PIN'] ?? '';
-if (!$providedPin || !hash_equals((string)$settings['admin_pin'], (string)$providedPin)) {
-    respond(401, ['error' => 'Unauthorized: Invalid Admin PIN']);
-}
-
-if ($method === 'GET' && $action === 'stats') {
-    if ($pdo) {
-        $totalCards = (int)$pdo->query('SELECT COUNT(*) FROM cards')->fetchColumn();
-        $recentCards = $pdo->query('SELECT id, template_key AS k, to_name AS t, from_name AS f, created_at AS mtime FROM cards ORDER BY created_at DESC LIMIT 25')->fetchAll();
-        $totalOrders = (int)$pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
-        $paidOrders = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'paid'")->fetchColumn();
-        $revenuePaise = (int)$pdo->query("SELECT COALESCE(SUM(amount_paise), 0) FROM orders WHERE status = 'paid'")->fetchColumn();
-        $recentOrders = $pdo->query('SELECT order_id, payment_id, plan, amount_paise AS amount, status, created_at FROM orders ORDER BY created_at DESC LIMIT 25')->fetchAll();
-
-        respond(200, [
-            'total_cards' => $totalCards,
-            'total_orders' => $totalOrders,
-            'paid_orders' => $paidOrders,
-            'revenue_inr' => round($revenuePaise / 100, 2),
-            'recent_cards' => $recentCards,
-            'recent_orders' => $recentOrders,
-            'settings' => $settings,
-            'db_connected' => true,
+        if ($cRow['expires_at'] !== null && (int)$cRow['expires_at'] < time()) {
+            jsonError(404, 'Coupon has expired', 'expired_coupon');
+        }
+        if ($cRow['max_uses'] !== null && (int)$cRow['used_count'] >= (int)$cRow['max_uses']) {
+            jsonError(404, 'Coupon usage limit reached', 'coupon_exhausted');
+        }
+        jsonSuccess([
+            'valid' => true,
+            'coupon' => [
+                'code' => $cRow['code'],
+                'type' => $cRow['discount_type'],
+                'value' => (int)$cRow['discount_value'],
+            ],
         ]);
     }
 
-    $cards = [];
-    if (is_dir($cardsDir)) {
-        foreach (glob($cardsDir . '/*.json') as $f) {
-            $d = json_decode(file_get_contents($f), true);
-            if ($d) {
-                $cards[] = [
-                    'id' => basename($f, '.json'),
-                    'k' => $d['k'] ?? 'sorry',
-                    't' => $d['t'] ?? '',
-                    'f' => $d['f'] ?? '',
-                    'mtime' => filemtime($f),
-                ];
-            }
+    foreach ($settings['coupons'] as $c) {
+        if (strtoupper((string)($c['code'] ?? '')) === $code) {
+            jsonSuccess(['valid' => true, 'coupon' => $c]);
         }
-        usort($cards, fn($a, $b) => $b['mtime'] <=> $a['mtime']);
+    }
+    jsonError(404, 'Invalid coupon code', 'invalid_coupon');
+}
+
+// 3. Authenticated User Card Share Email (Protected from Public Relay Abuse)
+if ($action === 'send_card_email') {
+    requireHttpMethod(['POST']);
+    $user = requireFirebaseUser($pdo);
+    $body = readJsonBody(16384);
+
+    $toEmail = filter_var(stripHeaderInjection((string)($body['to_email'] ?? '')), FILTER_VALIDATE_EMAIL);
+    $toName = sanitizeStringInput($body['to_name'] ?? 'Someone Special', 80);
+    $fromName = sanitizeStringInput($body['from_name'] ?? $user['name'], 80);
+    $cardUrl = trim((string)($body['card_url'] ?? ''));
+
+    if (!$toEmail || !isAllowedCardUrl($cardUrl)) {
+        jsonError(400, 'Valid recipient email and SmoochPage card URL are required', 'invalid_email_request');
     }
 
-    $orders = [];
-    $totalRevenuePaise = 0;
-    $paidCount = 0;
-    if (is_dir($ordersDir)) {
-        foreach (glob($ordersDir . '/*.json') as $f) {
-            $o = json_decode(file_get_contents($f), true);
-            if ($o) {
-                $orders[] = $o;
-                if (($o['status'] ?? '') === 'paid') {
-                    $paidCount++;
-                    $totalRevenuePaise += (int)($o['amount'] ?? 0);
-                }
-            }
-        }
-        usort($orders, fn($a, $b) => ($b['created_at'] ?? 0) <=> ($a['created_at'] ?? 0));
-    }
+    enforceEmailRateLimit($pdo, $user['id'], 10);
 
-    respond(200, [
-        'total_cards' => count($cards),
-        'total_orders' => count($orders),
-        'paid_orders' => $paidCount,
-        'revenue_inr' => round($totalRevenuePaise / 100, 2),
-        'recent_cards' => array_slice($cards, 0, 25),
-        'recent_orders' => array_slice($orders, 0, 25),
+    $res = sendCardShareEmail($pdo, $user, (string)$toEmail, $toName, $fromName, $cardUrl);
+    if (!$res['ok']) {
+        jsonError(502, $res['error'] ?? 'Email could not be delivered', 'smtp_failed');
+    }
+    jsonSuccess(['sent' => true]);
+}
+
+// ============================================================================
+// 4. Protected Admin Endpoints (Verified Firebase User with MySQL role='admin')
+// ============================================================================
+$admin = requireAdminUser($pdo);
+
+if ($action === 'stats') {
+    requireHttpMethod(['GET']);
+
+    $totalCards = (int)$pdo->query('SELECT COUNT(*) FROM cards WHERE is_active = 1')->fetchColumn();
+    $recentCards = $pdo->query(
+        'SELECT id, template_key AS k, to_name AS t, from_name AS f, created_at AS mtime
+         FROM cards WHERE is_active = 1 ORDER BY created_at DESC LIMIT 25'
+    )->fetchAll();
+
+    $totalOrders = (int)$pdo->query('SELECT COUNT(*) FROM orders')->fetchColumn();
+    $paidOrders = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'paid'")->fetchColumn();
+    $revenuePaise = (int)$pdo->query("SELECT COALESCE(SUM(amount_paise), 0) FROM orders WHERE status = 'paid'")->fetchColumn();
+    $recentOrders = $pdo->query(
+        'SELECT order_id, payment_id, user_email, plan, amount_paise AS amount, status, created_at
+         FROM orders ORDER BY created_at DESC LIMIT 25'
+    )->fetchAll();
+
+    $templates = $pdo->query(
+        'SELECT slug, template_key, title, category, price_inr, is_pro, is_active, sort_order FROM templates ORDER BY sort_order ASC, created_at DESC LIMIT 100'
+    )->fetchAll();
+
+    $coupons = $pdo->query(
+        'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active FROM coupons ORDER BY created_at DESC LIMIT 100'
+    )->fetchAll();
+
+    $feedbacks = $pdo->query(
+        'SELECT id, user_email, score, heard_from, created_at FROM feedbacks ORDER BY created_at DESC LIMIT 50'
+    )->fetchAll();
+
+    $emailLogs = $pdo->query(
+        'SELECT id, recipient_email, subject, template_type, status, error_message, created_at FROM email_logs ORDER BY created_at DESC LIMIT 30'
+    )->fetchAll();
+
+    $auditLogs = $pdo->query(
+        'SELECT id, admin_user_id, action, target_type, target_id, ip_address, created_at FROM admin_audit_logs ORDER BY created_at DESC LIMIT 30'
+    )->fetchAll();
+
+    jsonSuccess([
+        'total_cards' => $totalCards,
+        'total_orders' => $totalOrders,
+        'paid_orders' => $paidOrders,
+        'revenue_inr' => round($revenuePaise / 100, 2),
+        'recent_cards' => $recentCards,
+        'recent_orders' => $recentOrders,
+        'templates' => $templates,
+        'coupons' => $coupons,
+        'feedbacks' => $feedbacks,
+        'email_logs' => $emailLogs,
+        'audit_logs' => $auditLogs,
         'settings' => $settings,
+        'admin_user' => [
+            'id' => $admin['id'],
+            'name' => $admin['name'],
+            'email' => $admin['email'],
+        ],
+        'db_connected' => true,
     ]);
 }
 
-if ($method === 'POST' && $action === 'save_settings') {
-    $body = json_decode(file_get_contents('php://input'), true);
-    if (!is_array($body)) respond(400, ['error' => 'Invalid settings payload']);
+if ($action === 'save_settings') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(65536);
+
+    $sanitizedCoupons = [];
+    if (is_array($body['coupons'] ?? null)) {
+        foreach (array_slice($body['coupons'], 0, 50) as $c) {
+            if (!is_array($c)) continue;
+            $cCode = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string)($c['code'] ?? '')));
+            $cType = ($c['type'] ?? '') === 'flat' ? 'flat' : 'percent';
+            $cVal = max(1, min($cType === 'percent' ? 95 : 5000, (int)($c['value'] ?? 10)));
+            if ($cCode !== '') {
+                $sanitizedCoupons[] = ['code' => $cCode, 'type' => $cType, 'value' => $cVal];
+            }
+        }
+    } else {
+        $sanitizedCoupons = $settings['coupons'];
+    }
 
     $updated = [
-        'admin_pin' => trim($body['admin_pin'] ?? $settings['admin_pin']) ?: $settings['admin_pin'],
-        'announcement' => trim($body['announcement'] ?? ''),
+        'announcement' => sanitizeStringInput($body['announcement'] ?? '', 240),
         'maintenance_mode' => (bool)($body['maintenance_mode'] ?? false),
-        'pro_price_inr' => max(1, (int)($body['pro_price_inr'] ?? 49)),
-        'bundle_price_inr' => max(1, (int)($body['bundle_price_inr'] ?? 149)),
-        'lifetime_price_inr' => max(1, (int)($body['lifetime_price_inr'] ?? 299)),
-        'support_email' => trim($body['support_email'] ?? 'support@smoochpage.store'),
-        'meta_pixel_id' => preg_replace('/[^0-9]/', '', trim($body['meta_pixel_id'] ?? '')),
-        'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim($body['ga4_id'] ?? '')),
-        'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim($body['clarity_id'] ?? '')),
-        'coupons' => is_array($body['coupons'] ?? null) ? $body['coupons'] : $settings['coupons'],
+        'pro_price_inr' => max(1, min(100000, (int)($body['pro_price_inr'] ?? 49))),
+        'bundle_price_inr' => max(1, min(100000, (int)($body['bundle_price_inr'] ?? 149))),
+        'lifetime_price_inr' => max(1, min(100000, (int)($body['lifetime_price_inr'] ?? 299))),
+        'support_email' => filter_var(trim((string)($body['support_email'] ?? '')), FILTER_VALIDATE_EMAIL) ?: 'support@smoochpage.store',
+        'meta_pixel_id' => preg_replace('/[^0-9]/', '', trim((string)($body['meta_pixel_id'] ?? ''))),
+        'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['ga4_id'] ?? ''))),
+        'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['clarity_id'] ?? ''))),
+        'coupons' => $sanitizedCoupons,
     ];
 
-    $jsonPayload = json_encode($updated, JSON_PRETTY_PRINT);
-    if ($pdo) {
-        $stmt = $pdo->prepare(
+    $jsonPayload = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $now = time();
+
+    $pdo->beginTransaction();
+    try {
+        $pdo->prepare(
             "INSERT INTO site_settings (setting_key, setting_value, updated_at)
              VALUES ('config', ?, ?)
              ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_at = VALUES(updated_at)"
+        )->execute([$jsonPayload, $now]);
+
+        // Sync coupons into authoritative `coupons` table as well
+        $cUpsert = $pdo->prepare(
+            'INSERT INTO coupons (code, discount_type, discount_value, min_order_inr, is_active, created_at)
+             VALUES (?, ?, ?, 0, 1, ?)
+             ON DUPLICATE KEY UPDATE discount_type = VALUES(discount_type), discount_value = VALUES(discount_value), is_active = 1'
         );
-        $stmt->execute([$jsonPayload, time()]);
-    }
-    file_put_contents($settingsFile, $jsonPayload);
-    respond(200, ['ok' => true, 'settings' => $updated]);
-}
+        foreach ($sanitizedCoupons as $sc) {
+            $cUpsert->execute([$sc['code'], $sc['type'], $sc['value'], $now]);
+        }
 
-if ($method === 'POST' && $action === 'delete_card') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $id = $body['id'] ?? '';
-    if (!preg_match('/^[a-z0-9]{5,12}$/', $id)) respond(400, ['error' => 'Invalid card ID']);
-    if ($pdo) {
-        $pdo->prepare('DELETE FROM cards WHERE id = ?')->execute([$id]);
-    }
-    $file = $cardsDir . '/' . $id . '.json';
-    if (file_exists($file)) @unlink($file);
-    respond(200, ['ok' => true]);
-}
-
-if ($method === 'POST' && $action === 'send_email') {
-    $body = json_decode(file_get_contents('php://input'), true) ?: [];
-    $to = filter_var(trim($body['to'] ?? ''), FILTER_VALIDATE_EMAIL);
-    $subject = trim($body['subject'] ?? '');
-    $message = trim($body['message'] ?? '');
-
-    if (!$to || !$subject || !$message) {
-        respond(400, ['error' => 'Recipient email, subject, and message are required']);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
     }
 
-    $safeBody = nl2br(htmlspecialchars($message, ENT_QUOTES, 'UTF-8'));
-    $html = "<div style='font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#F6F1E8;border-radius:16px;color:#2B2320'>"
-        . "<div style='background:#FFFCF7;padding:22px;border-radius:12px;border:1px solid #E7DCCD'>"
-        . "<h2 style='color:#8E2F43;margin-top:0'>SmoochPage Studio 💌</h2>"
-        . "<p style='line-height:1.6'>$safeBody</p>"
-        . "<hr style='border:none;border-top:1px solid #E7DCCD;margin:18px 0'/>"
-        . "<p style='font-size:12px;color:#5E5650;margin:0'>Sent from SmoochPage Admin · <a href='https://smoochpage.store'>smoochpage.store</a></p>"
-        . "</div></div>";
+    recordAdminAuditLog($pdo, $admin['id'], 'save_settings', 'site_settings', 'config', [
+        'maintenance_mode' => $updated['maintenance_mode'],
+        'pro_price_inr' => $updated['pro_price_inr'],
+        'coupons_count' => count($sanitizedCoupons),
+    ]);
 
-    $headers = "MIME-Version: 1.0\r\nContent-type:text/html;charset=UTF-8\r\nFrom: SmoochPage <{$settings['support_email']}>\r\nReply-To: {$settings['support_email']}\r\n";
-    $ok = @mail($to, $subject, $html, $headers);
-    respond($ok ? 200 : 500, $ok ? ['ok' => true] : ['error' => 'PHP mail() failed on server']);
+    jsonSuccess(['settings' => $updated]);
 }
 
-respond(400, ['error' => 'Unknown action']);
+if ($action === 'save_template') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(16384);
+    $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($body['slug'] ?? '')));
+    $tplKey = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['template_key'] ?? '')));
+    $title = sanitizeStringInput($body['title'] ?? '', 120);
+    $category = sanitizeStringInput($body['category'] ?? 'couple', 64);
+    $priceInr = max(0, min(100000, (int)($body['price_inr'] ?? 49)));
+    $isPro = (int)(bool)($body['is_pro'] ?? ($priceInr > 0));
+    $isActive = (int)(bool)($body['is_active'] ?? true);
+    $sortOrder = (int)($body['sort_order'] ?? 0);
+
+    if ($slug === '' || $tplKey === '' || $title === '') {
+        jsonError(400, 'Template slug, key, and title are required', 'invalid_template');
+    }
+
+    $now = time();
+    $pdo->prepare(
+        'INSERT INTO templates (slug, template_key, title, category, price_inr, is_pro, is_active, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE template_key = VALUES(template_key), title = VALUES(title), category = VALUES(category), price_inr = VALUES(price_inr), is_pro = VALUES(is_pro), is_active = VALUES(is_active), sort_order = VALUES(sort_order), updated_at = VALUES(updated_at)'
+    )->execute([$slug, $tplKey, $title, $category, $priceInr, $isPro, $isActive, $sortOrder, $now, $now]);
+
+    recordAdminAuditLog($pdo, $admin['id'], 'save_template', 'template', $slug, ['price_inr' => $priceInr, 'is_active' => $isActive]);
+    jsonSuccess(['slug' => $slug]);
+}
+
+if ($action === 'delete_coupon') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(8192);
+    $code = strtoupper(preg_replace('/[^A-Z0-9_-]/', '', (string)($body['code'] ?? '')));
+    if ($code === '') {
+        jsonError(400, 'Coupon code is required', 'invalid_coupon');
+    }
+    $pdo->prepare('UPDATE coupons SET is_active = 0 WHERE code = ?')->execute([$code]);
+    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_coupon', 'coupon', $code);
+    jsonSuccess();
+}
+
+if ($action === 'delete_card') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(8192);
+    $id = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['id'] ?? '')));
+    if (preg_match('/^[a-z0-9]{5,16}$/', $id) !== 1) {
+        jsonError(400, 'Invalid card ID', 'invalid_card_id');
+    }
+
+    $pdo->prepare('UPDATE cards SET is_active = 0, updated_at = ? WHERE id = ?')->execute([time(), $id]);
+    recordAdminAuditLog($pdo, $admin['id'], 'deactivate_card', 'card', $id);
+    jsonSuccess();
+}
+
+if ($action === 'send_email') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(32768);
+    $to = filter_var(stripHeaderInjection((string)($body['to'] ?? '')), FILTER_VALIDATE_EMAIL);
+    $subject = stripHeaderInjection(sanitizeStringInput($body['subject'] ?? '', 255));
+    $message = sanitizeStringInput($body['message'] ?? '', 5000);
+
+    if (!$to || $subject === '' || $message === '') {
+        jsonError(400, 'Recipient email, subject, and message are required', 'invalid_email_request');
+    }
+
+    $res = sendAdminNotificationEmail($pdo, $admin['id'], (string)$to, $subject, $message);
+    recordAdminAuditLog($pdo, $admin['id'], 'send_admin_email', 'email', strtolower((string)$to), [
+        'status' => $res['ok'] ? 'sent' : 'failed',
+        'log_id' => $res['log_id'] ?? '',
+    ]);
+
+    if (!$res['ok']) {
+        jsonError(502, $res['error'] ?? 'SMTP delivery failed', 'smtp_failed');
+    }
+    jsonSuccess(['sent' => true, 'log_id' => $res['log_id'] ?? '']);
+}
+
+jsonError(400, 'Unknown admin action', 'unknown_action');

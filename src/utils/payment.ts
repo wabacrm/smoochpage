@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { apiRequest, ApiError } from '../lib/api';
+import { subscribeAuth } from '../lib/auth';
 import { trackEvent } from './analytics';
 
 export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip';
@@ -50,32 +53,108 @@ export const PRO_PLANS: Record<PlanId, PlanInfo> = {
   },
 };
 
+export interface PurchaseRecord {
+  id: string;
+  order_id: string;
+  plan: PlanId;
+  template_slug?: string | null;
+  credits_total: number;
+  credits_remaining: number;
+  status: string;
+  created_at: number;
+}
+
+export interface UserEntitlements {
+  is_pro: boolean;
+  has_unlimited: boolean;
+  credits_remaining: number; // -1 for unlimited
+  active_purchases: PurchaseRecord[];
+}
+
 export interface ProLicense {
   plan: PlanId;
   orderId: string;
   paymentId: string;
-  proToken: string;
-  creditsLeft: number; // -1 for unlimited
+  purchaseId?: string;
+  creditsLeft: number;
   purchasedAt: number;
 }
 
-const LICENSE_KEY = 'ptrexx_pro_license_v1';
+const EMPTY_ENTITLEMENTS: UserEntitlements = {
+  is_pro: false,
+  has_unlimited: false,
+  credits_remaining: 0,
+  active_purchases: [],
+};
 
-export function getProLicense(): ProLicense | null {
+// Clear any legacy localStorage payment caches
+function purgeLegacyPaymentStorage(): void {
   try {
-    const raw = localStorage.getItem(LICENSE_KEY);
-    return raw ? (JSON.parse(raw) as ProLicense) : null;
+    localStorage.removeItem('ptrexx_pro_license_v1');
+    localStorage.removeItem('ptrexx_payment_history_v1');
   } catch {
-    return null;
+    // ignore
   }
 }
 
-export function saveProLicense(license: ProLicense): void {
-  localStorage.setItem(LICENSE_KEY, JSON.stringify(license));
+let cachedEntitlements: UserEntitlements = EMPTY_ENTITLEMENTS;
+const entitlementListeners = new Set<(next: UserEntitlements) => void>();
+let authWatcherAttached = false;
+let checkoutInFlight = false;
+
+function setEntitlements(next: UserEntitlements): void {
+  cachedEntitlements = next;
+  for (const fn of entitlementListeners) {
+    fn(cachedEntitlements);
+  }
 }
 
-export function clearProLicense(): void {
-  localStorage.removeItem(LICENSE_KEY);
+function ensureAuthWatcher(): void {
+  if (authWatcherAttached) return;
+  authWatcherAttached = true;
+  purgeLegacyPaymentStorage();
+  subscribeAuth((authState) => {
+    if (!authState.user) {
+      setEntitlements(EMPTY_ENTITLEMENTS);
+    } else {
+      void refreshUserEntitlements();
+    }
+  });
+}
+
+export async function refreshUserEntitlements(): Promise<UserEntitlements> {
+  purgeLegacyPaymentStorage();
+  try {
+    const res = await apiRequest<{ ok?: boolean; entitlements?: UserEntitlements }>(
+      '/api/account.php?action=summary',
+      { auth: true }
+    );
+    if (res.entitlements) {
+      setEntitlements(res.entitlements);
+      return res.entitlements;
+    }
+  } catch {
+    // User not signed in or backend unavailable; do not grant access locally
+  }
+  return cachedEntitlements;
+}
+
+export function useEntitlements(): UserEntitlements {
+  const [entitlements, setLocal] = useState<UserEntitlements>(() => {
+    ensureAuthWatcher();
+    return cachedEntitlements;
+  });
+
+  useEffect(() => {
+    ensureAuthWatcher();
+    entitlementListeners.add(setLocal);
+    setLocal(cachedEntitlements);
+    return () => {
+      entitlementListeners.delete(setLocal);
+    };
+  }, []);
+
+  return entitlements;
 }
 
 export function loadRazorpayScript(): Promise<boolean> {
@@ -100,136 +179,162 @@ export function loadRazorpayScript(): Promise<boolean> {
 interface CheckoutOptions {
   plan: PlanId;
   coupon?: string;
+  templateSlug?: string;
   customerName?: string;
   customerEmail?: string;
-  onSuccess: (license: ProLicense) => void;
+  onSuccess: (license: ProLicense, entitlements: UserEntitlements) => void;
+  onCancel?: () => void;
   onError: (msg: string) => void;
 }
 
 export async function startRazorpayCheckout({
   plan,
   coupon,
+  templateSlug,
   customerName,
   customerEmail,
   onSuccess,
+  onCancel,
   onError,
 }: CheckoutOptions): Promise<void> {
-  const sdkLoaded = await loadRazorpayScript();
-  if (!sdkLoaded) {
-    onError('Could not load Razorpay Checkout. Please check your internet connection.');
+  if (checkoutInFlight) {
     return;
   }
-
-  let orderData: {
-    order_id?: string;
-    amount?: number;
-    currency?: string;
-    key_id?: string;
-    label?: string;
-    error?: string;
-  };
-
-  let activeEmail = customerEmail || '';
-  if (!activeEmail) {
-    try {
-      const uRaw = localStorage.getItem('mohit_user_v1');
-      if (uRaw) activeEmail = JSON.parse(uRaw).email || '';
-    } catch {
-      // ignore
-    }
-  }
+  checkoutInFlight = true;
 
   try {
-    const res = await fetch('/api/razorpay-order.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan, user_email: activeEmail, ...(coupon ? { coupon } : {}) }),
-    });
-    orderData = await res.json();
-    if (!res.ok || !orderData.order_id || !orderData.key_id) {
-      onError(orderData.error || 'Server could not create payment order. Make sure Razorpay keys are configured.');
+    const sdkLoaded = await loadRazorpayScript();
+    if (!sdkLoaded) {
+      checkoutInFlight = false;
+      onError('Could not load Razorpay Checkout. Please check your internet connection.');
       return;
     }
-  } catch {
-    onError('Payment endpoint unreachable. Please test on live smoochpage.store or PHP server.');
-    return;
-  }
 
-  const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
+    let orderData: {
+      order_id?: string;
+      amount?: number;
+      currency?: string;
+      key_id?: string;
+      label?: string;
+    };
 
-  trackEvent('InitiateCheckout', {
-    currency: 'INR',
-    value: (orderData.amount || 4900) / 100,
-    plan,
-  });
-
-  const rzp = new RazorpayCtor({
-    key: orderData.key_id,
-    amount: orderData.amount,
-    currency: orderData.currency || 'INR',
-    name: 'SmoochPage Studio',
-    description: orderData.label || PRO_PLANS[plan].name,
-    order_id: orderData.order_id,
-    prefill: {
-      name: customerName || '',
-      email: customerEmail || '',
-    },
-    theme: {
-      color: '#8E2F43',
-    },
-    handler: async (response: {
-      razorpay_order_id: string;
-      razorpay_payment_id: string;
-      razorpay_signature: string;
-    }) => {
-      try {
-        const verifyRes = await fetch('/api/razorpay-verify.php', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(response),
-        });
-        const verifyData = await verifyRes.json();
-        if (!verifyRes.ok || !verifyData.verified) {
-          onError(verifyData.error || 'Payment signature verification failed.');
-          return;
-        }
-        const license: ProLicense = {
+    try {
+      orderData = await apiRequest('/api/razorpay-order.php', {
+        method: 'POST',
+        auth: true,
+        body: {
           plan,
-          orderId: verifyData.order_id,
-          paymentId: verifyData.payment_id,
-          proToken: verifyData.pro_token,
-          creditsLeft: PRO_PLANS[plan].credits,
-          purchasedAt: Date.now(),
-        };
-        saveProLicense(license);
-        try {
-          const histRaw = localStorage.getItem('ptrexx_payment_history_v1');
-          const hist = histRaw ? JSON.parse(histRaw) : [];
-          hist.unshift({
-            order_id: verifyData.order_id,
-            payment_id: verifyData.payment_id,
-            plan,
-            amount_paise: orderData.amount || 4900,
-            currency: 'INR',
-            status: 'paid',
-            created_at: Math.floor(Date.now() / 1000),
-          });
-          localStorage.setItem('ptrexx_payment_history_v1', JSON.stringify(hist.slice(0, 30)));
-        } catch {
-          // ignore
-        }
-        trackEvent('Purchase', {
-          currency: 'INR',
-          value: (orderData.amount || 4900) / 100,
-          transaction_id: verifyData.payment_id,
-          plan,
-        });
-        onSuccess(license);
-      } catch {
-        onError('Network error while verifying payment.');
+          ...(coupon ? { coupon } : {}),
+          ...(templateSlug ? { template_slug: templateSlug } : {}),
+        },
+      });
+    } catch (err) {
+      checkoutInFlight = false;
+      if (err instanceof ApiError && err.status === 401) {
+        onError('Please sign in to your account before purchasing.');
+      } else {
+        onError(err instanceof Error ? err.message : 'Could not create payment order.');
       }
-    },
-  });
+      return;
+    }
 
-  rzp.open();
+    if (!orderData.order_id || !orderData.key_id) {
+      checkoutInFlight = false;
+      onError('Server returned an incomplete payment order.');
+      return;
+    }
+
+    const RazorpayCtor = (
+      window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }
+    ).Razorpay;
+
+    trackEvent('InitiateCheckout', {
+      currency: 'INR',
+      value: (orderData.amount || 4900) / 100,
+      plan,
+    });
+
+    const rzp = new RazorpayCtor({
+      key: orderData.key_id,
+      amount: orderData.amount,
+      currency: orderData.currency || 'INR',
+      name: 'SmoochPage Studio',
+      description: orderData.label || PRO_PLANS[plan].name,
+      order_id: orderData.order_id,
+      prefill: {
+        name: customerName || '',
+        email: customerEmail || '',
+      },
+      theme: {
+        color: '#8E2F43',
+      },
+      modal: {
+        ondismiss: () => {
+          checkoutInFlight = false;
+          onCancel?.();
+        },
+      },
+      handler: async (response: {
+        razorpay_order_id: string;
+        razorpay_payment_id: string;
+        razorpay_signature: string;
+      }) => {
+        try {
+          const verifyData = await apiRequest<{
+            verified?: boolean;
+            order_id: string;
+            payment_id: string;
+            plan: PlanId;
+            purchase_id?: string;
+            entitlements?: UserEntitlements;
+          }>('/api/razorpay-verify.php', {
+            method: 'POST',
+            auth: true,
+            body: response,
+          });
+
+          if (!verifyData.verified) {
+            checkoutInFlight = false;
+            onError('Payment verification failed.');
+            return;
+          }
+
+          const latestEntitlements =
+            verifyData.entitlements || (await refreshUserEntitlements());
+          setEntitlements(latestEntitlements);
+
+          const license: ProLicense = {
+            plan: verifyData.plan || plan,
+            orderId: verifyData.order_id,
+            paymentId: verifyData.payment_id,
+            purchaseId: verifyData.purchase_id,
+            creditsLeft: latestEntitlements.credits_remaining,
+            purchasedAt: Date.now(),
+          };
+
+          trackEvent('Purchase', {
+            currency: 'INR',
+            value: (orderData.amount || 4900) / 100,
+            transaction_id: verifyData.payment_id,
+            plan,
+          });
+
+          checkoutInFlight = false;
+          onSuccess(license, latestEntitlements);
+        } catch (err) {
+          checkoutInFlight = false;
+          onError(
+            err instanceof Error
+              ? err.message
+              : 'Network error while verifying payment. Please refresh your account page.'
+          );
+        }
+      },
+    });
+
+    rzp.open();
+  } catch (err) {
+    checkoutInFlight = false;
+    onError(err instanceof Error ? err.message : 'Unable to start checkout.');
+  }
 }

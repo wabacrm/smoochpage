@@ -3,7 +3,14 @@ import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, CreditCard, Home, LogOut, QrCode, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
-import { getProLicense, PRO_PLANS, type PlanId } from '../../utils/payment';
+import { apiRequest } from '../../lib/api';
+import { logout, updateLocalUserProfile, useAuth } from '../../lib/auth';
+import {
+  PRO_PLANS,
+  useEntitlements,
+  type PlanId,
+  type UserEntitlements,
+} from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
 
@@ -27,14 +34,7 @@ interface GiftItem extends SavedCardEntry {
 
 export const MohitAccountPage: React.FC = () => {
   const navigate = useNavigate();
-  const [user, setUser] = useState<{ name: string; email: string } | null>(() => {
-    try {
-      const raw = localStorage.getItem('mohit_user_v1');
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  });
+  const { user, loading: authLoading, error: authError } = useAuth();
   const [history, setHistory] = useState<GiftItem[]>(() => {
     try {
       const raw = localStorage.getItem('ptrexx_card_history_v1');
@@ -43,68 +43,52 @@ export const MohitAccountPage: React.FC = () => {
       return [];
     }
   });
-  const [orders, setOrders] = useState<OrderRecord[]>(() => {
-    try {
-      const raw = localStorage.getItem('ptrexx_payment_history_v1');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [tab, setTab] = useState<ProfileTab>('gifts');
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name || '');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
-  const license = getProLicense();
+  const entitlements = useEntitlements();
 
   useEffect(() => {
-    if (!user?.email) return;
-    fetch(`/api/account.php?action=summary&email=${encodeURIComponent(user.email)}`)
-      .then((r) => (r.ok ? r.json() : null))
+    if (!user?.id) {
+      setOrders([]);
+      return;
+    }
+    apiRequest<{
+      ok?: boolean;
+      gifts?: GiftItem[];
+      orders?: OrderRecord[];
+      entitlements?: UserEntitlements;
+    }>('/api/account.php?action=summary', { auth: true })
       .then((d) => {
         if (!d || !d.ok) return;
-        if (Array.isArray(d.gifts) && d.gifts.length > 0) {
-          setHistory((prev) => {
-            const byId = new Map<string, GiftItem>();
-            for (const g of d.gifts as GiftItem[]) {
-              byId.set(g.id, {
-                ...g,
-                url: `${window.location.origin}/${g.payload.k}/#c=${g.id}`,
-              });
-            }
-            for (const local of prev) {
-              if (!byId.has(local.id)) byId.set(local.id, local);
-            }
-            return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
-          });
+        if (Array.isArray(d.gifts)) {
+          const serverGifts = d.gifts.map((g) => ({
+            ...g,
+            url: `${window.location.origin}/${g.payload.k}/#c=${g.id}`,
+          }));
+          setHistory(serverGifts);
         }
-        if (Array.isArray(d.orders) && d.orders.length > 0) {
-          setOrders((prev) => {
-            const byOrder = new Map<string, OrderRecord>();
-            for (const o of d.orders as OrderRecord[]) byOrder.set(o.order_id, o);
-            for (const lo of prev) {
-              if (!byOrder.has(lo.order_id)) byOrder.set(lo.order_id, lo);
-            }
-            return Array.from(byOrder.values()).sort((a, b) => b.created_at - a.created_at);
-          });
+        if (Array.isArray(d.orders)) {
+          setOrders(d.orders);
         }
       })
       .catch(() => {});
-  }, [user?.email]);
+  }, [user?.id]);
 
   const handleSaveName = () => {
     if (!user || !nameInput.trim()) {
       setEditingName(false);
       return;
     }
-    const updated = { ...user, name: nameInput.trim() };
-    setUser(updated);
-    localStorage.setItem('mohit_user_v1', JSON.stringify(updated));
-    fetch('/api/account.php?action=update_name', {
+    const nextName = nameInput.trim();
+    updateLocalUserProfile({ name: nextName });
+    apiRequest('/api/account.php?action=update_name', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: user.email, name: updated.name }),
+      auth: true,
+      body: { email: user.email, name: nextName },
     }).catch(() => {});
     setEditingName(false);
   };
@@ -125,7 +109,20 @@ export const MohitAccountPage: React.FC = () => {
           </Link>
         </div>
 
-        {!user ? (
+        {authLoading ? (
+          <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
+            <h1 className="m-editorial-h2">Loading your account...</h1>
+            <p className="m-panel-lead">Verifying your session with SmoochPage.</p>
+          </div>
+        ) : authError && !user ? (
+          <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
+            <h1 className="m-editorial-h2">Account verification issue</h1>
+            <p className="m-panel-lead" style={{ color: '#DC2626' }}>{authError}</p>
+            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate('/mohit/auth?next=/mohit/account')}>
+              Sign in again →
+            </button>
+          </div>
+        ) : !user ? (
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
             <h1 className="m-editorial-h2">Sign in to view your gifts</h1>
             <p className="m-panel-lead">Manage your live gifts, payment history, analytics, and Pro passes.</p>
@@ -178,7 +175,11 @@ export const MohitAccountPage: React.FC = () => {
               </div>
 
               <div style={{ display: 'inline-block', marginTop: 8, background: '#EFF6FF', color: '#1D4ED8', padding: '3px 10px', borderRadius: 9999, fontSize: 11.5, fontWeight: 600 }}>
-                🎁 {license ? `Pro Active: ${license.plan}` : 'Free trial: Available'}
+                🎁 {entitlements.has_unlimited
+                  ? 'VIP Unlimited Active'
+                  : entitlements.is_pro
+                  ? `Pro Credits Left: ${entitlements.credits_remaining}`
+                  : 'Free Plan'}
               </div>
 
               {/* 4-Stat Bar */}
@@ -377,16 +378,13 @@ export const MohitAccountPage: React.FC = () => {
                 <div style={{ fontSize: 13 }}>
                   <strong>Account Email:</strong> {user.email}
                 </div>
-                <button
-                  type="button"
-                  className="m-outline-pill"
-                  onClick={() => {
-                    localStorage.removeItem('mohit_user_v1');
-                    setUser(null);
-                  }}
-                >
-                  <LogOut size={14} style={{ marginRight: 6 }} /> Sign out
-                </button>
+                  <button
+                    type="button"
+                    className="m-outline-pill"
+                    onClick={() => logout()}
+                  >
+                    <LogOut size={14} style={{ marginRight: 6 }} /> Sign out
+                  </button>
                 <button
                   type="button"
                   className="m-outline-pill"

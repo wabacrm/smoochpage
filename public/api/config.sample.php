@@ -1,11 +1,19 @@
 <?php
-// Copy to config.php on server or let GitHub Actions generate it from Secrets.
+// Recommended: Place a copy outside public_html as ../smoochpage-config.php
+// (or let GitHub Actions generate public_html/api/config.php from Secrets).
 return [
-    'razorpay_key_id' => getenv('RAZORPAY_KEY_ID') ?: '',
-    'razorpay_key_secret' => getenv('RAZORPAY_KEY_SECRET') ?: '',
-    'razorpay_webhook_secret' => getenv('RAZORPAY_WEBHOOK_SECRET') ?: '',
+    'app_env' => getenv('APP_ENV') ?: 'production',
     'db_host' => getenv('DB_HOST') ?: 'localhost',
+    'db_port' => (int)(getenv('DB_PORT') ?: 3306),
     'db_name' => getenv('DB_NAME') ?: '',
     'db_user' => getenv('DB_USER') ?: '',
     'db_pass' => getenv('DB_PASS') ?: '',
+    'razorpay_key_id' => getenv('RAZORPAY_KEY_ID') ?: '',
+    'razorpay_key_secret' => getenv('RAZORPAY_KEY_SECRET') ?: '',
+    'razorpay_webhook_secret' => getenv('RAZORPAY_WEBHOOK_SECRET') ?: '',
+    'firebase_project_id' => getenv('FIREBASE_PROJECT_ID') ?: '',
+    'smtp_host' => getenv('SMTP_HOST') ?: '',
+    'smtp_port' => (int)(getenv('SMTP_PORT') ?: 465),
+    'smtp_user' => getenv('SMTP_USER') ?: '',
+    'smtp_pass' => getenv('SMTP_PASS') ?: '',
 ];

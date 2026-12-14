@@ -1,106 +1,298 @@
 <?php
-header('Content-Type: application/json; charset=utf-8');
-header('X-Content-Type-Options: nosniff');
-require_once __DIR__ . '/db.php';
+declare(strict_types=1);
 
-$storageDir = __DIR__ . '/cards';
-if (!is_dir($storageDir)) {
-    @mkdir($storageDir, 0755, true);
+require_once __DIR__ . '/lib/bootstrap.php';
+require_once __DIR__ . '/lib/auth.php';
+require_once __DIR__ . '/lib/payments.php';
+
+$pdo = requireDbConnection();
+$method = requireHttpMethod(['GET', 'POST', 'PUT', 'DELETE']);
+$action = sanitizeStringInput($_GET['action'] ?? '', 24);
+
+const ALLOWED_TEMPLATE_KEYS = [
+    'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+];
+
+function isValidCardId(string $id): bool {
+    return preg_match('/^[a-z0-9]{5,16}$/', $id) === 1;
 }
 
-function respond($code, $data) {
-    http_response_code($code);
-    echo json_encode($data);
-    exit;
+function isSafeImageDataUrl(mixed $url): bool {
+    if (!is_string($url) || strlen($url) > 450000) {
+        return false;
+    }
+    return preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/', $url) === 1;
 }
 
-function isValidId($id) {
-    return is_string($id) && preg_match('/^[a-z0-9]{5,12}$/', $id) === 1;
+function sanitizeCardPayload(array $data): array {
+    $tplKey = (string)($data['k'] ?? '');
+    if (!in_array($tplKey, ALLOWED_TEMPLATE_KEYS, true)) {
+        jsonError(400, 'Invalid template key', 'invalid_template');
+    }
+
+    $clean = [
+        'k' => $tplKey,
+        't' => sanitizeStringInput($data['t'] ?? 'Boo Boo', 30),
+        'f' => sanitizeStringInput($data['f'] ?? 'Buggu', 30),
+        'm' => sanitizeStringInput($data['m'] ?? '', 400),
+        's' => ($data['s'] ?? 'b') === 'g' ? 'g' : 'b',
+        'th' => sanitizeStringInput($data['th'] ?? 'parchment', 24),
+        'lg' => sanitizeStringInput($data['lg'] ?? 'hinglish', 16),
+        'mu' => isset($data['mu']) ? (bool)$data['mu'] : true,
+    ];
+
+    if (!empty($data['oc'])) {
+        $clean['oc'] = sanitizeStringInput($data['oc'], 48);
+    }
+    if (!empty($data['pq'])) {
+        $clean['pq'] = sanitizeStringInput($data['pq'], 80);
+    }
+    if (!empty($data['pal']) && is_array($data['pal'])) {
+        $clean['pal'] = $data['pal'];
+    }
+    if (!empty($data['p'])) {
+        if (!isSafeImageDataUrl($data['p'])) {
+            jsonError(400, 'Invalid or oversized photo upload', 'invalid_image');
+        }
+        $clean['p'] = $data['p'];
+    }
+    if (!empty($data['mem']) && is_array($data['mem'])) {
+        $safeMem = [];
+        foreach (array_slice($data['mem'], 0, 8) as $m) {
+            if (is_array($m) && !empty($m['img']) && isSafeImageDataUrl($m['img'])) {
+                $safeMem[] = [
+                    'img' => $m['img'],
+                    'caption' => sanitizeStringInput($m['caption'] ?? '', 80),
+                ];
+            }
+        }
+        if (!empty($safeMem)) {
+            $clean['mem'] = $safeMem;
+        }
+    }
+
+    // Preserve extra non-sensitive template-specific fields safely
+    foreach (['pr', 'dt', 'cd', 'lv', 'gft', 'prm', 'pm', 'hs', 'dd'] as $extraKey) {
+        if (isset($data[$extraKey])) {
+            $clean[$extraKey] = $data[$extraKey];
+        }
+    }
+
+    return $clean;
 }
 
-$pdo = getDbConnection();
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+function cardRequiresProEntitlement(array $payload, bool $hasPasscode): bool {
+    if ($hasPasscode || !empty($payload['p']) || !empty($payload['mem']) || !empty($payload['pr'])) {
+        return true;
+    }
+    return in_array($payload['k'], ['bday', 'love', 'loveos', 'membook', 'diwali', 'dinner'], true);
+}
 
+// 1. Public Recipient View (strips private content if passcode-locked)
 if ($method === 'GET') {
-    $id = $_GET['id'] ?? '';
-    if (!isValidId($id)) {
-        respond(400, ['error' => 'Invalid card ID']);
+    $id = preg_replace('/[^a-z0-9]/', '', strtolower((string)($_GET['id'] ?? '')));
+    if (!isValidCardId($id)) {
+        jsonError(400, 'Invalid card ID', 'invalid_card_id');
     }
 
-    if ($pdo) {
-        $stmt = $pdo->prepare('SELECT payload_json FROM cards WHERE id = ? LIMIT 1');
-        $stmt->execute([$id]);
-        $row = $stmt->fetch();
-        if ($row && !empty($row['payload_json'])) {
-            echo $row['payload_json'];
-            exit;
-        }
+    $stmt = $pdo->prepare(
+        'SELECT id, template_key, to_name, from_name, payload_json, passcode_hash
+         FROM cards WHERE id = ? AND is_active = 1 LIMIT 1'
+    );
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        jsonError(404, 'Card not found', 'card_not_found');
     }
 
-    $file = $storageDir . '/' . $id . '.json';
-    if (!file_exists($file)) {
-        respond(404, ['error' => 'Card not found']);
+    $payload = json_decode((string)$row['payload_json'], true) ?: [];
+    $payload['i'] = $row['id'];
+    $hasPasscode = !empty($row['passcode_hash']) || !empty($payload['pc']);
+
+    if ($hasPasscode) {
+        jsonSuccess([
+            'locked' => true,
+            'card' => [
+                'i' => $row['id'],
+                'k' => $payload['k'] ?? $row['template_key'],
+                't' => $payload['t'] ?? $row['to_name'],
+                'f' => $payload['f'] ?? $row['from_name'],
+                'oc' => $payload['oc'] ?? '',
+                'th' => $payload['th'] ?? 'parchment',
+                'lg' => $payload['lg'] ?? 'hinglish',
+                'pq' => $payload['pq'] ?? '',
+                'locked' => true,
+            ],
+        ]);
     }
-    $raw = file_get_contents($file);
-    if ($raw === false) {
-        respond(500, ['error' => 'Read failed']);
-    }
-    echo $raw;
-    exit;
+
+    unset($payload['pc']);
+    jsonResponse(200, $payload);
 }
 
-if ($method === 'POST') {
-    $rawBody = file_get_contents('php://input');
-    if (!$rawBody || strlen($rawBody) > 2 * 1024 * 1024) {
-        respond(413, ['error' => 'Payload empty or too large (max 2MB)']);
+// 2. Public Recipient Passcode Unlock
+if ($method === 'POST' && $action === 'unlock') {
+    $body = readJsonBody(16384);
+    $id = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['id'] ?? $_GET['id'] ?? '')));
+    $passcode = trim((string)($body['passcode'] ?? ''));
+
+    if (!isValidCardId($id) || $passcode === '') {
+        jsonError(400, 'Card ID and passcode are required', 'invalid_unlock_request');
     }
 
-    $data = json_decode($rawBody, true);
-    if (!is_array($data) || empty($data['k'])) {
-        respond(400, ['error' => 'Invalid card payload']);
+    $stmt = $pdo->prepare('SELECT id, payload_json, passcode_hash FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
+    $stmt->execute([$id]);
+    $row = $stmt->fetch();
+    if (!$row) {
+        jsonError(404, 'Card not found', 'card_not_found');
     }
 
-    $id = $data['i'] ?? '';
-    if (!isValidId($id)) {
-        $id = substr(bin2hex(random_bytes(4)), 0, 7);
-        $data['i'] = $id;
+    $payload = json_decode((string)$row['payload_json'], true) ?: [];
+    $valid = false;
+    if (!empty($row['passcode_hash'])) {
+        $valid = password_verify($passcode, (string)$row['passcode_hash']);
+    } elseif (!empty($payload['pc'])) {
+        $valid = hash_equals((string)$payload['pc'], $passcode);
     }
 
-    $encoded = json_encode($data, JSON_UNESCAPED_UNICODE);
-    $saved = false;
-
-    if ($pdo) {
-        try {
-            $userEmail = strtolower(trim((string)($data['ue'] ?? '')));
-            $stmt = $pdo->prepare(
-                'INSERT INTO cards (id, user_email, template_key, to_name, from_name, payload_json, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                 ON DUPLICATE KEY UPDATE template_key = VALUES(template_key), to_name = VALUES(to_name), from_name = VALUES(from_name), payload_json = VALUES(payload_json)'
-            );
-            $stmt->execute([
-                $id,
-                substr($userEmail, 0, 190),
-                substr((string)($data['k'] ?? 'sorry'), 0, 24),
-                substr((string)($data['t'] ?? ''), 0, 80),
-                substr((string)($data['f'] ?? ''), 0, 80),
-                $encoded,
-                time(),
-            ]);
-            $saved = true;
-        } catch (Throwable $e) {
-            $saved = false;
-        }
+    if (!$valid) {
+        jsonError(401, 'Incorrect passcode', 'invalid_passcode');
     }
 
-    if (!$saved) {
-        $file = $storageDir . '/' . $id . '.json';
-        $ok = file_put_contents($file, $encoded);
-        if ($ok === false) {
-            respond(500, ['error' => 'Failed to save card']);
-        }
-    }
-
-    respond(200, ['id' => $id, 'ok' => true]);
+    unset($payload['pc']);
+    $payload['i'] = $row['id'];
+    jsonSuccess(['unlocked' => true, 'card' => $payload]);
 }
 
-respond(405, ['error' => 'Method not allowed']);
+// 3. Authenticated Card Creation (POST)
+if ($method === 'POST' && ($action === '' || $action === 'create')) {
+    $user = requireFirebaseUser($pdo);
+    $raw = readJsonBody(2097152);
+    $clean = sanitizeCardPayload($raw);
+    $passcode = trim((string)($raw['pc'] ?? ''));
+    $hasPasscode = $passcode !== '';
+    $passcodeHash = $hasPasscode ? password_hash($passcode, PASSWORD_DEFAULT) : null;
+
+    // Server-generated unique card ID prevents IDOR overwrite
+    $cardId = substr(bin2hex(random_bytes(5)), 0, 8);
+    $clean['i'] = $cardId;
+    if ($hasPasscode) {
+        $clean['has_pc'] = true;
+    }
+
+    $encoded = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $now = time();
+
+    $pdo->beginTransaction();
+    try {
+        $purchaseId = null;
+        if (cardRequiresProEntitlement($clean, $hasPasscode)) {
+            $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId);
+        }
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO cards (id, user_id, purchase_id, user_email, template_key, to_name, from_name, payload_json, passcode_hash, is_active, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
+        );
+        $stmt->execute([
+            $cardId,
+            $user['id'],
+            $purchaseId,
+            $user['email'],
+            $clean['k'],
+            $clean['t'],
+            $clean['f'],
+            $encoded,
+            $passcodeHash,
+            $now,
+            $now,
+        ]);
+
+        $pdo->commit();
+    } catch (PaymentException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        logApiError('card_create_failed', $e, ['user_id' => $user['id']]);
+        jsonError(500, 'Failed to save card', 'card_save_failed');
+    }
+
+    jsonSuccess(['id' => $cardId], 201);
+}
+
+// 4. Authenticated Card Update (PUT or POST ?action=update)
+if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
+    $user = requireFirebaseUser($pdo);
+    $raw = readJsonBody(2097152);
+    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower((string)($raw['i'] ?? $_GET['id'] ?? '')));
+    if (!isValidCardId($cardId)) {
+        jsonError(400, 'Invalid card ID', 'invalid_card_id');
+    }
+
+    $check = $pdo->prepare('SELECT id, user_id, passcode_hash FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
+    $check->execute([$cardId]);
+    $existing = $check->fetch();
+    if (!$existing) {
+        jsonError(404, 'Card not found', 'card_not_found');
+    }
+    if ((string)$existing['user_id'] !== $user['id']) {
+        jsonError(403, 'You do not have permission to edit this card', 'forbidden');
+    }
+
+    $clean = sanitizeCardPayload($raw);
+    $clean['i'] = $cardId;
+    $passcode = trim((string)($raw['pc'] ?? ''));
+    $passcodeHash = $passcode !== '' ? password_hash($passcode, PASSWORD_DEFAULT) : $existing['passcode_hash'];
+    if ($passcodeHash) {
+        $clean['has_pc'] = true;
+    }
+
+    $encoded = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $pdo->prepare(
+        'UPDATE cards SET template_key = ?, to_name = ?, from_name = ?, payload_json = ?, passcode_hash = ?, updated_at = ? WHERE id = ? AND user_id = ?'
+    )->execute([
+        $clean['k'],
+        $clean['t'],
+        $clean['f'],
+        $encoded,
+        $passcodeHash,
+        time(),
+        $cardId,
+        $user['id'],
+    ]);
+
+    jsonSuccess(['id' => $cardId]);
+}
+
+// 5. Authenticated Card Delete (DELETE or POST ?action=delete)
+if ($method === 'DELETE' || ($method === 'POST' && $action === 'delete')) {
+    $user = requireFirebaseUser($pdo);
+    $body = $method === 'POST' ? readJsonBody(8192) : [];
+    $cardId = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['id'] ?? $_GET['id'] ?? '')));
+    if (!isValidCardId($cardId)) {
+        jsonError(400, 'Invalid card ID', 'invalid_card_id');
+    }
+
+    $check = $pdo->prepare('SELECT id, user_id FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
+    $check->execute([$cardId]);
+    $existing = $check->fetch();
+    if (!$existing) {
+        jsonError(404, 'Card not found', 'card_not_found');
+    }
+    if ((string)$existing['user_id'] !== $user['id']) {
+        jsonError(403, 'You do not have permission to delete this card', 'forbidden');
+    }
+
+    $pdo->prepare('UPDATE cards SET is_active = 0, updated_at = ? WHERE id = ? AND user_id = ?')
+        ->execute([time(), $cardId, $user['id']]);
+
+    jsonSuccess(['deleted' => true, 'id' => $cardId]);
+}
+
+jsonError(400, 'Unknown card action', 'unknown_action');

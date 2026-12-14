@@ -70,22 +70,9 @@ export async function initTracking(): Promise<void> {
       if (data.meta_pixel_id) injectMetaPixel(data.meta_pixel_id);
       if (data.ga4_id) injectGA4(data.ga4_id);
       if (data.clarity_id) injectClarity(data.clarity_id);
-      return;
     }
   } catch {
-    // Fallback to local admin config when testing locally
-  }
-
-  try {
-    const raw = localStorage.getItem('ptrexx_admin_config_v1');
-    if (raw) {
-      const cfg = JSON.parse(raw);
-      if (cfg.metaPixelId) injectMetaPixel(cfg.metaPixelId);
-      if (cfg.ga4Id) injectGA4(cfg.ga4Id);
-      if (cfg.clarityId) injectClarity(cfg.clarityId);
-    }
-  } catch {
-    // ignore
+    // Public settings unavailable in local Vite dev without PHP
   }
 }
 

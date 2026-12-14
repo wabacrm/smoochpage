@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import type { LanguageMode } from '../types/card';
 import { sound } from '../utils/sound';
@@ -11,6 +11,8 @@ interface WaxSealEnvelopeProps {
   lang: LanguageMode;
   passcode?: string;
   passcodeHint?: string;
+  isLocked?: boolean;
+  onVerifyPasscode?: (pin: string) => Promise<{ ok: boolean; error?: string }>;
   onOpen: () => void;
 }
 
@@ -22,26 +24,73 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
   lang,
   passcode,
   passcodeHint,
+  isLocked,
+  onVerifyPasscode,
   onOpen,
 }) => {
+  const requiresServerUnlock = Boolean(isLocked && onVerifyPasscode);
+  const requiresLock = requiresServerUnlock || Boolean(passcode);
+
   const [breaking, setBreaking] = useState(false);
   const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState(false);
-  const [unlocked, setUnlocked] = useState(!passcode);
+  const [pinError, setPinError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [unlocked, setUnlocked] = useState(!requiresLock);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  useEffect(() => {
+    setUnlocked(!(Boolean(isLocked && onVerifyPasscode) || Boolean(passcode)));
+  }, [isLocked, onVerifyPasscode, passcode]);
+
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (verifying) return;
+
+    const trimmed = pinInput.trim();
+    if (!trimmed) {
+      sound.playTap();
+      setPinError(
+        lang === 'hinglish' ? 'Passcode likho pehle 🥺' : 'Please enter the secret passcode.'
+      );
+      return;
+    }
+
+    if (requiresServerUnlock && onVerifyPasscode) {
+      setVerifying(true);
+      setPinError(null);
+      try {
+        const result = await onVerifyPasscode(trimmed);
+        if (result.ok) {
+          sound.playFlip();
+          setUnlocked(true);
+          setPinError(null);
+        } else {
+          sound.playTap();
+          setPinError(
+            result.error ||
+              (lang === 'hinglish' ? 'Galat code! Dobara try karo 🥺' : 'Incorrect passcode. Please try again.')
+          );
+        }
+      } catch {
+        sound.playTap();
+        setPinError('Network error. Please check your connection and try again.');
+      } finally {
+        setVerifying(false);
+      }
+      return;
+    }
+
     if (!passcode) {
       setUnlocked(true);
       return;
     }
-    if (pinInput.trim().toLowerCase() === passcode.trim().toLowerCase()) {
+
+    if (trimmed.toLowerCase() === passcode.trim().toLowerCase()) {
       sound.playFlip();
       setUnlocked(true);
-      setPinError(false);
+      setPinError(null);
     } else {
       sound.playTap();
-      setPinError(true);
+      setPinError(lang === 'hinglish' ? 'Galat code! Dobara try karo 🥺' : 'Not quite! Try again 🥺');
     }
   };
 
@@ -80,18 +129,21 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
             className={`pin-input ${pinError ? 'error' : ''}`}
             placeholder={lang === 'hinglish' ? 'Passcode likho...' : 'Enter secret passcode...'}
             value={pinInput}
+            disabled={verifying}
             onChange={(e) => {
               setPinInput(e.target.value);
-              setPinError(false);
+              setPinError(null);
             }}
           />
-          {pinError && (
-            <p className="pin-err-msg">
-              {lang === 'hinglish' ? 'Galat code! Dobara try karo 🥺' : 'Not quite! Try again 🥺'}
-            </p>
-          )}
-          <button type="submit" className="btn primary full">
-            {lang === 'hinglish' ? 'Envelope Unlock Karo 🔓' : 'Unlock Envelope 🔓'}
+          {pinError && <p className="pin-err-msg">{pinError}</p>}
+          <button type="submit" className="btn primary full" disabled={verifying}>
+            {verifying
+              ? lang === 'hinglish'
+                ? 'Verify ho raha hai…'
+                : 'Verifying…'
+              : lang === 'hinglish'
+              ? 'Envelope Unlock Karo 🔓'
+              : 'Unlock Envelope 🔓'}
           </button>
         </form>
       ) : (

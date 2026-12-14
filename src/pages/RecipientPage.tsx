@@ -23,7 +23,12 @@ import {
 } from '../components/games/NewWorlds';
 import { getTemplateByKey, THEMES } from '../data/templates';
 import type { CardPayload, TemplateKey } from '../types/card';
-import { decodePayload, extractCardIdFromHash, fetchCardFromServer } from '../utils/codec';
+import {
+  decodePayload,
+  extractCardIdFromHash,
+  fetchCardFromServer,
+  unlockCardOnServer,
+} from '../utils/codec';
 import { downloadKeepsakePng } from '../utils/snapshot';
 import { sound } from '../utils/sound';
 
@@ -39,7 +44,7 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
 
   const fallbackKey = (forcedTemplate ?? templateParam ?? 'sorry') as TemplateKey;
   const serverId = useMemo(() => extractCardIdFromHash(location.hash), [location.hash]);
-  const [serverPayload, setServerPayload] = useState<CardPayload | null>(null);
+  const [serverPayload, setServerPayload] = useState<(CardPayload & { locked?: boolean }) | null>(null);
   const [loadingServer, setLoadingServer] = useState(Boolean(serverId));
 
   useEffect(() => {
@@ -100,6 +105,18 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
       sound.stopAmbient();
     };
   }, [muted]);
+
+  const handleVerifyServerPasscode = async (pin: string) => {
+    if (!serverId) {
+      return { ok: false, error: 'Card ID missing' };
+    }
+    const res = await unlockCardOnServer(serverId, pin, fallbackKey);
+    if (res.ok) {
+      setServerPayload({ ...res.card, locked: false });
+      return { ok: true };
+    }
+    return { ok: false, error: res.error };
+  };
 
   const handleOpenEnvelope = () => {
     if (serverId) {
@@ -215,8 +232,10 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
             headline={tpl.envelopeTitle[lang]}
             subline={tpl.envelopeSubtitle[lang]}
             lang={lang}
-            passcode={payload.pc}
+            passcode={serverId ? undefined : payload.pc}
             passcodeHint={payload.pq}
+            isLocked={Boolean(serverId && serverPayload?.locked)}
+            onVerifyPasscode={serverId && serverPayload?.locked ? handleVerifyServerPasscode : undefined}
             onOpen={handleOpenEnvelope}
           />
         )}

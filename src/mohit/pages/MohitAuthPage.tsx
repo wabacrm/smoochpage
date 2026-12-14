@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { loginWithGoogle, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../components/MohitAuthModal';
 import '../mohit.css';
 
@@ -10,27 +11,64 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
   const nextUrl = params.get('next') || '/mohit/templates';
   const backUrl = params.get('back') || '/mohit';
 
-  const [otpMode, setOtpMode] = useState(false);
-  const [email, setEmail] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState('');
-  const [otpError, setOtpError] = useState('');
+  const { user, loading: authLoading } = useAuth();
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [errMsg, setErrMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate(nextUrl, { replace: true });
+    }
+  }, [authLoading, user, navigate, nextUrl]);
 
   if (mode === 'auth') {
     return (
       <div className="mohit-root">
         <MohitAuthModal
           open={true}
-          onClose={() => navigate('/mohit')}
-          onSuccess={() => navigate(nextUrl)}
+          onClose={() => navigate(backUrl)}
+          onSuccess={() => navigate(nextUrl, { replace: true })}
         />
       </div>
     );
   }
 
+  const handleGoogleStart = async () => {
+    setErrMsg(null);
+    setGoogleLoading(true);
+    try {
+      await loginWithGoogle();
+      navigate(nextUrl, { replace: true });
+    } catch (err) {
+      setErrMsg(err instanceof Error ? err.message : 'Google sign-in failed');
+    } finally {
+      setGoogleLoading(false);
+    }
+  };
+
   return (
-    <div className="mohit-root" style={{ minHeight: '100vh', background: '#FAF7F5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-      <div className="m-auth-card" style={{ maxWidth: 410, padding: '28px 26px 26px', textAlign: 'center', position: 'relative', background: '#fff' }}>
+    <div
+      className="mohit-root"
+      style={{
+        minHeight: '100vh',
+        background: '#FAF7F5',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+      }}
+    >
+      <div
+        className="m-auth-card"
+        style={{
+          maxWidth: 410,
+          padding: '28px 26px 26px',
+          textAlign: 'center',
+          position: 'relative',
+          background: '#fff',
+        }}
+      >
         <button
           type="button"
           className="m-auth-close"
@@ -41,105 +79,67 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
           <X size={16} />
         </button>
 
-        <h1 style={{ fontFamily: 'var(--m-font-serif)', fontSize: 30, fontWeight: 700, margin: '8px 0 8px', textAlign: 'left' }}>
+        <h1
+          style={{
+            fontFamily: 'var(--m-font-serif)',
+            fontSize: 30,
+            fontWeight: 700,
+            margin: '8px 0 8px',
+            textAlign: 'left',
+          }}
+        >
           You&apos;re on your way! 🎉
         </h1>
         <p style={{ fontSize: 14, color: 'var(--m-mute)', margin: '0 0 24px', textAlign: 'left', lineHeight: 1.5 }}>
-          {otpMode
-            ? 'Enter your email to receive a quick verification code (use dummy OTP: 1234).'
-            : 'Sign in with Google—it only takes a few seconds.'}
+          Sign in with Google or your email—it only takes a few seconds.
         </p>
 
-        {!otpMode ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <button
-              type="button"
-              className="m-auth-cta"
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
-              onClick={() => {
-                localStorage.setItem(
-                  'mohit_user_v1',
-                  JSON.stringify({ name: 'Mohit', email: 'mohit@smoochpage.store', verified: true })
-                );
-                navigate(nextUrl);
-              }}
-            >
-              <span style={{ width: 22, height: 22, borderRadius: '50%', background: '#fff', color: '#C8385A', fontWeight: 800, fontSize: 13, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                G
-              </span>
-              <span>Continue with Google</span>
-            </button>
-
-            <button
-              type="button"
-              style={{ background: 'none', border: 'none', color: '#6B555D', fontSize: 13, fontWeight: 500, textDecoration: 'underline', textUnderlineOffset: 3, cursor: 'pointer' }}
-              onClick={() => setOtpMode(true)}
-            >
-              Sign in with email code instead
-            </button>
-          </div>
-        ) : (
-          <form
-            style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              setOtpError('');
-              if (!otpSent) {
-                setOtpSent(true);
-              } else {
-                if (otpCode.trim() !== '1234') {
-                  setOtpError('Invalid code. Use dummy OTP: 1234');
-                  return;
-                }
-                localStorage.setItem(
-                  'mohit_user_v1',
-                  JSON.stringify({ name: email.split('@')[0] || 'Creator', email: email.trim(), verified: true })
-                );
-                navigate(nextUrl);
-              }
-            }}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <button
+            type="button"
+            className="m-auth-cta"
+            disabled={googleLoading}
+            style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}
+            onClick={handleGoogleStart}
           >
-            <input
-              type="email"
-              required
-              className="m-auth-input"
-              placeholder="yourname@gmail.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            {otpSent && (
-              <>
-                <input
-                  type="text"
-                  required
-                  maxLength={4}
-                  className="m-auth-input"
-                  placeholder="Enter 4-digit code (1234)"
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value)}
-                />
-                <span style={{ fontSize: 11.5, color: '#15803D', textAlign: 'left' }}>
-                  Dummy OTP for testing: <strong>1234</strong>
-                </span>
-              </>
-            )}
-            {otpError && <span style={{ fontSize: 12, color: '#DC2626', textAlign: 'left' }}>{otpError}</span>}
-            <button type="submit" className="m-auth-cta">
-              {otpSent ? 'Verify 1234 & Continue →' : 'Send Sign-In Code →'}
-            </button>
-            <button
-              type="button"
-              style={{ background: 'none', border: 'none', color: '#6B555D', fontSize: 12.5, cursor: 'pointer' }}
-              onClick={() => {
-                setOtpMode(false);
-                setOtpSent(false);
-                setOtpError('');
+            <span
+              style={{
+                width: 22,
+                height: 22,
+                borderRadius: '50%',
+                background: '#fff',
+                color: '#C8385A',
+                fontWeight: 800,
+                fontSize: 13,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
             >
-              ← Back to Google sign in
-            </button>
-          </form>
-        )}
+              G
+            </span>
+            <span>{googleLoading ? 'Signing in...' : 'Continue with Google'}</span>
+          </button>
+
+          {errMsg && <span style={{ fontSize: 12.5, color: '#DC2626', textAlign: 'center' }}>{errMsg}</span>}
+
+          <button
+            type="button"
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#6B555D',
+              fontSize: 13,
+              fontWeight: 500,
+              textDecoration: 'underline',
+              textUnderlineOffset: 3,
+              cursor: 'pointer',
+            }}
+            onClick={() => setEmailModalOpen(true)}
+          >
+            Sign in with email &amp; password instead
+          </button>
+        </div>
 
         <div style={{ marginTop: 22, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <div style={{ display: 'flex', gap: 5 }}>
@@ -152,6 +152,12 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
           </Link>
         </div>
       </div>
+
+      <MohitAuthModal
+        open={emailModalOpen}
+        onClose={() => setEmailModalOpen(false)}
+        onSuccess={() => navigate(nextUrl, { replace: true })}
+      />
     </div>
   );
 };

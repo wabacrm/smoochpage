@@ -2,16 +2,17 @@ import React from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { getMohitProduct } from '../data/catalog';
+import { useAuth } from '../../lib/auth';
 import '../mohit.css';
 
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const product = getMohitProduct(slug);
+  const { user } = useAuth();
 
   const handleMakeYours = () => {
     const target = `/mohit/create/${product.slug}`;
-    const user = localStorage.getItem('mohit_user_v1');
     if (!user) {
       navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(`/mohit/demo/${product.slug}`)}`);
     } else {
