@@ -147,6 +147,16 @@ CREATE TABLE subscriptions (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE subscription_discount_reservations (
+  order_id VARCHAR(64) PRIMARY KEY,
+  subscription_id VARCHAR(32) NOT NULL,
+  user_id VARCHAR(32) NOT NULL,
+  discount_paise INTEGER NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'reserved',
+  expires_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE cards (
   id VARCHAR(16) PRIMARY KEY,
   user_id VARCHAR(32) NULL,
@@ -284,10 +294,54 @@ mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Cancelled su
 mAssert((int)$pdo->query("SELECT is_active FROM cards WHERE id = 'card001'")->fetchColumn() === 1, 'Published card remains permanently accessible after subscription cancellation');
 
 // Refund reconciles Alice's subscription redemption & discount accounting cleanly
-reconcileRefundedPayment($pdo, 'pay_t1');
+// First test Partial Refund Policy: ₹10 partial refund on ₹111.75 order must NOT restore redemption or revoke ownership
+$partialRes = reconcileRefundedPayment($pdo, 'pay_t1', 1000);
+mAssert($partialRes['partial_refund'] === true && userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Partial refund does not revoke ownership or restore discount redemption');
+
+// Full refund reconciles redemption & cap AT MOST ONCE (repeated refund is idempotent)
+reconcileRefundedPayment($pdo, 'pay_t1', 11175);
+reconcileRefundedPayment($pdo, 'pay_t1', 11175); // duplicate refund webhook
 $subReconciled = $pdo->query("SELECT redemptions_used, discount_used_paise FROM subscriptions WHERE id = '{$subAlice['id']}'")->fetch();
-mAssert((int)$subReconciled['redemptions_used'] === 0 && (int)$subReconciled['discount_used_paise'] === 0, 'Refund reconciles redemption count & discount_used_paise back to 0');
+mAssert((int)$subReconciled['redemptions_used'] === 0 && (int)$subReconciled['discount_used_paise'] === 0, 'Full refund + duplicate webhook restores redemption count & discount_used_paise exactly once');
 mAssert((int)$pdo->query("SELECT is_active FROM cards WHERE id = 'card001'")->fetchColumn() === 1, 'Refund never deactivates published cards');
+
+// 5. Concurrent Checkout Reservations & Stale Expiration Audit
+$pdo->exec("UPDATE subscriptions SET redemptions_used = 4, discount_used_paise = 0, monthly_discount_cap_paise = 10000 WHERE user_id = 'usr_bob'");
+$bobSub = getActiveSubscription($pdo, 'usr_bob');
+$r1 = reserveSubscriptionDiscountForOrder($pdo, 'ord_conc_1', $bobSub['id'], 'usr_bob', 2235, $now, 900);
+$r2 = reserveSubscriptionDiscountForOrder($pdo, 'ord_conc_2', $bobSub['id'], 'usr_bob', 2235, $now, 900);
+mAssert($r1 === true && $r2 === false, 'Concurrent checkout #2 cannot reserve discount when only 1 redemption remains');
+
+// Second concurrent resolveOrderPricing sees 0 remaining redemptions and falls back to full price
+$bobConcPricing = resolveOrderPricing($pdo, 'template', '', 'diwali-lights', 'template', 'usr_bob');
+mAssert($bobConcPricing['subscription_discount_paise'] === 0 && $bobConcPricing['amount_paise'] === 4900, 'Concurrent second checkout session receives full price instead of double discount');
+
+// Release failed reservation -> slot immediately available again
+releaseSubscriptionDiscountReservation($pdo, 'ord_conc_1', $now + 5);
+$bobAfterRelease = getActiveSubscription($pdo, 'usr_bob', $now + 6);
+mAssert($bobAfterRelease['redemptions_remaining'] === 1, 'Releasing failed order reservation restores remaining redemption cleanly');
+
+// Exceptional case: expired reservation whose quota was taken elsewhere must NOT fulfill discounted order
+reserveSubscriptionDiscountForOrder($pdo, 'ord_late_1', $bobSub['id'], 'usr_bob', 2235, $now, 60);
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, template_slug, original_amount_paise, subscription_id, subscription_plan_code, subscription_discount_paise, discount_paise, discount_source, amount_paise, currency, status, created_at) VALUES ('ord_late_1', 'usr_bob', 'bob@example.com', 'template', 'template', 'loveflix', 14900, ?, 'creator_starter', 2235, 2235, 'subscription', 12665, 'INR', 'created', ?)")
+    ->execute([$bobSub['id'], $now]);
+$pdo->exec("UPDATE subscriptions SET redemptions_used = 5 WHERE user_id = 'usr_bob'");
+$lateBlocked = false;
+try {
+    fulfillPaidOrder($pdo, 'ord_late_1', 'pay_late_1', null, 12665, 'INR', 'usr_bob');
+} catch (PaymentException $e) {
+    $lateBlocked = $e->errorCode === 'discount_reservation_invalid';
+}
+mAssert($lateBlocked && !userOwnsTemplate($pdo, 'usr_bob', 'loveos', 'loveflix'), 'Expired reservation with exhausted quota refuses discounted fulfillment safely');
+
+// Authoritative billing cycle helper check
+$provCycle = computeAuthoritativeBillingCycle($now, $now + 100, $now + 2600000);
+mAssert($provCycle['cycle_start'] === $now + 100 && $provCycle['cycle_end'] === $now + 2600000, 'Uses authoritative Razorpay subscription cycle timestamps when provided');
+
+// Admin plan update mid-cycle does NOT corrupt existing active subscription snapshot
+$pdo->exec("UPDATE subscription_plans SET discount_percent = 10, monthly_discount_cap_inr = 50 WHERE plan_code = 'creator_starter'");
+$bobSnap = getActiveSubscription($pdo, 'usr_bob');
+mAssert($bobSnap['discount_percent'] === 15 && $bobSnap['monthly_discount_cap_paise'] === 10000, 'Admin plan edits do not corrupt active billing-cycle snapshot');
 
 echo "\nSummary: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

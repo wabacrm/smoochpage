@@ -79,6 +79,8 @@ if ($orderId === '' || preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
 }
 
 $resolvedSlug = $pricing['template_slug'] ?? ($templateSlug !== '' ? $templateSlug : null);
+$now = time();
+$pdo->beginTransaction();
 try {
     $stmt = $pdo->prepare(
         'INSERT INTO orders (
@@ -105,9 +107,28 @@ try {
         'INR',
         $receipt,
         'created',
-        time(),
+        $now,
     ]);
+
+    if (!empty($pricing['subscription_id']) && (int)$pricing['subscription_discount_paise'] > 0) {
+        $reservedOk = reserveSubscriptionDiscountForOrder(
+            $pdo,
+            $orderId,
+            (string)$pricing['subscription_id'],
+            (string)$user['id'],
+            (int)$pricing['subscription_discount_paise'],
+            $now
+        );
+        if (!$reservedOk) {
+            $pdo->rollBack();
+            jsonError(409, 'Your subscription discount quota was reserved by another checkout session. Please retry.', 'discount_quota_exhausted');
+        }
+    }
+    $pdo->commit();
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     // Graceful fallback if new Module 1 columns are not yet migrated
     $stmt = $pdo->prepare(
         'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
@@ -125,7 +146,7 @@ try {
         'INR',
         $receipt,
         'created',
-        time(),
+        $now,
     ]);
 }
 

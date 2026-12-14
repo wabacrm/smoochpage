@@ -80,3 +80,23 @@
 
 ## 6. Pending Configuration Decision
 - **Monthly Discount Cap INR Amounts**: Configure `monthly_discount_cap_inr` for `creator_starter`, `creator_pro`, and `creator_premium` via `POST /api/admin.php?action=save_subscription_plan` (or phpMyAdmin) once approved to enable subscription checkout.
+
+---
+
+## 7. Pre-Merge Security, Payment & Accounting Audit Summary
+
+### Findings Discovered & Resolved
+1. **Concurrent Checkout Overspending (FIXED)**: Added order-scoped `subscription_discount_reservations` table with 15-minute checkout holds, atomic `FOR UPDATE` reservation checks in `reserveSubscriptionDiscountForOrder()`, release on `payment.failed` (`releaseSubscriptionDiscountReservation()`), and strict refusal (`409 discount_reservation_invalid`) if an expired hold's quota was already consumed elsewhere.
+2. **Authoritative Billing Cycle Dates (FIXED)**: Replaced hardcoded 30-day cycle end with `computeAuthoritativeBillingCycle()` supporting Razorpay `current_start`/`current_end` timestamps and UTC calendar `+1 month` fallback; active cycle limits are snapshotted per row so mid-cycle admin plan edits do not corrupt existing subscribers.
+3. **Partial Refund & Double-Restore Guard (FIXED)**: Implemented explicit partial-refund policy in `reconcileRefundedPayment()` (partial refunds do not revoke permanent ownership or restore subscription quota; full refunds restore redemption/cap at most once via `subscription_discount_reservations.status = 'refunded'`, never touching unrelated purchases or published cards).
+
+### Latest Pre-Merge Verification (Exit Code 0)
+- `find public/api -maxdepth 2 -name "*.php" -exec php -l {} +`: 24/24 passed (exit 0)
+- `php tests/phase2b_auth_test.php`: 16 passed, 0 failed (exit 0)
+- `php tests/phase2c_payment_test.php`: 24 passed, 0 failed (exit 0)
+- `php tests/phase2d_admin_smtp_test.php`: 10 passed, 0 failed (exit 0)
+- `php tests/module1_catalog_rate_limit_test.php`: 20 passed, 0 failed (exit 0)
+- `php tests/module1_monetisation_test.php`: 32 passed, 0 failed (exit 0)
+- `node tests/module1_catalog_parity_test.mjs`: Passed (exit 0)
+- `npm run lint`: Exited 0 (0 errors)
+- `npm run build`: Passed in 535ms (exit 0)

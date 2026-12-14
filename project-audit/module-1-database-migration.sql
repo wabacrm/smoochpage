@@ -244,6 +244,30 @@ CREATE TABLE IF NOT EXISTS `subscriptions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
+-- 6b. Order-Scoped Subscription Discount Reservations (`subscription_discount_reservations`)
+--     Prevents concurrent checkout sessions from overspending redemptions or cap.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `subscription_discount_reservations` (
+  `order_id` VARCHAR(64) NOT NULL,
+  `subscription_id` VARCHAR(32) NOT NULL,
+  `user_id` VARCHAR(32) NOT NULL,
+  `discount_paise` INT UNSIGNED NOT NULL,
+  `status` ENUM('reserved', 'consumed', 'released', 'expired', 'refunded') NOT NULL DEFAULT 'reserved',
+  `expires_at` INT UNSIGNED NOT NULL,
+  `created_at` INT UNSIGNED NOT NULL,
+  `updated_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`order_id`),
+  KEY `idx_sub_res_sub_status_exp` (`subscription_id`, `status`, `expires_at`),
+  KEY `idx_sub_res_user` (`user_id`),
+  CONSTRAINT `fk_sub_res_order`
+    FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)
+    ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_sub_res_sub`
+    FOREIGN KEY (`subscription_id`) REFERENCES `subscriptions` (`id`)
+    ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
 -- 7. Additive columns on `orders` and `cards` (preserve all existing rows)
 -- ----------------------------------------------------------------------------
 ALTER TABLE `orders`
@@ -268,6 +292,7 @@ ALTER TABLE `cards`
 --   DROP COLUMN IF EXISTS `subscription_id`,
 --   DROP COLUMN IF EXISTS `original_amount_paise`,
 --   DROP COLUMN IF EXISTS `order_type`;
+-- DROP TABLE IF EXISTS `subscription_discount_reservations`;
 -- DROP TABLE IF EXISTS `subscriptions`;
 -- DROP TABLE IF EXISTS `template_entitlements`;
 -- DROP TABLE IF EXISTS `subscription_plans`;

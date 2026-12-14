@@ -100,11 +100,13 @@ try {
             $reason = sanitizeStringInput($paymentEntity['error_description'] ?? $paymentEntity['error_reason'] ?? 'payment_failed', 255);
             $pdo->prepare("UPDATE orders SET status = 'failed', failure_reason = ? WHERE order_id = ? AND status = 'created'")
                 ->execute([$reason, $orderId]);
+            releaseSubscriptionDiscountReservation($pdo, $orderId);
             $processedStatus = 'processed';
         }
     } elseif ($eventType === 'refund.processed') {
         if ($paymentId !== '') {
-            $refundRes = reconcileRefundedPayment($pdo, $paymentId);
+            $refundAmount = isset($refundEntity['amount']) ? (int)$refundEntity['amount'] : null;
+            $refundRes = reconcileRefundedPayment($pdo, $paymentId, $refundAmount);
             if ($refundRes['found']) {
                 $processedStatus = 'processed';
             }

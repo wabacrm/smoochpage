@@ -380,7 +380,9 @@ function fulfillPaidOrder(
     ?string $signature = null,
     ?int $paidAmountPaise = null,
     string $paidCurrency = 'INR',
-    ?string $expectedUserId = null
+    ?string $expectedUserId = null,
+    ?int $providerCycleStart = null,
+    ?int $providerCycleEnd = null
 ): array {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
@@ -505,24 +507,14 @@ function fulfillPaidOrder(
         }
 
         $now = time();
-        $updOrder = $pdo->prepare(
-            'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
-        );
-        $updOrder->execute(['paid', $paymentId, $signature, $now, $orderId]);
 
         $purchaseId = '';
         if ($orderType === 'template') {
             $slug = (string)($order['template_slug'] ?? '');
             $tpl = resolveTemplateForCard($pdo, $slug, $slug);
             $tplKey = (string)($tpl['template_key'] ?? $slug);
-            $purchaseId = 'tpl_' . substr(bin2hex(random_bytes(5)), 0, 10);
 
-            $pdo->prepare(
-                "INSERT INTO template_entitlements (id, user_id, template_slug, template_key, order_id, source, status, granted_at)
-                 VALUES (?, ?, ?, ?, ?, 'purchase', 'active', ?)"
-            )->execute([$purchaseId, $userId, $slug, $tplKey, $orderId, $now]);
-
-            // Atomically consume 1 monthly redemption & discount cap if subscription discount was applied
+            // Enforce atomic redemption & discount cap BEFORE granting permanent ownership
             $subIdUsed = (string)($order['subscription_id'] ?? '');
             $subDiscPaise = (int)($order['subscription_discount_paise'] ?? 0);
             if ($subIdUsed !== '' && $subDiscPaise > 0) {
@@ -532,14 +524,43 @@ function fulfillPaidOrder(
                 );
                 $sLock->execute([$subIdUsed, $userId]);
                 $sRow = $sLock->fetch();
-                if (
-                    $sRow &&
+
+                $resRow = null;
+                try {
+                    $resStmt = $pdo->prepare("SELECT order_id, status, discount_paise, expires_at FROM subscription_discount_reservations WHERE order_id = ? LIMIT 1{$forUpdate}");
+                    $resStmt->execute([$orderId]);
+                    $resRow = $resStmt->fetch() ?: null;
+                } catch (Throwable $e) {
+                    $resRow = null;
+                }
+
+                $quotaValid = $sRow &&
                     (string)$sRow['status'] === 'active' &&
                     (int)$sRow['cycle_end'] > $now &&
                     (int)$sRow['redemptions_used'] < (int)$sRow['monthly_redemption_limit'] &&
                     (int)$sRow['monthly_discount_cap_paise'] > 0 &&
-                    ((int)$sRow['discount_used_paise'] + $subDiscPaise) <= (int)$sRow['monthly_discount_cap_paise']
-                ) {
+                    ((int)$sRow['discount_used_paise'] + $subDiscPaise) <= (int)$sRow['monthly_discount_cap_paise'];
+
+                $resValid = $resRow === null || in_array((string)$resRow['status'], ['reserved', 'consumed'], true);
+
+                if (!$quotaValid || !$resValid) {
+                    $pdo->prepare("UPDATE orders SET status = 'failed', payment_id = ?, failure_reason = ? WHERE order_id = ?")
+                        ->execute([$paymentId, 'discount_reservation_invalid_quota_exceeded', $orderId]);
+                    if ($resRow && (string)$resRow['status'] === 'reserved') {
+                        $pdo->prepare("UPDATE subscription_discount_reservations SET status = 'expired', updated_at = ? WHERE order_id = ?")
+                            ->execute([$now, $orderId]);
+                    }
+                    if ($startedTx) {
+                        $pdo->commit();
+                    }
+                    throw new PaymentException(
+                        'Discount reservation expired or monthly quota/cap exceeded. Payment requires refund.',
+                        409,
+                        'discount_reservation_invalid'
+                    );
+                }
+
+                if (!$resRow || (string)$resRow['status'] !== 'consumed') {
                     $pdo->prepare(
                         "UPDATE subscriptions
                          SET redemptions_used = redemptions_used + 1,
@@ -547,8 +568,23 @@ function fulfillPaidOrder(
                              updated_at = ?
                          WHERE id = ? AND redemptions_used < monthly_redemption_limit"
                     )->execute([$subDiscPaise, $now, $subIdUsed]);
+
+                    if ($resRow) {
+                        $pdo->prepare("UPDATE subscription_discount_reservations SET status = 'consumed', updated_at = ? WHERE order_id = ?")
+                            ->execute([$now, $orderId]);
+                    }
                 }
             }
+
+            $pdo->prepare(
+                'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
+            )->execute(['paid', $paymentId, $signature, $now, $orderId]);
+
+            $purchaseId = 'tpl_' . substr(bin2hex(random_bytes(5)), 0, 10);
+            $pdo->prepare(
+                "INSERT INTO template_entitlements (id, user_id, template_slug, template_key, order_id, source, status, granted_at)
+                 VALUES (?, ?, ?, ?, ?, 'purchase', 'active', ?)"
+            )->execute([$purchaseId, $userId, $slug, $tplKey, $orderId, $now]);
         } elseif ($orderType === 'subscription') {
             $subDef = $subPlans[$plan] ?? null;
             if (!$subDef) {
@@ -561,17 +597,24 @@ function fulfillPaidOrder(
             $discountPct = (int)$subDef['discount_percent'];
             $redemptionLimit = (int)$subDef['monthly_redemption_limit'];
 
+            $pdo->prepare(
+                'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
+            )->execute(['paid', $paymentId, $signature, $now, $orderId]);
+
             // Expire prior active subscription cycles cleanly; unused redemptions/cap never roll over
             $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'")
                 ->execute([$now, $userId]);
 
+            $cycle = computeAuthoritativeBillingCycle($now, $providerCycleStart, $providerCycleEnd);
             $purchaseId = 'sub_' . substr(bin2hex(random_bytes(5)), 0, 10);
-            $cycleEnd = $now + (30 * 86400);
             $pdo->prepare(
                 "INSERT INTO subscriptions (id, user_id, plan_code, order_id, payment_id, status, discount_percent, monthly_redemption_limit, redemptions_used, monthly_discount_cap_paise, discount_used_paise, cycle_start, cycle_end, cancelled_at, created_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 0, ?, 0, ?, ?, NULL, ?, ?)"
-            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $discountPct, $redemptionLimit, $capPaise, $now, $cycleEnd, $now, $now]);
+            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $discountPct, $redemptionLimit, $capPaise, $cycle['cycle_start'], $cycle['cycle_end'], $now, $now]);
         } else {
+            $pdo->prepare(
+                'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
+            )->execute(['paid', $paymentId, $signature, $now, $orderId]);
             $catalog = getPlanCatalog($pdo);
             $credits = $catalog[$plan]['credits'] ?? 1;
             $purchaseId = 'pur_' . substr(bin2hex(random_bytes(5)), 0, 10);
@@ -651,6 +694,128 @@ function fulfillPaidOrder(
     }
 }
 
+function computeAuthoritativeBillingCycle(int $now, ?int $providerStart = null, ?int $providerEnd = null): array {
+    if ($providerStart !== null && $providerEnd !== null && $providerEnd > $providerStart) {
+        return ['cycle_start' => $providerStart, 'cycle_end' => $providerEnd];
+    }
+    $dtStart = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone('UTC'));
+    $dtEnd = $dtStart->modify('+1 month');
+    return ['cycle_start' => $dtStart->getTimestamp(), 'cycle_end' => $dtEnd->getTimestamp()];
+}
+
+function getReservedSubscriptionUsage(PDO $pdo, string $subscriptionId, ?int $now = null): array {
+    $nowTs = $now ?? time();
+    try {
+        // Release stale expired holds first
+        $pdo->prepare(
+            "UPDATE subscription_discount_reservations
+             SET status = 'expired', updated_at = ?
+             WHERE subscription_id = ? AND status = 'reserved' AND expires_at <= ?"
+        )->execute([$nowTs, $subscriptionId, $nowTs]);
+
+        $stmt = $pdo->prepare(
+            "SELECT COUNT(*) AS cnt, COALESCE(SUM(discount_paise), 0) AS total_disc
+             FROM subscription_discount_reservations
+             WHERE subscription_id = ? AND status = 'reserved' AND expires_at > ?"
+        );
+        $stmt->execute([$subscriptionId, $nowTs]);
+        $row = $stmt->fetch();
+        return [
+            'reserved_count' => (int)($row['cnt'] ?? 0),
+            'reserved_discount_paise' => (int)($row['total_disc'] ?? 0),
+        ];
+    } catch (Throwable $e) {
+        return ['reserved_count' => 0, 'reserved_discount_paise' => 0];
+    }
+}
+
+function reserveSubscriptionDiscountForOrder(
+    PDO $pdo,
+    string $orderId,
+    string $subscriptionId,
+    string $userId,
+    int $discountPaise,
+    ?int $now = null,
+    int $ttlSeconds = 900
+): bool {
+    if ($subscriptionId === '' || $discountPaise <= 0) {
+        return true;
+    }
+    $nowTs = $now ?? time();
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
+
+    $ownTx = !$pdo->inTransaction();
+    if ($ownTx) {
+        $pdo->beginTransaction();
+    }
+
+    try {
+        // Idempotent check if reservation already exists for this order_id
+        $existing = $pdo->prepare("SELECT status FROM subscription_discount_reservations WHERE order_id = ? LIMIT 1{$forUpdate}");
+        $existing->execute([$orderId]);
+        if ($existing->fetch()) {
+            if ($ownTx) {
+                $pdo->commit();
+            }
+            return true;
+        }
+
+        $sStmt = $pdo->prepare(
+            "SELECT id, redemptions_used, monthly_redemption_limit, discount_used_paise, monthly_discount_cap_paise, cycle_end, status
+             FROM subscriptions WHERE id = ? AND user_id = ? LIMIT 1{$forUpdate}"
+        );
+        $sStmt->execute([$subscriptionId, $userId]);
+        $sub = $sStmt->fetch();
+
+        if (!$sub || (string)$sub['status'] !== 'active' || (int)$sub['cycle_end'] <= $nowTs) {
+            if ($ownTx) {
+                $pdo->rollBack();
+            }
+            return false;
+        }
+
+        $reserved = getReservedSubscriptionUsage($pdo, $subscriptionId, $nowTs);
+        $availCount = (int)$sub['monthly_redemption_limit'] - (int)$sub['redemptions_used'] - $reserved['reserved_count'];
+        $availCap = (int)$sub['monthly_discount_cap_paise'] - (int)$sub['discount_used_paise'] - $reserved['reserved_discount_paise'];
+
+        if ($availCount < 1 || $availCap < $discountPaise) {
+            if ($ownTx) {
+                $pdo->rollBack();
+            }
+            return false;
+        }
+
+        $pdo->prepare(
+            "INSERT INTO subscription_discount_reservations (order_id, subscription_id, user_id, discount_paise, status, expires_at, created_at, updated_at)
+             VALUES (?, ?, ?, ?, 'reserved', ?, ?, ?)"
+        )->execute([$orderId, $subscriptionId, $userId, $discountPaise, $nowTs + $ttlSeconds, $nowTs, $nowTs]);
+
+        if ($ownTx) {
+            $pdo->commit();
+        }
+        return true;
+    } catch (Throwable $e) {
+        if ($ownTx && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+function releaseSubscriptionDiscountReservation(PDO $pdo, string $orderId, ?int $now = null): void {
+    $nowTs = $now ?? time();
+    try {
+        $pdo->prepare(
+            "UPDATE subscription_discount_reservations
+             SET status = 'released', updated_at = ?
+             WHERE order_id = ? AND status = 'reserved'"
+        )->execute([$nowTs, $orderId]);
+    } catch (Throwable $e) {
+        // Ignore if reservation table does not exist in pre-migration DB
+    }
+}
+
 function getActiveSubscription(PDO $pdo, string $userId, ?int $now = null): ?array {
     $nowTs = $now ?? time();
     try {
@@ -667,23 +832,27 @@ function getActiveSubscription(PDO $pdo, string $userId, ?int $now = null): ?arr
             return null;
         }
         $plans = getSubscriptionPlans($pdo);
+        $subId = (string)$row['id'];
+        $reserved = getReservedSubscriptionUsage($pdo, $subId, $nowTs);
         $code = (string)$row['plan_code'];
         $limit = (int)$row['monthly_redemption_limit'];
         $used = (int)$row['redemptions_used'];
         $capPaise = (int)$row['monthly_discount_cap_paise'];
         $discUsed = (int)$row['discount_used_paise'];
         return [
-            'id' => (string)$row['id'],
+            'id' => $subId,
             'plan_code' => $code,
             'name' => $plans[$code]['name'] ?? $code,
             'status' => (string)$row['status'],
             'discount_percent' => (int)$row['discount_percent'],
             'monthly_redemption_limit' => $limit,
             'redemptions_used' => $used,
-            'redemptions_remaining' => max(0, $limit - $used),
+            'redemptions_reserved' => $reserved['reserved_count'],
+            'redemptions_remaining' => max(0, $limit - $used - $reserved['reserved_count']),
             'monthly_discount_cap_paise' => $capPaise,
             'discount_used_paise' => $discUsed,
-            'discount_remaining_paise' => max(0, $capPaise - $discUsed),
+            'discount_reserved_paise' => $reserved['reserved_discount_paise'],
+            'discount_remaining_paise' => max(0, $capPaise - $discUsed - $reserved['reserved_discount_paise']),
             'cap_configured' => $capPaise > 0,
             'cycle_start' => (int)$row['cycle_start'],
             'cycle_end' => (int)$row['cycle_end'],
@@ -799,7 +968,7 @@ function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string 
     return (string)$purchase['id'];
 }
 
-function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
+function reconcileRefundedPayment(PDO $pdo, string $paymentId, ?int $refundAmountPaise = null): array {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
 
@@ -817,12 +986,26 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
             if ($startedTx) {
                 $pdo->commit();
             }
-            return ['found' => false, 'already_refunded' => false];
+            return ['found' => false, 'already_refunded' => false, 'partial_refund' => false];
         }
 
         $orderId = (string)$ord['order_id'];
         $userId = (string)($ord['user_id'] ?? '');
         $alreadyRefunded = (string)$ord['status'] === 'refunded';
+
+        // Consistent Partial Refund Policy: partial refunds do NOT revoke permanent ownership or restore subscription redemptions/caps
+        if ($refundAmountPaise !== null && $refundAmountPaise > 0 && $refundAmountPaise < (int)$ord['amount_paise']) {
+            if ($startedTx) {
+                $pdo->commit();
+            }
+            return [
+                'found' => true,
+                'already_refunded' => $alreadyRefunded,
+                'partial_refund' => true,
+                'order_id' => $orderId,
+                'user_id' => $userId,
+            ];
+        }
 
         if (!$alreadyRefunded) {
             $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$orderId]);
@@ -837,20 +1020,39 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
                 // Table may not exist in pre-migration tests
             }
 
-            // Reconcile subscription discount & redemption accounting safely if a discounted template order was refunded
+            // Reconcile subscription discount & redemption accounting AT MOST ONCE
             $subIdRef = (string)($ord['subscription_id'] ?? '');
             $subDiscRef = (int)($ord['subscription_discount_paise'] ?? 0);
             if ($revokedTpl && $subIdRef !== '' && $subDiscRef > 0) {
+                $shouldRestore = true;
                 try {
-                    $pdo->prepare(
-                        "UPDATE subscriptions
-                         SET redemptions_used = CASE WHEN redemptions_used > 0 THEN redemptions_used - 1 ELSE 0 END,
-                             discount_used_paise = CASE WHEN discount_used_paise >= ? THEN discount_used_paise - ? ELSE 0 END,
-                             updated_at = ?
-                         WHERE id = ?"
-                    )->execute([$subDiscRef, $subDiscRef, time(), $subIdRef]);
+                    $resCheck = $pdo->prepare("SELECT status FROM subscription_discount_reservations WHERE order_id = ? LIMIT 1{$forUpdate}");
+                    $resCheck->execute([$orderId]);
+                    $resRow = $resCheck->fetch();
+                    if ($resRow) {
+                        if ((string)$resRow['status'] === 'refunded') {
+                            $shouldRestore = false;
+                        } else {
+                            $pdo->prepare("UPDATE subscription_discount_reservations SET status = 'refunded', updated_at = ? WHERE order_id = ?")
+                                ->execute([time(), $orderId]);
+                        }
+                    }
                 } catch (Throwable $e) {
-                    // Ignore if subscriptions table unavailable
+                    // Pre-migration fallback
+                }
+
+                if ($shouldRestore) {
+                    try {
+                        $pdo->prepare(
+                            "UPDATE subscriptions
+                             SET redemptions_used = CASE WHEN redemptions_used > 0 THEN redemptions_used - 1 ELSE 0 END,
+                                 discount_used_paise = CASE WHEN discount_used_paise >= ? THEN discount_used_paise - ? ELSE 0 END,
+                                 updated_at = ?
+                             WHERE id = ?"
+                        )->execute([$subDiscRef, $subDiscRef, time(), $subIdRef]);
+                    } catch (Throwable $e) {
+                        // Ignore if subscriptions table unavailable
+                    }
                 }
             }
 
