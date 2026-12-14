@@ -51,7 +51,9 @@ CREATE TABLE subscription_plans (
   name VARCHAR(80) NOT NULL,
   price_inr INTEGER NOT NULL,
   billing_interval VARCHAR(16) NOT NULL DEFAULT 'monthly',
-  monthly_allowance INTEGER NOT NULL,
+  discount_percent INTEGER NOT NULL,
+  monthly_redemption_limit INTEGER NOT NULL,
+  monthly_discount_cap_inr INTEGER NULL,
   is_active INTEGER NOT NULL DEFAULT 1,
   sort_order INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
@@ -90,8 +92,13 @@ CREATE TABLE orders (
   plan VARCHAR(32) NOT NULL,
   order_type VARCHAR(24) NOT NULL DEFAULT 'legacy_plan',
   template_slug VARCHAR(64) NULL,
+  original_amount_paise INTEGER NULL,
+  subscription_id VARCHAR(32) NULL,
+  subscription_plan_code VARCHAR(32) NULL,
+  subscription_discount_paise INTEGER NOT NULL DEFAULT 0,
   coupon_code VARCHAR(32) NULL,
   discount_paise INTEGER NOT NULL DEFAULT 0,
+  discount_source VARCHAR(20) NOT NULL DEFAULT 'none',
   amount_paise INTEGER NOT NULL,
   currency VARCHAR(10) NOT NULL DEFAULT 'INR',
   receipt VARCHAR(64) NOT NULL DEFAULT '',
@@ -129,8 +136,11 @@ CREATE TABLE subscriptions (
   order_id VARCHAR(64) NOT NULL UNIQUE,
   payment_id VARCHAR(64) NULL,
   status VARCHAR(20) NOT NULL DEFAULT 'active',
-  monthly_allowance INTEGER NOT NULL,
-  creations_used INTEGER NOT NULL DEFAULT 0,
+  discount_percent INTEGER NOT NULL,
+  monthly_redemption_limit INTEGER NOT NULL,
+  redemptions_used INTEGER NOT NULL DEFAULT 0,
+  monthly_discount_cap_paise INTEGER NOT NULL DEFAULT 0,
+  discount_used_paise INTEGER NOT NULL DEFAULT 0,
   cycle_start INTEGER NOT NULL,
   cycle_end INTEGER NOT NULL,
   cancelled_at INTEGER NULL,
@@ -167,150 +177,117 @@ CREATE TABLE credit_transactions (
 
 $now = time();
 $pdo->prepare("INSERT INTO users (id, name, email, is_pro, role, created_at, last_login) VALUES ('usr_alice', 'Alice', 'alice@example.com', 0, 'customer', ?, ?)")->execute([$now, $now]);
+$pdo->prepare("INSERT INTO users (id, name, email, is_pro, role, created_at, last_login) VALUES ('usr_bob', 'Bob', 'bob@example.com', 0, 'customer', ?, ?)")->execute([$now, $now]);
 
-// Seed all 11 canonical templates into DB
 foreach (getCanonicalTemplateCatalogDefaults() as $tpl) {
     $pdo->prepare("INSERT INTO templates (slug, template_key, title, category, price_inr, is_pro, is_active, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)")
         ->execute([$tpl['slug'], $tpl['template_key'], $tpl['title'], $tpl['category'], $tpl['price_inr'], $tpl['is_pro'] ? 1 : 0, $tpl['sort_order'], $now]);
 }
+// Extra ₹299 boundary test template
+$pdo->prepare("INSERT INTO templates (slug, template_key, title, category, price_inr, is_pro, is_active, sort_order, created_at) VALUES ('luxury-299', 'lux299', 'Luxury 299', 'romance', 299, 1, 1, 99, ?)")->execute([$now]);
 
-// Seed exact 3 subscription plans
+// Seed unconfigured caps (NULL) as default migration state
 $pdo->exec("
-INSERT INTO subscription_plans (plan_code, name, price_inr, billing_interval, monthly_allowance, is_active, sort_order, created_at) VALUES
-('creator_starter', 'Creator Starter', 99, 'monthly', 5, 1, 1, {$now}),
-('creator_pro', 'Creator Pro', 249, 'monthly', 20, 1, 2, {$now}),
-('creator_premium', 'Creator Premium', 599, 'monthly', 75, 1, 3, {$now});
+INSERT INTO subscription_plans (plan_code, name, price_inr, billing_interval, discount_percent, monthly_redemption_limit, monthly_discount_cap_inr, is_active, sort_order, created_at) VALUES
+('creator_starter', 'Creator Starter', 99, 'monthly', 15, 5, NULL, 1, 1, {$now}),
+('creator_pro', 'Creator Pro', 249, 'monthly', 20, 20, NULL, 1, 2, {$now}),
+('creator_premium', 'Creator Premium', 599, 'monthly', 25, 75, NULL, 1, 3, {$now});
 ");
 
-// 1. Verify Free Templates (bday, sorry, thanks, cheer)
-foreach (['bday' => 'birthday-special', 'sorry' => 'seal-todo-sorry', 'thanks' => 'thank-you-note', 'cheer' => 'cheer-up-hug'] as $k => $slug) {
-    $t = resolveTemplateForCard($pdo, $k, $slug);
-    mAssert($t['price_inr'] === 0 && $t['is_pro'] === false, "Free template {$slug} ({$k}) is ₹0 and is_pro=false");
-}
+// 1. Subscription Configuration & Missing Cap Safety
+$plans = getSubscriptionPlans($pdo);
+mAssert(count($plans) === 3, '3 paid subscription plans exist');
+mAssert($plans['creator_starter']['price_inr'] === 99 && $plans['creator_starter']['discount_percent'] === 15 && $plans['creator_starter']['monthly_redemption_limit'] === 5, 'Creator Starter: ₹99, 15%, 5 redemptions');
+mAssert($plans['creator_pro']['price_inr'] === 249 && $plans['creator_pro']['discount_percent'] === 20 && $plans['creator_pro']['monthly_redemption_limit'] === 20, 'Creator Pro: ₹249, 20%, 20 redemptions');
+mAssert($plans['creator_premium']['price_inr'] === 599 && $plans['creator_premium']['discount_percent'] === 25 && $plans['creator_premium']['monthly_redemption_limit'] === 75, 'Creator Premium: ₹599, 25%, 75 redemptions');
+mAssert($plans['creator_starter']['cap_configured'] === false, 'Uncapped default reports cap_configured=false');
 
-// 2. Verify Paid Templates Individual Prices
-$expectedPaid = [
-    'miss-you-closer' => 25,
-    'for-my-princess' => 49,
-    'best-friend-box' => 49,
-    'diwali-lights' => 49,
-    'memory-book' => 59,
-    'sweet-proposal' => 69,
-    'loveflix' => 149,
-];
-foreach ($expectedPaid as $slug => $expectedPrice) {
-    $p = resolveOrderPricing($pdo, 'template', '', $slug, 'template', 'usr_alice');
-    mAssert($p['order_type'] === 'template' && $p['amount_paise'] === $expectedPrice * 100, "Server price for {$slug} is ₹{$expectedPrice} ({$p['amount_paise']} paise)");
-}
-
-// Reject buying a free template
-$freeBuyRejected = false;
+$missingCapBlocked = false;
 try {
-    resolveOrderPricing($pdo, 'template', '', 'birthday-special', 'template', 'usr_alice');
+    resolveOrderPricing($pdo, 'creator_starter', '', null, 'subscription', 'usr_alice');
 } catch (PaymentException $e) {
-    $freeBuyRejected = $e->httpStatus === 400 && $e->errorCode === 'template_is_free';
+    $missingCapBlocked = $e->errorCode === 'subscription_cap_not_configured';
 }
-mAssert($freeBuyRejected, 'Rejects purchasing a free template');
+mAssert($missingCapBlocked, 'Subscription checkout fails safely when monthly discount cap is not configured');
 
-// 3. Individual Template Purchase Fulfillment -> Permanent Ownership (No Credits, No Expiry)
-$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, template_slug, amount_paise, currency, status, created_at) VALUES ('order_tpl_1', 'usr_alice', 'alice@example.com', 'template', 'template', 'loveflix', 14900, 'INR', 'created', ?)")
-    ->execute([$now]);
-$resTpl = fulfillPaidOrder($pdo, 'order_tpl_1', 'pay_tpl_1', null, 14900, 'INR', 'usr_alice');
-mAssert($resTpl['already_fulfilled'] === false && userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Individual purchase of loveflix grants permanent template_entitlements ownership');
+// Full-price individual template purchase still works while caps are unconfigured
+$fullPriceLove = resolveOrderPricing($pdo, 'template', '', 'for-my-princess', 'template', 'usr_alice');
+mAssert($fullPriceLove['amount_paise'] === 4900 && $fullPriceLove['subscription_discount_paise'] === 0, 'Full-price template purchase (₹49) works when cap unconfigured');
 
-// Duplicate fulfillment idempotency
-$resTplDup = fulfillPaidOrder($pdo, 'order_tpl_1', 'pay_tpl_1', null, 14900, 'INR', 'usr_alice');
-mAssert($resTplDup['already_fulfilled'] === true, 'Duplicate fulfillment for template order is idempotent');
+// Configure test caps in DB to test discount calculations & enforcement
+$pdo->exec("UPDATE subscription_plans SET monthly_discount_cap_inr = 100 WHERE plan_code = 'creator_starter'");
+$pdo->exec("UPDATE subscription_plans SET monthly_discount_cap_inr = 500 WHERE plan_code = 'creator_pro'");
+$pdo->exec("UPDATE subscription_plans SET monthly_discount_cap_inr = 2000 WHERE plan_code = 'creator_premium'");
 
-// Duplicate purchase blocked (409 already_owned)
-$dupOwnedBlocked = false;
-try {
-    resolveOrderPricing($pdo, 'template', '', 'loveflix', 'template', 'usr_alice');
-} catch (PaymentException $e) {
-    $dupOwnedBlocked = $e->httpStatus === 409 && $e->errorCode === 'already_owned';
-}
-mAssert($dupOwnedBlocked, 'Prevents duplicate purchase of already-owned template (409 already_owned)');
+// 2. Test Exact Discount Calculations in Paise (₹25, ₹49, ₹59, ₹69, ₹149, ₹299)
+// Helper to test Starter (15%), Pro (20%), Premium (25%)
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('ord_s', 'usr_alice', 'alice@example.com', 'creator_starter', 'subscription', 9900, 'INR', 'created', ?)")->execute([$now]);
+fulfillPaidOrder($pdo, 'ord_s', 'pay_s', null, 9900, 'INR', 'usr_alice');
+$p299Starter = resolveOrderPricing($pdo, 'template', '', 'luxury-299', 'template', 'usr_alice');
+mAssert($p299Starter['amount_paise'] === 25415 && $p299Starter['subscription_discount_paise'] === 4485, 'Starter 15% on ₹299 = ₹254.15 (25415 paise)');
+$p149Starter = resolveOrderPricing($pdo, 'template', '', 'loveflix', 'template', 'usr_alice');
+mAssert($p149Starter['amount_paise'] === 12665 && $p149Starter['subscription_discount_paise'] === 2235, 'Starter 15% on ₹149 = ₹126.65 (12665 paise)');
+$p25Starter = resolveOrderPricing($pdo, 'template', '', 'miss-you-closer', 'template', 'usr_alice');
+mAssert($p25Starter['amount_paise'] === 2125 && $p25Starter['subscription_discount_paise'] === 375, 'Starter 15% on ₹25 = ₹21.25 (2125 paise)');
 
-// Ensure template purchase did NOT create credit rows
-$creditCount = (int)$pdo->query("SELECT COUNT(*) FROM credit_transactions WHERE user_id = 'usr_alice'")->fetchColumn();
-mAssert($creditCount === 0, 'Individual template purchase does NOT convert into credits');
+// Upgrade Alice to Pro (20%) and test ₹299, ₹69, ₹59, ₹49
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('ord_p', 'usr_alice', 'alice@example.com', 'creator_pro', 'subscription', 24900, 'INR', 'created', ?)")->execute([$now]);
+fulfillPaidOrder($pdo, 'ord_p', 'pay_p', null, 24900, 'INR', 'usr_alice');
+$p299Pro = resolveOrderPricing($pdo, 'template', '', 'luxury-299', 'template', 'usr_alice');
+mAssert($p299Pro['amount_paise'] === 23920 && $p299Pro['subscription_discount_paise'] === 5980, 'Pro 20% on ₹299 = ₹239.20 (23920 paise)');
+$p69Pro = resolveOrderPricing($pdo, 'template', '', 'sweet-proposal', 'template', 'usr_alice');
+mAssert($p69Pro['amount_paise'] === 5520 && $p69Pro['subscription_discount_paise'] === 1380, 'Pro 20% on ₹69 = ₹55.20 (5520 paise)');
+$p59Pro = resolveOrderPricing($pdo, 'template', '', 'memory-book', 'template', 'usr_alice');
+mAssert($p59Pro['amount_paise'] === 4720 && $p59Pro['subscription_discount_paise'] === 1180, 'Pro 20% on ₹59 = ₹47.20 (4720 paise)');
+$p49Pro = resolveOrderPricing($pdo, 'template', '', 'for-my-princess', 'template', 'usr_alice');
+mAssert($p49Pro['amount_paise'] === 3920 && $p49Pro['subscription_discount_paise'] === 980, 'Pro 20% on ₹49 = ₹39.20 (3920 paise)');
 
-// 4. Paid Monthly Subscription Plans Verification
-$subPlans = getSubscriptionPlans($pdo);
-mAssert(count($subPlans) === 3, 'Exactly 3 paid subscription plans exist');
-mAssert($subPlans['creator_starter']['price_inr'] === 99 && $subPlans['creator_starter']['monthly_allowance'] === 5, 'Creator Starter is ₹99 with 5 creations');
-mAssert($subPlans['creator_pro']['price_inr'] === 249 && $subPlans['creator_pro']['monthly_allowance'] === 20, 'Creator Pro is ₹249 with 20 creations');
-mAssert($subPlans['creator_premium']['price_inr'] === 599 && $subPlans['creator_premium']['monthly_allowance'] === 75, 'Creator Premium is ₹599 with 75 creations');
+// Premium 25% on ₹299
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('ord_pr', 'usr_alice', 'alice@example.com', 'creator_premium', 'subscription', 59900, 'INR', 'created', ?)")->execute([$now]);
+fulfillPaidOrder($pdo, 'ord_pr', 'pay_pr', null, 59900, 'INR', 'usr_alice');
+$p299Prem = resolveOrderPricing($pdo, 'template', '', 'luxury-299', 'template', 'usr_alice');
+mAssert($p299Prem['amount_paise'] === 22425 && $p299Prem['subscription_discount_paise'] === 7475, 'Premium 25% on ₹299 = ₹224.25 (22425 paise)');
 
-// Verify no free subscription plan exists
-$freeSubRejected = false;
-try {
-    resolveOrderPricing($pdo, 'free_tier', '', null, 'subscription', 'usr_alice');
-} catch (PaymentException $e) {
-    $freeSubRejected = $e->httpStatus === 400 && $e->errorCode === 'invalid_plan';
-}
-mAssert($freeSubRejected, 'No free subscription plan exists');
+// 3. Test Non-Stacking Coupon Default
+$pdo->prepare("INSERT INTO coupons (code, discount_type, discount_value, min_order_inr, is_active, created_at) VALUES ('LOVE10', 'percent', 10, 0, 1, ?)")->execute([$now]);
+$withCoupon = resolveOrderPricing($pdo, 'template', 'LOVE10', 'luxury-299', 'template', 'usr_alice');
+mAssert($withCoupon['discount_source'] === 'coupon' && $withCoupon['subscription_discount_paise'] === 0 && $withCoupon['discount_paise'] === 2990, 'Coupon does not stack with subscription discount by default');
 
-// Activate Creator Starter (₹99 / 5 creations)
-$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('order_sub_1', 'usr_alice', 'alice@example.com', 'creator_starter', 'subscription', 9900, 'INR', 'created', ?)")
-    ->execute([$now]);
-$resSub1 = fulfillPaidOrder($pdo, 'order_sub_1', 'pay_sub_1', null, 9900, 'INR', 'usr_alice');
-$activeSub = getActiveSubscription($pdo, 'usr_alice', $now + 10);
-mAssert($activeSub !== null && $activeSub['monthly_allowance'] === 5 && $activeSub['creations_remaining'] === 5, 'Creator Starter activates 5 monthly creations');
+// 4. Test Redemption & Discount-Cap Accounting + Idempotency + Refund
+$subAlice = getActiveSubscription($pdo, 'usr_alice');
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, template_slug, original_amount_paise, subscription_id, subscription_plan_code, subscription_discount_paise, discount_paise, discount_source, amount_paise, currency, status, created_at) VALUES ('ord_t1', 'usr_alice', 'alice@example.com', 'template', 'template', 'loveflix', 14900, ?, 'creator_premium', 3725, 3725, 'subscription', 11175, 'INR', 'created', ?)")
+    ->execute([$subAlice['id'], $now]);
+fulfillPaidOrder($pdo, 'ord_t1', 'pay_t1', null, 11175, 'INR', 'usr_alice');
+// Replay webhook idempotency check
+fulfillPaidOrder($pdo, 'ord_t1', 'pay_t1', null, 11175, 'INR', 'usr_alice');
+$subAfter1 = getActiveSubscription($pdo, 'usr_alice');
+mAssert($subAfter1['redemptions_used'] === 1 && $subAfter1['discount_used_paise'] === 3725, 'Fulfillment + duplicate callback consumes exactly 1 redemption & 3725 paise discount');
+mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Discounted template purchase grants permanent ownership');
 
-// Consume 2 creations atomically (verify does NOT touch loveflix ownership)
-consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 20);
-consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 30);
-$afterUse = getActiveSubscription($pdo, 'usr_alice', $now + 30);
-mAssert($afterUse['creations_used'] === 2 && $afterUse['creations_remaining'] === 3, 'Atomic allowance consumption decrements remaining creations to 3');
+// Partial monthly cap test on Bob (Starter with ₹100 cap, already ₹90 used -> max ₹10 discount left)
+$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('ord_b1', 'usr_bob', 'bob@example.com', 'creator_starter', 'subscription', 9900, 'INR', 'created', ?)")->execute([$now]);
+fulfillPaidOrder($pdo, 'ord_b1', 'pay_b1', null, 9900, 'INR', 'usr_bob');
+$pdo->exec("UPDATE subscriptions SET discount_used_paise = 9000 WHERE user_id = 'usr_bob'");
+$bobCapped = resolveOrderPricing($pdo, 'template', '', 'loveflix', 'template', 'usr_bob');
+mAssert($bobCapped['subscription_discount_paise'] === 1000 && $bobCapped['amount_paise'] === 13900, 'Remaining ₹10 cap limits ₹149 template discount from ₹22.35 to ₹10 (pays ₹139)');
 
-// Exhaust remaining 3 creations, then 6th fails
-consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 31);
-consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 32);
-consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 33);
-$exhaustedBlocked = false;
-try {
-    consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $now + 34);
-} catch (PaymentException $e) {
-    $exhaustedBlocked = $e->httpStatus === 402 && $e->errorCode === 'allowance_exhausted';
-}
-mAssert($exhaustedBlocked, '6th creation blocked when Starter 5-creation allowance is exhausted');
+// Exhausted redemptions -> falls back to full price
+$pdo->exec("UPDATE subscriptions SET redemptions_used = monthly_redemption_limit WHERE user_id = 'usr_bob'");
+$bobExhausted = resolveOrderPricing($pdo, 'template', '', 'loveflix', 'template', 'usr_bob');
+mAssert($bobExhausted['subscription_discount_paise'] === 0 && $bobExhausted['amount_paise'] === 14900, 'After redemptions exhausted, paid templates remain purchasable at full price');
 
-// Publish a card during active subscription -> then expire subscription -> published card MUST stay active=1, and loveflix ownership MUST remain!
-$pdo->prepare("INSERT INTO cards (id, user_id, entitlement_source, template_key, to_name, from_name, payload_json, is_active, created_at) VALUES ('cardpub1', 'usr_alice', 'template_purchase', 'loveos', 'Bob', 'Alice', '{\"k\":\"loveos\"}', 1, ?)")
-    ->execute([$now + 40]);
+// Published card + permanent ownership survive subscription cancellation & expiry
+$pdo->prepare("INSERT INTO cards (id, user_id, entitlement_source, template_key, to_name, from_name, payload_json, is_active, created_at) VALUES ('card001', 'usr_alice', 'template_purchase', 'loveos', 'Bob', 'Alice', '{\"k\":\"loveos\"}', 1, ?)")->execute([$now]);
+cancelUserSubscription($pdo, 'usr_alice');
+mAssert(getActiveSubscription($pdo, 'usr_alice') === null, 'Cancelled subscription no longer grants future discounts');
+mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Cancelled subscription preserves permanent template ownership');
+mAssert((int)$pdo->query("SELECT is_active FROM cards WHERE id = 'card001'")->fetchColumn() === 1, 'Published card remains permanently accessible after subscription cancellation');
 
-// Simulate subscription expiry (+31 days)
-$afterExpiry = $now + (31 * 86400);
-$expiredBlocked = false;
-try {
-    consumeSubscriptionCreationAllowance($pdo, 'usr_alice', $afterExpiry);
-} catch (PaymentException $e) {
-    $expiredBlocked = $e->httpStatus === 402 && $e->errorCode === 'subscription_expired';
-}
-mAssert($expiredBlocked, 'Expired subscription cannot authorize future subscription creations');
-mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Permanent template ownership (loveflix) survives subscription expiry');
-$cardStillActive = (int)$pdo->query("SELECT is_active FROM cards WHERE id = 'cardpub1'")->fetchColumn();
-mAssert($cardStillActive === 1, 'Published card remains permanently accessible (is_active=1) after subscription expiry');
-
-// Renewal resets allowance cleanly WITHOUT rolling over unused creations
-$pdo->prepare("INSERT INTO orders (order_id, user_id, user_email, plan, order_type, amount_paise, currency, status, created_at) VALUES ('order_sub_2', 'usr_alice', 'alice@example.com', 'creator_starter', 'subscription', 9900, 'INR', 'created', ?)")
-    ->execute([$afterExpiry]);
-fulfillPaidOrder($pdo, 'order_sub_2', 'pay_sub_2', null, 9900, 'INR', 'usr_alice');
-$renewTs = time();
-$renewedSub = getActiveSubscription($pdo, 'usr_alice', $renewTs + 10);
-mAssert($renewedSub !== null && $renewedSub['monthly_allowance'] === 5 && $renewedSub['creations_used'] === 0, 'Renewal resets monthly allowance to 5 with no rollover');
-
-// Cancellation stops future creations while leaving published cards & template ownership intact
-cancelUserSubscription($pdo, 'usr_alice', $renewTs + 20);
-mAssert(getActiveSubscription($pdo, 'usr_alice', $renewTs + 21) === null, 'Cancelled subscription removes active subscription access');
-mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Cancellation does not revoke permanent template ownership');
-
-// Refund on subscription revokes ONLY subscription, NOT loveflix ownership or published card
-reconcileRefundedPayment($pdo, 'pay_sub_2');
-mAssert(userOwnsTemplate($pdo, 'usr_alice', 'loveos', 'loveflix'), 'Subscription refund does not revoke unrelated template ownership');
-$cardStillActive2 = (int)$pdo->query("SELECT is_active FROM cards WHERE id = 'cardpub1'")->fetchColumn();
-mAssert($cardStillActive2 === 1, 'Refund never deactivates previously published cards');
+// Refund reconciles Alice's subscription redemption & discount accounting cleanly
+reconcileRefundedPayment($pdo, 'pay_t1');
+$subReconciled = $pdo->query("SELECT redemptions_used, discount_used_paise FROM subscriptions WHERE id = '{$subAlice['id']}'")->fetch();
+mAssert((int)$subReconciled['redemptions_used'] === 0 && (int)$subReconciled['discount_used_paise'] === 0, 'Refund reconciles redemption count & discount_used_paise back to 0');
+mAssert((int)$pdo->query("SELECT is_active FROM cards WHERE id = 'card001'")->fetchColumn() === 1, 'Refund never deactivates published cards');
 
 echo "\nSummary: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

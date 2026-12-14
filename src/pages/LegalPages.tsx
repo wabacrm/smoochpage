@@ -96,16 +96,16 @@ export const PricingPage: React.FC = () => {
         </div>
       </div>
 
-      <h3 style={{ marginTop: 28, marginBottom: 12 }}>Monthly Creator Subscriptions</h3>
+      <h3 style={{ marginTop: 28, marginBottom: 12 }}>Monthly Creator Discount Memberships</h3>
       <div className="pricing-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
         <div className="price-tier">
           <div className="tier-badge">Monthly</div>
           <h3>Creator Starter</h3>
           <div className="tier-amt">₹99 <span>/ mo</span></div>
           <ul>
-            <li>5 monthly creations</li>
-            <li>Allowance resets monthly (no rollover)</li>
-            <li>Published cards remain permanent</li>
+            <li>15% off individual paid templates</li>
+            <li>Up to 5 discounted purchases / month</li>
+            <li>Monthly limit resets cleanly (no rollover)</li>
           </ul>
         </div>
 
@@ -114,9 +114,9 @@ export const PricingPage: React.FC = () => {
           <h3>Creator Pro</h3>
           <div className="tier-amt">₹249 <span>/ mo</span></div>
           <ul>
-            <li>20 monthly creations</li>
-            <li>Allowance resets monthly (no rollover)</li>
-            <li>Published cards remain permanent</li>
+            <li>20% off individual paid templates</li>
+            <li>Up to 20 discounted purchases / month</li>
+            <li>Monthly limit resets cleanly (no rollover)</li>
           </ul>
         </div>
 
@@ -125,16 +125,16 @@ export const PricingPage: React.FC = () => {
           <h3>Creator Premium</h3>
           <div className="tier-amt">₹599 <span>/ mo</span></div>
           <ul>
-            <li>75 monthly creations</li>
-            <li>Allowance resets monthly (no rollover)</li>
-            <li>Published cards remain permanent</li>
+            <li>25% off individual paid templates</li>
+            <li>Up to 75 discounted purchases / month</li>
+            <li>Monthly limit resets cleanly (no rollover)</li>
           </ul>
         </div>
       </div>
 
       <p className="legal-note">
-        <ShieldCheck size={14} /> All purchases are digital-only services delivered instantaneously online
-        via Razorpay. No physical shipping is involved.
+        <ShieldCheck size={14} /> Monthly maximum discount caps are configurable per plan by SmoochPage
+        administration. Published recipient cards remain accessible permanently even if a membership expires.
       </p>
     </PageShell>
   );

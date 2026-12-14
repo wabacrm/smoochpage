@@ -54,7 +54,11 @@ function getSubscriptionPlans(PDO $pdo): array {
             'price_inr' => 99,
             'amount_paise' => 9900,
             'billing_interval' => 'monthly',
-            'monthly_allowance' => 5,
+            'discount_percent' => 15,
+            'monthly_redemption_limit' => 5,
+            'monthly_discount_cap_inr' => null,
+            'monthly_discount_cap_paise' => 0,
+            'cap_configured' => false,
             'is_active' => true,
             'sort_order' => 1,
         ],
@@ -64,7 +68,11 @@ function getSubscriptionPlans(PDO $pdo): array {
             'price_inr' => 249,
             'amount_paise' => 24900,
             'billing_interval' => 'monthly',
-            'monthly_allowance' => 20,
+            'discount_percent' => 20,
+            'monthly_redemption_limit' => 20,
+            'monthly_discount_cap_inr' => null,
+            'monthly_discount_cap_paise' => 0,
+            'cap_configured' => false,
             'is_active' => true,
             'sort_order' => 2,
         ],
@@ -74,7 +82,11 @@ function getSubscriptionPlans(PDO $pdo): array {
             'price_inr' => 599,
             'amount_paise' => 59900,
             'billing_interval' => 'monthly',
-            'monthly_allowance' => 75,
+            'discount_percent' => 25,
+            'monthly_redemption_limit' => 75,
+            'monthly_discount_cap_inr' => null,
+            'monthly_discount_cap_paise' => 0,
+            'cap_configured' => false,
             'is_active' => true,
             'sort_order' => 3,
         ],
@@ -82,7 +94,7 @@ function getSubscriptionPlans(PDO $pdo): array {
 
     try {
         $rows = $pdo->query(
-            'SELECT plan_code, name, price_inr, billing_interval, monthly_allowance, is_active, sort_order
+            'SELECT plan_code, name, price_inr, billing_interval, discount_percent, monthly_redemption_limit, monthly_discount_cap_inr, is_active, sort_order
              FROM subscription_plans
              WHERE is_active = 1 AND price_inr > 0
              ORDER BY sort_order ASC'
@@ -92,18 +104,25 @@ function getSubscriptionPlans(PDO $pdo): array {
             foreach ($rows as $row) {
                 $code = (string)$row['plan_code'];
                 $priceInr = (int)$row['price_inr'];
-                $allowance = (int)$row['monthly_allowance'];
-                // Never expose or allow a free subscription plan
-                if ($priceInr <= 0 || $allowance <= 0) {
+                $discountPct = (int)$row['discount_percent'];
+                $redemptionLimit = (int)$row['monthly_redemption_limit'];
+                // Never allow a free subscription plan or invalid limit
+                if ($priceInr <= 0 || $discountPct <= 0 || $redemptionLimit <= 0) {
                     continue;
                 }
+                $capInr = $row['monthly_discount_cap_inr'] !== null ? (int)$row['monthly_discount_cap_inr'] : null;
+                $capPaise = ($capInr !== null && $capInr > 0) ? $capInr * 100 : 0;
                 $plans[$code] = [
                     'plan_code' => $code,
                     'name' => (string)$row['name'],
                     'price_inr' => $priceInr,
                     'amount_paise' => $priceInr * 100,
                     'billing_interval' => (string)($row['billing_interval'] ?? 'monthly'),
-                    'monthly_allowance' => $allowance,
+                    'discount_percent' => $discountPct,
+                    'monthly_redemption_limit' => $redemptionLimit,
+                    'monthly_discount_cap_inr' => $capInr,
+                    'monthly_discount_cap_paise' => $capPaise,
+                    'cap_configured' => $capPaise > 0,
                     'is_active' => true,
                     'sort_order' => (int)($row['sort_order'] ?? 0),
                 ];
@@ -117,6 +136,19 @@ function getSubscriptionPlans(PDO $pdo): array {
     }
 
     return $fallback;
+}
+
+function isCouponSubscriptionStackingEnabled(PDO $pdo): bool {
+    try {
+        $row = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
+        if ($row && !empty($row['setting_value'])) {
+            $cfg = json_decode((string)$row['setting_value'], true) ?: [];
+            return !empty($cfg['allow_coupon_subscription_stacking']);
+        }
+    } catch (Throwable $e) {
+        // Default policy: stacking is disabled
+    }
+    return false;
 }
 
 function userOwnsTemplate(PDO $pdo, string $userId, string $templateKey, ?string $templateSlug = null): bool {
@@ -194,8 +226,15 @@ function resolveOrderPricing(
             throw new PaymentException('Invalid subscription plan selected', 400, 'invalid_plan');
         }
         $sub = $subPlans[$plan];
+        if (empty($sub['cap_configured']) || (int)($sub['monthly_discount_cap_paise'] ?? 0) <= 0) {
+            throw new PaymentException(
+                'Subscription checkout requires monthly discount cap configuration first.',
+                400,
+                'subscription_cap_not_configured'
+            );
+        }
         $baseAmountPaise = (int)$sub['amount_paise'];
-        $label = $sub['name'] . ' (Monthly Subscription)';
+        $label = $sub['name'] . ' (Monthly Discount Membership)';
         $credits = 0;
     } else {
         if (!isset($legacyCatalog[$plan])) {
@@ -222,7 +261,7 @@ function resolveOrderPricing(
         }
     }
 
-    $discountPaise = 0;
+    $couponDiscountPaise = 0;
     $appliedCoupon = null;
     $cleanCoupon = strtoupper(trim($couponCode));
 
@@ -256,8 +295,8 @@ function resolveOrderPricing(
 
             $type = (string)$couponRow['discount_type'];
             $val = (int)$couponRow['discount_value'];
-            $discountPaise = $type === 'percent'
-                ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100))
+            $couponDiscountPaise = $type === 'percent'
+                ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100), 0, PHP_ROUND_HALF_UP)
                 : min($baseAmountPaise - 100, max(0, $val * 100));
             $appliedCoupon = (string)$couponRow['code'];
         } else {
@@ -268,8 +307,8 @@ function resolveOrderPricing(
                 if (strtoupper((string)($c['code'] ?? '')) === $cleanCoupon) {
                     $type = (string)($c['type'] ?? 'percent');
                     $val = (int)($c['value'] ?? 0);
-                    $discountPaise = $type === 'percent'
-                        ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100))
+                    $couponDiscountPaise = $type === 'percent'
+                        ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100), 0, PHP_ROUND_HALF_UP)
                         : min($baseAmountPaise - 100, max(0, $val * 100));
                     $appliedCoupon = $cleanCoupon;
                     break;
@@ -281,7 +320,38 @@ function resolveOrderPricing(
         }
     }
 
-    $finalAmountPaise = max(100, $baseAmountPaise - max(0, $discountPaise));
+    // Apply subscription discount ONLY on individual paid template purchases
+    $subscriptionId = null;
+    $subscriptionPlanCode = null;
+    $subscriptionDiscountPaise = 0;
+    $discountSource = $appliedCoupon !== null ? 'coupon' : 'none';
+    $stackingEnabled = isCouponSubscriptionStackingEnabled($pdo);
+
+    if ($orderType === 'template' && $userId !== null && ($appliedCoupon === null || $stackingEnabled)) {
+        $activeSub = getActiveSubscription($pdo, $userId);
+        if (
+            $activeSub !== null &&
+            !empty($activeSub['cap_configured']) &&
+            $activeSub['redemptions_remaining'] > 0 &&
+            $activeSub['discount_remaining_paise'] > 0
+        ) {
+            $rawSubDiscount = (int)round(($baseAmountPaise * (int)$activeSub['discount_percent']) / 100, 0, PHP_ROUND_HALF_UP);
+            $maxAllowedAfterCoupon = max(0, $baseAmountPaise - ($stackingEnabled ? $couponDiscountPaise : 0) - 100);
+            $subscriptionDiscountPaise = min(
+                $rawSubDiscount,
+                (int)$activeSub['discount_remaining_paise'],
+                $maxAllowedAfterCoupon
+            );
+            if ($subscriptionDiscountPaise > 0) {
+                $subscriptionId = $activeSub['id'];
+                $subscriptionPlanCode = $activeSub['plan_code'];
+                $discountSource = ($appliedCoupon !== null && $stackingEnabled) ? 'stacked' : 'subscription';
+            }
+        }
+    }
+
+    $totalDiscountPaise = max(0, $couponDiscountPaise + $subscriptionDiscountPaise);
+    $finalAmountPaise = max(100, $baseAmountPaise - $totalDiscountPaise);
 
     return [
         'order_type' => $orderType,
@@ -291,6 +361,12 @@ function resolveOrderPricing(
         'label' => $label,
         'credits' => $credits,
         'base_amount_paise' => $baseAmountPaise,
+        'original_amount_paise' => $baseAmountPaise,
+        'coupon_discount_paise' => $couponDiscountPaise,
+        'subscription_id' => $subscriptionId,
+        'subscription_plan_code' => $subscriptionPlanCode,
+        'subscription_discount_paise' => $subscriptionDiscountPaise,
+        'discount_source' => $discountSource,
         'discount_paise' => $baseAmountPaise - $finalAmountPaise,
         'amount_paise' => $finalAmountPaise,
         'coupon_code' => $appliedCoupon,
@@ -445,22 +521,56 @@ function fulfillPaidOrder(
                 "INSERT INTO template_entitlements (id, user_id, template_slug, template_key, order_id, source, status, granted_at)
                  VALUES (?, ?, ?, ?, ?, 'purchase', 'active', ?)"
             )->execute([$purchaseId, $userId, $slug, $tplKey, $orderId, $now]);
+
+            // Atomically consume 1 monthly redemption & discount cap if subscription discount was applied
+            $subIdUsed = (string)($order['subscription_id'] ?? '');
+            $subDiscPaise = (int)($order['subscription_discount_paise'] ?? 0);
+            if ($subIdUsed !== '' && $subDiscPaise > 0) {
+                $sLock = $pdo->prepare(
+                    "SELECT id, redemptions_used, monthly_redemption_limit, discount_used_paise, monthly_discount_cap_paise, cycle_end, status
+                     FROM subscriptions WHERE id = ? AND user_id = ? LIMIT 1{$forUpdate}"
+                );
+                $sLock->execute([$subIdUsed, $userId]);
+                $sRow = $sLock->fetch();
+                if (
+                    $sRow &&
+                    (string)$sRow['status'] === 'active' &&
+                    (int)$sRow['cycle_end'] > $now &&
+                    (int)$sRow['redemptions_used'] < (int)$sRow['monthly_redemption_limit'] &&
+                    (int)$sRow['monthly_discount_cap_paise'] > 0 &&
+                    ((int)$sRow['discount_used_paise'] + $subDiscPaise) <= (int)$sRow['monthly_discount_cap_paise']
+                ) {
+                    $pdo->prepare(
+                        "UPDATE subscriptions
+                         SET redemptions_used = redemptions_used + 1,
+                             discount_used_paise = discount_used_paise + ?,
+                             updated_at = ?
+                         WHERE id = ? AND redemptions_used < monthly_redemption_limit"
+                    )->execute([$subDiscPaise, $now, $subIdUsed]);
+                }
+            }
         } elseif ($orderType === 'subscription') {
             $subDef = $subPlans[$plan] ?? null;
             if (!$subDef) {
                 throw new PaymentException('Unknown subscription plan during fulfillment', 400, 'invalid_plan');
             }
-            $allowance = (int)$subDef['monthly_allowance'];
-            // Expire prior active subscription cycles cleanly; unused creations never roll over
+            $capPaise = (int)($subDef['monthly_discount_cap_paise'] ?? 0);
+            if ($capPaise <= 0) {
+                throw new PaymentException('Subscription monthly discount cap is not configured', 400, 'subscription_cap_not_configured');
+            }
+            $discountPct = (int)$subDef['discount_percent'];
+            $redemptionLimit = (int)$subDef['monthly_redemption_limit'];
+
+            // Expire prior active subscription cycles cleanly; unused redemptions/cap never roll over
             $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'")
                 ->execute([$now, $userId]);
 
             $purchaseId = 'sub_' . substr(bin2hex(random_bytes(5)), 0, 10);
             $cycleEnd = $now + (30 * 86400);
             $pdo->prepare(
-                "INSERT INTO subscriptions (id, user_id, plan_code, order_id, payment_id, status, monthly_allowance, creations_used, cycle_start, cycle_end, cancelled_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, 'active', ?, 0, ?, ?, NULL, ?, ?)"
-            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $allowance, $now, $cycleEnd, $now, $now]);
+                "INSERT INTO subscriptions (id, user_id, plan_code, order_id, payment_id, status, discount_percent, monthly_redemption_limit, redemptions_used, monthly_discount_cap_paise, discount_used_paise, cycle_start, cycle_end, cancelled_at, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 0, ?, 0, ?, ?, NULL, ?, ?)"
+            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $discountPct, $redemptionLimit, $capPaise, $now, $cycleEnd, $now, $now]);
         } else {
             $catalog = getPlanCatalog($pdo);
             $credits = $catalog[$plan]['credits'] ?? 1;
@@ -545,7 +655,7 @@ function getActiveSubscription(PDO $pdo, string $userId, ?int $now = null): ?arr
     $nowTs = $now ?? time();
     try {
         $stmt = $pdo->prepare(
-            "SELECT id, plan_code, status, monthly_allowance, creations_used, cycle_start, cycle_end
+            "SELECT id, plan_code, status, discount_percent, monthly_redemption_limit, redemptions_used, monthly_discount_cap_paise, discount_used_paise, cycle_start, cycle_end
              FROM subscriptions
              WHERE user_id = ? AND status = 'active' AND cycle_end > ?
              ORDER BY cycle_end DESC
@@ -558,62 +668,29 @@ function getActiveSubscription(PDO $pdo, string $userId, ?int $now = null): ?arr
         }
         $plans = getSubscriptionPlans($pdo);
         $code = (string)$row['plan_code'];
-        $allowance = (int)$row['monthly_allowance'];
-        $used = (int)$row['creations_used'];
+        $limit = (int)$row['monthly_redemption_limit'];
+        $used = (int)$row['redemptions_used'];
+        $capPaise = (int)$row['monthly_discount_cap_paise'];
+        $discUsed = (int)$row['discount_used_paise'];
         return [
             'id' => (string)$row['id'],
             'plan_code' => $code,
             'name' => $plans[$code]['name'] ?? $code,
             'status' => (string)$row['status'],
-            'monthly_allowance' => $allowance,
-            'creations_used' => $used,
-            'creations_remaining' => max(0, $allowance - $used),
+            'discount_percent' => (int)$row['discount_percent'],
+            'monthly_redemption_limit' => $limit,
+            'redemptions_used' => $used,
+            'redemptions_remaining' => max(0, $limit - $used),
+            'monthly_discount_cap_paise' => $capPaise,
+            'discount_used_paise' => $discUsed,
+            'discount_remaining_paise' => max(0, $capPaise - $discUsed),
+            'cap_configured' => $capPaise > 0,
             'cycle_start' => (int)$row['cycle_start'],
             'cycle_end' => (int)$row['cycle_end'],
         ];
     } catch (Throwable $e) {
         return null;
     }
-}
-
-function consumeSubscriptionCreationAllowance(PDO $pdo, string $userId, ?int $now = null): string {
-    $nowTs = $now ?? time();
-    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-    $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
-
-    $stmt = $pdo->prepare(
-        "SELECT id, monthly_allowance, creations_used, cycle_end, status
-         FROM subscriptions
-         WHERE user_id = ? AND status = 'active'
-         ORDER BY cycle_end DESC
-         LIMIT 1{$forUpdate}"
-    );
-    $stmt->execute([$userId]);
-    $sub = $stmt->fetch();
-
-    if (!$sub || (int)$sub['cycle_end'] <= $nowTs) {
-        if ($sub && (int)$sub['cycle_end'] <= $nowTs) {
-            $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE id = ?")
-                ->execute([$nowTs, $sub['id']]);
-        }
-        throw new PaymentException('Your subscription has expired or is inactive.', 402, 'subscription_expired');
-    }
-
-    if ((int)$sub['creations_used'] >= (int)$sub['monthly_allowance']) {
-        throw new PaymentException('Monthly subscription creation allowance exhausted.', 402, 'allowance_exhausted');
-    }
-
-    $upd = $pdo->prepare(
-        "UPDATE subscriptions
-         SET creations_used = creations_used + 1, updated_at = ?
-         WHERE id = ? AND status = 'active' AND cycle_end > ? AND creations_used < monthly_allowance"
-    );
-    $upd->execute([$nowTs, $sub['id'], $nowTs]);
-    if ($upd->rowCount() === 0) {
-        throw new PaymentException('Subscription allowance conflict. Please retry.', 409, 'allowance_conflict');
-    }
-
-    return (string)$sub['id'];
 }
 
 function cancelUserSubscription(PDO $pdo, string $userId, ?int $now = null): bool {
@@ -732,7 +809,7 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
     }
 
     try {
-        $oStmt = $pdo->prepare("SELECT order_id, user_id, status FROM orders WHERE payment_id = ? LIMIT 1{$forUpdate}");
+        $oStmt = $pdo->prepare("SELECT * FROM orders WHERE payment_id = ? LIMIT 1{$forUpdate}");
         $oStmt->execute([$paymentId]);
         $ord = $oStmt->fetch();
 
@@ -751,11 +828,30 @@ function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
             $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$orderId]);
 
             // Revoke ONLY matching template entitlement if this was a template order
+            $revokedTpl = false;
             try {
-                $pdo->prepare("UPDATE template_entitlements SET status = 'refunded' WHERE order_id = ? AND status = 'active'")
-                    ->execute([$orderId]);
+                $teRevStmt = $pdo->prepare("UPDATE template_entitlements SET status = 'refunded' WHERE order_id = ? AND status = 'active'");
+                $teRevStmt->execute([$orderId]);
+                $revokedTpl = $teRevStmt->rowCount() > 0;
             } catch (Throwable $e) {
                 // Table may not exist in pre-migration tests
+            }
+
+            // Reconcile subscription discount & redemption accounting safely if a discounted template order was refunded
+            $subIdRef = (string)($ord['subscription_id'] ?? '');
+            $subDiscRef = (int)($ord['subscription_discount_paise'] ?? 0);
+            if ($revokedTpl && $subIdRef !== '' && $subDiscRef > 0) {
+                try {
+                    $pdo->prepare(
+                        "UPDATE subscriptions
+                         SET redemptions_used = CASE WHEN redemptions_used > 0 THEN redemptions_used - 1 ELSE 0 END,
+                             discount_used_paise = CASE WHEN discount_used_paise >= ? THEN discount_used_paise - ? ELSE 0 END,
+                             updated_at = ?
+                         WHERE id = ?"
+                    )->execute([$subDiscRef, $subDiscRef, time(), $subIdRef]);
+                } catch (Throwable $e) {
+                    // Ignore if subscriptions table unavailable
+                }
             }
 
             // Revoke ONLY matching subscription if this was a subscription order

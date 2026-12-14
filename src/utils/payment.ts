@@ -11,7 +11,9 @@ export interface SubscriptionPlanInfo {
   name: string;
   price_inr: number;
   billing_interval: 'monthly';
-  monthly_allowance: number;
+  discount_percent: number;
+  monthly_redemption_limit: number;
+  monthly_discount_cap_inr: number | null;
 }
 
 export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlanInfo> = {
@@ -20,21 +22,27 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanId, SubscriptionPlanInfo
     name: 'Creator Starter',
     price_inr: 99,
     billing_interval: 'monthly',
-    monthly_allowance: 5,
+    discount_percent: 15,
+    monthly_redemption_limit: 5,
+    monthly_discount_cap_inr: null,
   },
   creator_pro: {
     plan_code: 'creator_pro',
     name: 'Creator Pro',
     price_inr: 249,
     billing_interval: 'monthly',
-    monthly_allowance: 20,
+    discount_percent: 20,
+    monthly_redemption_limit: 20,
+    monthly_discount_cap_inr: null,
   },
   creator_premium: {
     plan_code: 'creator_premium',
     name: 'Creator Premium',
     price_inr: 599,
     billing_interval: 'monthly',
-    monthly_allowance: 75,
+    discount_percent: 25,
+    monthly_redemption_limit: 75,
+    monthly_discount_cap_inr: null,
   },
 };
 
@@ -110,11 +118,52 @@ export interface SubscriptionStatusRecord {
   plan_code: SubscriptionPlanId;
   name: string;
   status: 'active' | 'cancelled' | 'expired' | 'refunded';
-  monthly_allowance: number;
-  creations_used: number;
-  creations_remaining: number;
+  discount_percent: number;
+  monthly_redemption_limit: number;
+  redemptions_used: number;
+  redemptions_remaining: number;
+  monthly_discount_cap_paise: number;
+  discount_used_paise: number;
+  discount_remaining_paise: number;
+  cap_configured: boolean;
   cycle_start: number;
   cycle_end: number;
+}
+
+export interface DiscountPreview {
+  originalPaise: number;
+  discountPaise: number;
+  finalPaise: number;
+  eligible: boolean;
+  reason?: 'no_subscription' | 'cap_not_configured' | 'redemptions_exhausted' | 'cap_reached';
+}
+
+export function computeSubscriptionDiscountPreview(
+  priceInr: number,
+  subscription?: SubscriptionStatusRecord | null
+): DiscountPreview {
+  const originalPaise = Math.max(0, Math.round(priceInr * 100));
+  if (originalPaise <= 0 || !subscription || subscription.status !== 'active') {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'no_subscription' };
+  }
+  if (!subscription.cap_configured || subscription.monthly_discount_cap_paise <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'cap_not_configured' };
+  }
+  if (subscription.redemptions_remaining <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'redemptions_exhausted' };
+  }
+  if (subscription.discount_remaining_paise <= 0) {
+    return { originalPaise, discountPaise: 0, finalPaise: originalPaise, eligible: false, reason: 'cap_reached' };
+  }
+  const rawDiscount = Math.round((originalPaise * subscription.discount_percent) / 100);
+  const maxAllowed = Math.max(0, originalPaise - 100);
+  const discountPaise = Math.min(rawDiscount, subscription.discount_remaining_paise, maxAllowed);
+  return {
+    originalPaise,
+    discountPaise,
+    finalPaise: Math.max(100, originalPaise - discountPaise),
+    eligible: discountPaise > 0,
+  };
 }
 
 export interface UserEntitlements {

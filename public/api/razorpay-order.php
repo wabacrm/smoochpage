@@ -81,8 +81,11 @@ if ($orderId === '' || preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
 $resolvedSlug = $pricing['template_slug'] ?? ($templateSlug !== '' ? $templateSlug : null);
 try {
     $stmt = $pdo->prepare(
-        'INSERT INTO orders (order_id, user_id, user_email, plan, order_type, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        'INSERT INTO orders (
+            order_id, user_id, user_email, plan, order_type, template_slug,
+            original_amount_paise, subscription_id, subscription_plan_code, subscription_discount_paise,
+            coupon_code, discount_paise, discount_source, amount_paise, currency, receipt, status, created_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([
         $orderId,
@@ -91,8 +94,13 @@ try {
         $pricing['plan'],
         $pricing['order_type'],
         $resolvedSlug,
+        $pricing['original_amount_paise'],
+        $pricing['subscription_id'],
+        $pricing['subscription_plan_code'],
+        $pricing['subscription_discount_paise'],
         $pricing['coupon_code'],
         $pricing['discount_paise'],
+        $pricing['discount_source'],
         $amountPaise,
         'INR',
         $receipt,
@@ -100,7 +108,7 @@ try {
         time(),
     ]);
 } catch (Throwable $e) {
-    // Graceful fallback if orders.order_type column is not yet migrated
+    // Graceful fallback if new Module 1 columns are not yet migrated
     $stmt = $pdo->prepare(
         'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
@@ -124,6 +132,11 @@ try {
 jsonSuccess([
     'order_id' => $orderId,
     'amount' => $amountPaise,
+    'original_amount' => $pricing['original_amount_paise'],
+    'discount_amount' => $pricing['discount_paise'],
+    'subscription_discount' => $pricing['subscription_discount_paise'],
+    'coupon_discount' => $pricing['coupon_discount_paise'],
+    'discount_source' => $pricing['discount_source'],
     'currency' => 'INR',
     'key_id' => $keyId,
     'order_type' => $pricing['order_type'],

@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { Check, CheckCircle2, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import {
+  computeSubscriptionDiscountPreview,
   PRO_PLANS,
   startRazorpayCheckout,
+  useEntitlements,
   type PlanId,
   type ProLicense,
 } from '../utils/payment';
@@ -31,6 +33,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const entitlements = useEntitlements();
   const isTemplatePurchase = Boolean(templateSlug && templatePriceInr && templatePriceInr > 0);
   const [selectedPlan, setSelectedPlan] = useState<'pro_card' | 'couple_bundle' | 'lifetime_vip'>(
     initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
@@ -54,11 +57,16 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   if (!open) return null;
 
   const basePrice = isTemplatePurchase ? (templatePriceInr as number) : PRO_PLANS[selectedPlan].priceInr;
+  const subPreview = isTemplatePurchase
+    ? computeSubscriptionDiscountPreview(basePrice, entitlements.subscription)
+    : null;
   const finalPrice = appliedCoupon
     ? appliedCoupon.type === 'percent'
       ? Math.max(1, Math.round(basePrice * (1 - appliedCoupon.value / 100)))
       : Math.max(1, basePrice - appliedCoupon.value)
-    : basePrice;
+    : subPreview && subPreview.eligible
+      ? Number((subPreview.finalPaise / 100).toFixed(2))
+      : basePrice;
 
   const handleApplyCoupon = async () => {
     const code = couponInput.trim().toUpperCase();
@@ -161,7 +169,29 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   <div className="pro-plan-card active" style={{ textAlign: 'left', cursor: 'default' }}>
                     <span className="pro-plan-badge">Permanent Ownership · Never Expires</span>
                     <strong>{templateTitle || templateSlug}</strong>
-                    <span className="pro-plan-price">₹{templatePriceInr}</span>
+                    <span className="pro-plan-price">
+                      {subPreview?.eligible && !appliedCoupon ? (
+                        <>
+                          <s style={{ opacity: 0.55, marginRight: 6, fontSize: 13 }}>₹{basePrice}</s>
+                          ₹{finalPrice}
+                        </>
+                      ) : (
+                        <>₹{basePrice}</>
+                      )}
+                    </span>
+                    {entitlements.subscription && (
+                      <div style={{ fontSize: 12, marginTop: 6, color: '#64748B' }}>
+                        {appliedCoupon
+                          ? `Promotional coupon applied (cannot stack with ${entitlements.subscription.name} discount).`
+                          : subPreview?.eligible
+                            ? `${entitlements.subscription.name}: ${entitlements.subscription.discount_percent}% off (${entitlements.subscription.redemptions_remaining} redemptions left)`
+                            : subPreview?.reason === 'redemptions_exhausted'
+                              ? 'Monthly discounted-purchase limit reached — normal catalog price applies.'
+                              : subPreview?.reason === 'cap_reached'
+                                ? 'Monthly maximum discount cap reached — normal catalog price applies.'
+                                : 'Normal catalog price applies.'}
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (

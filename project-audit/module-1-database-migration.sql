@@ -156,14 +156,19 @@ CREATE TABLE IF NOT EXISTS `card_unlock_attempts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 4. Paid Monthly Subscription Plans (Database-Backed Configuration)
+-- 4. Paid Monthly Subscription Plans (Discount Model — DB-Backed)
+--    NOTE: `monthly_discount_cap_inr` is NULL until approved/configured by admin.
+--          Until configured (> 0), discounted subscription purchases are blocked
+--          and full-price template purchases remain available.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `subscription_plans` (
   `plan_code` VARCHAR(32) NOT NULL,
   `name` VARCHAR(80) NOT NULL,
   `price_inr` INT UNSIGNED NOT NULL,
   `billing_interval` ENUM('monthly') NOT NULL DEFAULT 'monthly',
-  `monthly_allowance` INT UNSIGNED NOT NULL,
+  `discount_percent` TINYINT UNSIGNED NOT NULL,
+  `monthly_redemption_limit` INT UNSIGNED NOT NULL,
+  `monthly_discount_cap_inr` INT UNSIGNED NULL DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `sort_order` INT NOT NULL DEFAULT 0,
   `created_at` INT UNSIGNED NOT NULL,
@@ -173,11 +178,11 @@ CREATE TABLE IF NOT EXISTS `subscription_plans` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO `subscription_plans` (
-  `plan_code`, `name`, `price_inr`, `billing_interval`, `monthly_allowance`, `is_active`, `sort_order`, `created_at`, `updated_at`
+  `plan_code`, `name`, `price_inr`, `billing_interval`, `discount_percent`, `monthly_redemption_limit`, `monthly_discount_cap_inr`, `is_active`, `sort_order`, `created_at`, `updated_at`
 ) VALUES
-('creator_starter', 'Creator Starter', 99,  'monthly', 5,  1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
-('creator_pro',     'Creator Pro',     249, 'monthly', 20, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
-('creator_premium', 'Creator Premium', 599, 'monthly', 75, 1, 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
+('creator_starter', 'Creator Starter', 99,  'monthly', 15, 5,  NULL, 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('creator_pro',     'Creator Pro',     249, 'monthly', 20, 20, NULL, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('creator_premium', 'Creator Premium', 599, 'monthly', 25, 75, NULL, 1, 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
 
 -- ----------------------------------------------------------------------------
 -- 5. Permanent Individual Template Ownership (`template_entitlements`)
@@ -204,7 +209,7 @@ CREATE TABLE IF NOT EXISTS `template_entitlements` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
--- 6. Customer Paid Monthly Subscriptions (`subscriptions`)
+-- 6. Customer Paid Monthly Subscriptions (`subscriptions` — Discount Tracking)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `subscriptions` (
   `id` VARCHAR(32) NOT NULL,
@@ -213,8 +218,11 @@ CREATE TABLE IF NOT EXISTS `subscriptions` (
   `order_id` VARCHAR(64) NOT NULL,
   `payment_id` VARCHAR(64) NULL,
   `status` ENUM('active', 'cancelled', 'expired', 'refunded') NOT NULL DEFAULT 'active',
-  `monthly_allowance` INT UNSIGNED NOT NULL,
-  `creations_used` INT UNSIGNED NOT NULL DEFAULT 0,
+  `discount_percent` TINYINT UNSIGNED NOT NULL,
+  `monthly_redemption_limit` INT UNSIGNED NOT NULL,
+  `redemptions_used` INT UNSIGNED NOT NULL DEFAULT 0,
+  `monthly_discount_cap_paise` INT UNSIGNED NOT NULL DEFAULT 0,
+  `discount_used_paise` INT UNSIGNED NOT NULL DEFAULT 0,
   `cycle_start` INT UNSIGNED NOT NULL,
   `cycle_end` INT UNSIGNED NOT NULL,
   `cancelled_at` INT UNSIGNED NULL,
@@ -239,16 +247,27 @@ CREATE TABLE IF NOT EXISTS `subscriptions` (
 -- 7. Additive columns on `orders` and `cards` (preserve all existing rows)
 -- ----------------------------------------------------------------------------
 ALTER TABLE `orders`
-  ADD COLUMN IF NOT EXISTS `order_type` ENUM('legacy_plan', 'template', 'subscription') NOT NULL DEFAULT 'legacy_plan' AFTER `plan`;
+  ADD COLUMN IF NOT EXISTS `order_type` ENUM('legacy_plan', 'template', 'subscription') NOT NULL DEFAULT 'legacy_plan' AFTER `plan`,
+  ADD COLUMN IF NOT EXISTS `original_amount_paise` INT UNSIGNED NULL AFTER `template_slug`,
+  ADD COLUMN IF NOT EXISTS `subscription_id` VARCHAR(32) NULL AFTER `original_amount_paise`,
+  ADD COLUMN IF NOT EXISTS `subscription_plan_code` VARCHAR(32) NULL AFTER `subscription_id`,
+  ADD COLUMN IF NOT EXISTS `subscription_discount_paise` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `subscription_plan_code`,
+  ADD COLUMN IF NOT EXISTS `discount_source` ENUM('none', 'subscription', 'coupon', 'stacked') NOT NULL DEFAULT 'none' AFTER `discount_paise`;
 
 ALTER TABLE `cards`
-  ADD COLUMN IF NOT EXISTS `entitlement_source` ENUM('free_template', 'template_purchase', 'subscription', 'legacy_credit') NULL AFTER `purchase_id`;
+  ADD COLUMN IF NOT EXISTS `entitlement_source` ENUM('free_template', 'template_purchase', 'legacy_credit') NULL AFTER `purchase_id`;
 
 -- ----------------------------------------------------------------------------
 -- ROLLBACK REFERENCE (Execute manually ONLY if reverting Module 1)
 -- ----------------------------------------------------------------------------
 -- ALTER TABLE `cards` DROP COLUMN IF EXISTS `entitlement_source`;
--- ALTER TABLE `orders` DROP COLUMN IF EXISTS `order_type`;
+-- ALTER TABLE `orders`
+--   DROP COLUMN IF EXISTS `discount_source`,
+--   DROP COLUMN IF EXISTS `subscription_discount_paise`,
+--   DROP COLUMN IF EXISTS `subscription_plan_code`,
+--   DROP COLUMN IF EXISTS `subscription_id`,
+--   DROP COLUMN IF EXISTS `original_amount_paise`,
+--   DROP COLUMN IF EXISTS `order_type`;
 -- DROP TABLE IF EXISTS `subscriptions`;
 -- DROP TABLE IF EXISTS `template_entitlements`;
 -- DROP TABLE IF EXISTS `subscription_plans`;
