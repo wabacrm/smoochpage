@@ -546,7 +546,8 @@ export async function refreshCatalog(force = false): Promise<void> {
   catalogFetchInFlight = (async () => {
     try {
       const res = await apiRequest<{ ok?: boolean; templates?: ServerTemplateDto[]; source?: string }>(
-        '/api/templates.php'
+        '/api/templates.php',
+        { auth: false }
       );
       if (Array.isArray(res.templates) && res.templates.length > 0) {
         cachedCatalogProducts = res.templates.map(normalizeServerTemplate);
