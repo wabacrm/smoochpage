@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { fetchCardFromServer, unlockCardOnServer } from '../src/utils/codec.ts';
+import {
+  fetchCardFromServer,
+  saveCardAndBuildShareUrl,
+  unlockCardOnServer,
+} from '../src/utils/codec.ts';
+import { getFirebaseAuth } from '../src/lib/firebase.ts';
 
 test('fetchCardFromServer keeps locked flag and never exposes private content before unlock', async () => {
   const originalFetch = globalThis.fetch;
@@ -110,5 +115,18 @@ test('unlockCardOnServer handles network error gracefully', async () => {
     }
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test('saveCardAndBuildShareUrl returns structured unauthorized error (401) and never falls back to #m= hash', async () => {
+  assert.equal(getFirebaseAuth(), null);
+  const res = await saveCardAndBuildShareUrl(
+    { k: 'love', t: 'Aditi', f: 'Rohan', m: 'Hi', s: 'b', i: 'tmp1' },
+    'https://smoochpage.store'
+  );
+  assert.equal(res.ok, false);
+  if (!res.ok) {
+    assert.equal(res.code, 'unauthorized');
+    assert.equal(res.status, 401);
   }
 });
