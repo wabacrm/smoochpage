@@ -98,7 +98,6 @@ export const MohitCreatePage: React.FC = () => {
     th: photoDataUrl ? 'photo' : 'parchment',
     ...(photoPalette ? { pal: photoPalette } : {}),
     lg: lang,
-    ...(user?.email ? { ue: user.email } : {}),
     ...(photoDataUrl ? { p: photoDataUrl } : {}),
     ...(passcode.trim() ? { pc: passcode.trim() } : {}),
   });
@@ -165,7 +164,10 @@ export const MohitCreatePage: React.FC = () => {
     try {
       const raw = localStorage.getItem(HISTORY_KEY);
       const prev: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
-      const entry: SavedCardEntry = { id: payload.i, url, createdAt: Date.now(), payload };
+      const safePayload: CardPayload = { ...payload };
+      delete safePayload.pc;
+      delete safePayload.ue;
+      const entry: SavedCardEntry = { id: res.id || payload.i, url, createdAt: Date.now(), payload: safePayload };
       localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
 
       const nRaw = localStorage.getItem(NOTIF_KEY);
@@ -694,8 +696,10 @@ export const MohitCreatePage: React.FC = () => {
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
           void refreshUserEntitlements();
+        }}
+        onContinue={() => {
           setCheckoutOpen(false);
-          finalizePublish();
+          void finalizePublish();
         }}
       />
     </div>
