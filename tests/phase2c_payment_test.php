@@ -135,5 +135,42 @@ assertPaymentThrows(
 $txCount = (int)$pdo->query("SELECT COUNT(*) FROM credit_transactions WHERE user_id = 'usr_alice'")->fetchColumn();
 assertTrue($txCount === 2, 'Credit transaction ledger recorded +1 grant and -1 deduction');
 
+// 9. Refund entitlement reconciliation tests
+// Case A: User has ONLY this 1 purchase (with remaining credit) -> refund sets users.is_pro = 0
+$bobOrder = 'order_BobRefund01';
+$bobPay = 'pay_BobRefund01';
+$pdo->prepare('INSERT INTO orders (order_id, user_id, user_email, plan, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, ?, NULL, 0, 14900, ?, ?, ?, ?)')
+    ->execute([$bobOrder, 'usr_bob', 'bob@example.com', 'couple_bundle', 'INR', 'smp_bob1', 'created', $now]);
+fulfillPaidOrder($pdo, $bobOrder, $bobPay, null, 14900, 'INR', 'usr_bob');
+
+$refBob1 = reconcileRefundedPayment($pdo, $bobPay);
+assertTrue($refBob1['found'] === true && $refBob1['already_refunded'] === false, 'First refund processes cleanly');
+assertTrue($refBob1['user_is_pro'] === false, 'Bob is_pro reconciled to false when no other active purchases exist');
+$bobIsPro = (int)$pdo->query("SELECT is_pro FROM users WHERE id = 'usr_bob'")->fetchColumn();
+assertTrue($bobIsPro === 0, 'users.is_pro updated to 0 in DB when no active purchases remain');
+
+// Duplicate refund delivery is idempotent
+$refBob2 = reconcileRefundedPayment($pdo, $bobPay);
+assertTrue($refBob2['already_refunded'] === true, 'Duplicate refund webhook is idempotent');
+$bobRefundTxCount = (int)$pdo->query("SELECT COUNT(*) FROM credit_transactions WHERE user_id = 'usr_bob' AND reason = 'order_refunded'")->fetchColumn();
+assertTrue($bobRefundTxCount === 1, 'Duplicate refund does not insert duplicate credit_transactions');
+
+// Case B: User STILL has another active Pro purchase -> users.is_pro MUST remain 1
+$bobOrderKeep = 'order_BobKeep01';
+$bobPayKeep = 'pay_BobKeep01';
+$bobOrderRef = 'order_BobRef02';
+$bobPayRef = 'pay_BobRef02';
+$pdo->prepare('INSERT INTO orders (order_id, user_id, user_email, plan, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, ?, NULL, 0, 4900, ?, ?, ?, ?)')
+    ->execute([$bobOrderKeep, 'usr_bob', 'bob@example.com', 'pro_card', 'INR', 'smp_bob2', 'created', $now]);
+$pdo->prepare('INSERT INTO orders (order_id, user_id, user_email, plan, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, ?, NULL, 0, 4900, ?, ?, ?, ?)')
+    ->execute([$bobOrderRef, 'usr_bob', 'bob@example.com', 'pro_card', 'INR', 'smp_bob3', 'created', $now]);
+fulfillPaidOrder($pdo, $bobOrderKeep, $bobPayKeep, null, 4900, 'INR', 'usr_bob');
+fulfillPaidOrder($pdo, $bobOrderRef, $bobPayRef, null, 4900, 'INR', 'usr_bob');
+
+$refBobKeep = reconcileRefundedPayment($pdo, $bobPayRef);
+assertTrue($refBobKeep['user_is_pro'] === true, 'Bob keeps is_pro=true when another active Pro purchase remains');
+$bobIsProKeep = (int)$pdo->query("SELECT is_pro FROM users WHERE id = 'usr_bob'")->fetchColumn();
+assertTrue($bobIsProKeep === 1, 'users.is_pro stays 1 in DB while another active purchase exists');
+
 echo "\nSummary: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

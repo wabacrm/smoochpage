@@ -378,3 +378,86 @@ function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string 
 
     return (string)$purchase['id'];
 }
+
+function reconcileRefundedPayment(PDO $pdo, string $paymentId): array {
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
+
+    $startedTx = !$pdo->inTransaction();
+    if ($startedTx) {
+        $pdo->beginTransaction();
+    }
+
+    try {
+        $oStmt = $pdo->prepare("SELECT order_id, user_id, status FROM orders WHERE payment_id = ? LIMIT 1{$forUpdate}");
+        $oStmt->execute([$paymentId]);
+        $ord = $oStmt->fetch();
+
+        if (!$ord) {
+            if ($startedTx) {
+                $pdo->commit();
+            }
+            return ['found' => false, 'already_refunded' => false];
+        }
+
+        $orderId = (string)$ord['order_id'];
+        $userId = (string)($ord['user_id'] ?? '');
+        $alreadyRefunded = (string)$ord['status'] === 'refunded';
+
+        if (!$alreadyRefunded) {
+            $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$orderId]);
+
+            $pStmt = $pdo->prepare("SELECT id, credits_remaining, status FROM purchases WHERE order_id = ? LIMIT 1{$forUpdate}");
+            $pStmt->execute([$orderId]);
+            $pur = $pStmt->fetch();
+
+            if ($pur && (string)$pur['status'] !== 'refunded') {
+                $pdo->prepare("UPDATE purchases SET status = 'refunded' WHERE id = ?")->execute([$pur['id']]);
+                $rem = (int)$pur['credits_remaining'];
+                if ($userId !== '' && $rem > 0) {
+                    $txId = 'ctx_' . substr(bin2hex(random_bytes(5)), 0, 10);
+                    $pdo->prepare(
+                        'INSERT INTO credit_transactions (id, user_id, purchase_id, order_id, card_id, delta, balance_after, reason, created_at)
+                         VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?)'
+                    )->execute([
+                        $txId,
+                        $userId,
+                        (string)$pur['id'],
+                        $orderId,
+                        -$rem,
+                        'order_refunded',
+                        time(),
+                    ]);
+                }
+            }
+        }
+
+        $hasActive = false;
+        if ($userId !== '') {
+            $activeStmt = $pdo->prepare(
+                "SELECT COUNT(*) FROM purchases
+                 WHERE user_id = ? AND status = 'active' AND (credits_total = -1 OR credits_remaining > 0)"
+            );
+            $activeStmt->execute([$userId]);
+            $hasActive = ((int)$activeStmt->fetchColumn()) > 0;
+            $pdo->prepare('UPDATE users SET is_pro = ? WHERE id = ?')->execute([$hasActive ? 1 : 0, $userId]);
+        }
+
+        if ($startedTx) {
+            $pdo->commit();
+        }
+
+        return [
+            'found' => true,
+            'already_refunded' => $alreadyRefunded,
+            'order_id' => $orderId,
+            'user_id' => $userId,
+            'user_is_pro' => $hasActive,
+        ];
+    } catch (Throwable $e) {
+        if ($startedTx && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}

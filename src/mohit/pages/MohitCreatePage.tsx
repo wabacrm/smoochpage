@@ -24,9 +24,9 @@ import type {
 } from '../../types/card';
 import {
   buildShareUrl,
-  buildSmartShareUrl,
   compressImageToDataUrl,
   generateShortId,
+  saveCardAndBuildShareUrl,
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
@@ -70,6 +70,7 @@ export const MohitCreatePage: React.FC = () => {
   const entitlements = useEntitlements();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -135,11 +136,28 @@ export const MohitCreatePage: React.FC = () => {
   };
 
   const finalizePublish = async () => {
+    if (publishing) return;
     setPublishing(true);
+    setPublishError(null);
+
     const payload = buildPayload();
-    const url = await buildSmartShareUrl(payload);
-    setPublishedUrl(url);
+    const res = await saveCardAndBuildShareUrl(payload);
     setPublishing(false);
+
+    if (!res.ok) {
+      setPublishError(res.error);
+      if (res.code === 'no_credits') {
+        setCheckoutOpen(true);
+      }
+      return;
+    }
+
+    if (res.source === 'server') {
+      void refreshUserEntitlements();
+    }
+
+    const url = res.url;
+    setPublishedUrl(url);
     setStep(3);
     setFeedbackOpen(true);
 
@@ -369,7 +387,31 @@ export const MohitCreatePage: React.FC = () => {
         )}
 
         {/* STEP 2: DRAFT PREVIEW IN IPHONE BEZEL */}
-        {step === 2 && (
+        {step === 2 && publishError && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 78,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#FEF2F2',
+            color: '#B91C1C',
+            border: '1px solid #FECACA',
+            borderRadius: 12,
+            padding: '8px 14px',
+            fontSize: 12.5,
+            fontWeight: 600,
+            zIndex: 50,
+            maxWidth: 460,
+            width: 'calc(100% - 32px)',
+            textAlign: 'center',
+          }}
+        >
+          {publishError}
+        </div>
+      )}
+
+      {step === 2 && (
           <div style={{ textAlign: 'center' }}>
             <div className="m-draft-pill">
               🎁 Draft Preview · Link ready · Share to publish live
@@ -511,6 +553,30 @@ export const MohitCreatePage: React.FC = () => {
           >
             {uploadingPct !== null ? 'Uploading media...' : 'Save & preview →'}
           </button>
+        </div>
+      )}
+
+      {step === 2 && publishError && (
+        <div
+          style={{
+            position: 'fixed',
+            bottom: 78,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#FEF2F2',
+            color: '#B91C1C',
+            border: '1px solid #FECACA',
+            borderRadius: 12,
+            padding: '8px 14px',
+            fontSize: 12.5,
+            fontWeight: 600,
+            zIndex: 50,
+            maxWidth: 460,
+            width: 'calc(100% - 32px)',
+            textAlign: 'center',
+          }}
+        >
+          {publishError}
         </div>
       )}
 

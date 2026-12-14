@@ -104,16 +104,10 @@ try {
         }
     } elseif ($eventType === 'refund.processed') {
         if ($paymentId !== '') {
-            $pdo->beginTransaction();
-            $oStmt = $pdo->prepare('SELECT order_id, user_id FROM orders WHERE payment_id = ? LIMIT 1');
-            $oStmt->execute([$paymentId]);
-            $ord = $oStmt->fetch();
-            if ($ord) {
-                $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")->execute([$ord['order_id']]);
-                $pdo->prepare("UPDATE purchases SET status = 'refunded' WHERE order_id = ?")->execute([$ord['order_id']]);
+            $refundRes = reconcileRefundedPayment($pdo, $paymentId);
+            if ($refundRes['found']) {
                 $processedStatus = 'processed';
             }
-            $pdo->commit();
         }
     }
 

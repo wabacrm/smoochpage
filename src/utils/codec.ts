@@ -1,5 +1,5 @@
 import LZString from 'lz-string';
-import { apiRequest } from '../lib/api';
+import { ApiError, apiRequest } from '../lib/api';
 import type { CardPayload, TemplateKey } from '../types/card';
 
 const VALID_TEMPLATES: TemplateKey[] = [
@@ -128,10 +128,14 @@ export async function unlockCardOnServer(
   }
 }
 
-export async function buildSmartShareUrl(
+export type SmartShareResult =
+  | { ok: true; url: string; id?: string; source: 'server' | 'hash' }
+  | { ok: false; code: 'no_credits' | 'unauthorized' | 'server_error'; status: number; error: string };
+
+export async function saveCardAndBuildShareUrl(
   payload: CardPayload,
-  origin = window.location.origin
-): Promise<string> {
+  origin = typeof window !== 'undefined' ? window.location.origin : 'https://smoochpage.store'
+): Promise<SmartShareResult> {
   try {
     const data = await apiRequest<{ id?: string; ok?: boolean }>('/api/card.php', {
       method: 'POST',
@@ -139,10 +143,81 @@ export async function buildSmartShareUrl(
       body: payload,
     });
     if (data.ok && data.id) {
-      return `${origin}/${payload.k}/#c=${data.id}`;
+      return {
+        ok: true,
+        url: `${origin}/${payload.k}/#c=${data.id}`,
+        id: data.id,
+        source: 'server',
+      };
     }
-  } catch {
-    // Fallback to URL-encoded payload (e.g. local Vite dev without PHP or guest preview)
+    return {
+      ok: false,
+      code: 'server_error',
+      status: 500,
+      error: 'Server did not return a valid card ID.',
+    };
+  } catch (err) {
+    if (err instanceof ApiError) {
+      if (err.status === 402 || err.code === 'no_credits') {
+        return {
+          ok: false,
+          code: 'no_credits',
+          status: 402,
+          error: err.message || 'Insufficient Pro credits. Please unlock a pass to publish.',
+        };
+      }
+      if (err.status === 401) {
+        return {
+          ok: false,
+          code: 'unauthorized',
+          status: 401,
+          error: err.message || 'Please sign in to publish your gift.',
+        };
+      }
+      // Allow hash fallback ONLY when PHP backend is absent (local Vite dev 404 HTML)
+      if (err.status === 404 && err.code === 'api_error') {
+        return {
+          ok: true,
+          url: buildShareUrl(payload, origin),
+          source: 'hash',
+        };
+      }
+      return {
+        ok: false,
+        code: 'server_error',
+        status: err.status,
+        error: err.message || 'Failed to save card on server.',
+      };
+    }
+
+    // Network/offline fallback only in local dev (never silently fake publish on live error)
+    const isLocalDev =
+      typeof window !== 'undefined' &&
+      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    if (isLocalDev) {
+      return {
+        ok: true,
+        url: buildShareUrl(payload, origin),
+        source: 'hash',
+      };
+    }
+
+    return {
+      ok: false,
+      code: 'server_error',
+      status: 0,
+      error: 'Network error while saving your card. Please try again.',
+    };
+  }
+}
+
+export async function buildSmartShareUrl(
+  payload: CardPayload,
+  origin = typeof window !== 'undefined' ? window.location.origin : 'https://smoochpage.store'
+): Promise<string> {
+  const res = await saveCardAndBuildShareUrl(payload, origin);
+  if (res.ok) {
+    return res.url;
   }
   return buildShareUrl(payload, origin);
 }
