@@ -42,10 +42,12 @@ import type {
   TemplateKey,
   VirtualGiftItem,
 } from '../types/card';
-import { buildSmartShareUrl, compressImageToDataUrl, generateShortId } from '../utils/codec';
+import { useCatalog } from '../mohit/data/catalog';
+import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../utils/codec';
 import { extractPaletteFromImage } from '../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../utils/payment';
 import { sound } from '../utils/sound';
+import { safeInternalPath } from '../utils/url';
 
 const HISTORY_STORAGE_KEY = 'ptrexx_card_history_v1';
 
@@ -59,7 +61,9 @@ const CATEGORIES: { key: TemplateCategory; label: Record<LanguageMode, string> }
 
 export const CreatorPage: React.FC = () => {
   const [lang, setLang] = useState<LanguageMode>('hinglish');
-  const backPath = new URLSearchParams(window.location.search).get('back');
+  const rawBackPath = new URLSearchParams(window.location.search).get('back');
+  const backPath = rawBackPath ? safeInternalPath(rawBackPath, '/mohit') : null;
+  const { products } = useCatalog();
   const [selectedKey, setSelectedKey] = useState<TemplateKey>(() => {
     const param = new URLSearchParams(window.location.search).get('template') as TemplateKey | null;
     return param && TEMPLATES.some((t) => t.key === param) ? param : 'sorry';
@@ -223,16 +227,36 @@ export const CreatorPage: React.FC = () => {
       ...(partnerPrompt.trim() ? { pp: partnerPrompt.trim() } : {}),
     };
 
-    const url = await buildSmartShareUrl(payload);
+    const res = await saveCardAndBuildShareUrl(payload);
     setGenerating(false);
+
+    if (!res.ok) {
+      setValidationError(res.error);
+      if (res.code === 'no_credits') {
+        const matchedProduct = products.find((p) => p.templateKey === selectedKey);
+        if (matchedProduct && matchedProduct.price > 0) {
+          setShowProModal(true);
+        }
+      }
+      return;
+    }
+
+    if (res.source === 'server') {
+      void refreshUserEntitlements();
+    }
+
+    const url = res.url;
     setGeneratedUrl(url);
     setCopied(false);
 
+    const safeHistoryPayload: CardPayload = { ...payload };
+    delete safeHistoryPayload.pc;
+    delete safeHistoryPayload.ue;
     const entry: SavedCardEntry = {
-      id: payload.i,
+      id: res.id || payload.i,
       url,
       createdAt: Date.now(),
-      payload,
+      payload: safeHistoryPayload,
     };
     setHistory((prev) => [entry, ...prev.filter((item) => item.id !== entry.id)].slice(0, 20));
     sound.playCelebration();
@@ -387,15 +411,38 @@ export const CreatorPage: React.FC = () => {
               </button>
             </div>
 
-            <button
-              type="button"
-              className={`icon-pill-btn ${entitlements.is_pro ? 'pro-active-pill' : ''}`}
-              onClick={() => setShowProModal(true)}
-              title="SmoochPage Pro"
-            >
-              <Sparkles size={14} />
-              <span>{entitlements.is_pro ? 'PRO ✓' : 'Pro'}</span>
-            </button>
+            {(() => {
+              const activeProduct = products.find((p) => p.templateKey === selectedKey);
+              const isPaidActive = Boolean(activeProduct && (activeProduct.isPro ?? activeProduct.price > 0));
+              const ownsActive = Boolean(
+                activeProduct &&
+                  entitlements.owned_templates?.some(
+                    (t) => t.template_slug === activeProduct.slug || t.template_key === activeProduct.templateKey
+                  )
+              );
+              if (isPaidActive && !ownsActive && activeProduct) {
+                return (
+                  <button
+                    type="button"
+                    className="icon-pill-btn"
+                    onClick={() => setShowProModal(true)}
+                    title={`Buy ${activeProduct.title} (₹${activeProduct.price})`}
+                  >
+                    <Sparkles size={14} />
+                    <span>₹{activeProduct.price}</span>
+                  </button>
+                );
+              }
+              if (ownsActive || entitlements.is_pro) {
+                return (
+                  <Link to="/mohit/account" className="icon-pill-btn pro-active-pill" title="My Account">
+                    <Sparkles size={14} />
+                    <span>{ownsActive ? 'Owned ✓' : 'PRO ✓'}</span>
+                  </Link>
+                );
+              }
+              return null;
+            })()}
 
             <button
               type="button"
@@ -821,7 +868,19 @@ export const CreatorPage: React.FC = () => {
               onClearAllData={handleClearAllData}
             />
 
-            {validationError && <p className="pin-err-msg">{validationError}</p>}
+            {validationError && (
+              <div className="pin-err-msg" role="alert">
+                {validationError}{' '}
+                {/sign in/i.test(validationError) && (
+                  <Link
+                    to={`/mohit/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}&back=${encodeURIComponent(window.location.pathname)}`}
+                    style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline' }}
+                  >
+                    Sign in →
+                  </Link>
+                )}
+              </div>
+            )}
 
             {/* Primary CTA */}
             <button type="button" className="btn primary full big-cta" onClick={handleGenerate} disabled={generating}>
@@ -927,13 +986,26 @@ export const CreatorPage: React.FC = () => {
         <SiteFooter />
       </div>
 
-      <ProUpgradeModal
-        open={showProModal}
-        onClose={() => setShowProModal(false)}
-        onUnlocked={() => {
-          void refreshUserEntitlements();
-        }}
-      />
+      {(() => {
+        const activeProduct = products.find((p) => p.templateKey === selectedKey);
+        if (!activeProduct || activeProduct.price <= 0) return null;
+        return (
+          <ProUpgradeModal
+            open={showProModal}
+            templateSlug={activeProduct.slug}
+            templateTitle={activeProduct.title}
+            templatePriceInr={activeProduct.price}
+            onClose={() => setShowProModal(false)}
+            onUnlocked={() => {
+              void refreshUserEntitlements();
+            }}
+            onContinue={() => {
+              setShowProModal(false);
+              setValidationError(null);
+            }}
+          />
+        );
+      })()}
 
       {/* QR Code Modal */}
       {showQrModal && generatedUrl && (
