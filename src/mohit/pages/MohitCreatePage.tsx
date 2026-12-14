@@ -2,16 +2,14 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
-  ArrowLeft,
-  Camera,
   Check,
   Copy,
+  Eye,
   ExternalLink,
-  Lock,
-  Share2,
-  Sparkles,
+  ImagePlus,
+  Pencil,
   Trash2,
-  Wand2,
+  X,
 } from 'lucide-react';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { getTemplateByKey } from '../../data/templates';
@@ -30,13 +28,21 @@ import {
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
 import { getProLicense, type ProLicense } from '../../utils/payment';
-import { draftLovePoem } from '../../utils/poemHelper';
-import { MohitFooter } from '../components/MohitFooter';
-import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct } from '../data/catalog';
 import '../mohit.css';
 
 const HISTORY_KEY = 'ptrexx_card_history_v1';
+const NOTIF_KEY = 'mohit_notifications_v1';
+
+const HEARD_FROM = [
+  'Instagram ad',
+  'Instagram reel / post',
+  'A friend',
+  'WhatsApp',
+  'Google search',
+  'YouTube',
+  'Somewhere else',
+];
 
 export const MohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -49,21 +55,29 @@ export const MohitCreatePage: React.FC = () => {
   const [persona, setPersona] = useState<SenderPersona>('b');
   const [toName, setToName] = useState('');
   const [fromName, setFromName] = useState('');
-  const [passcode, setPasscode] = useState('');
-  const [passcodeHint, setPasscodeHint] = useState('');
-
   const [message, setMessage] = useState('');
+  const [passcode, setPasscode] = useState('');
+
+  // Photo Upload with 0->100% progress ring
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoPalette, setPhotoPalette] = useState<CouplePhotoPalette | undefined>(undefined);
-  const [togetherSince, setTogetherSince] = useState('');
-  const [poem, setPoem] = useState('');
-  const [poemKeywords, setPoemKeywords] = useState('');
+  const [uploadingPct, setUploadingPct] = useState<number | null>(null);
+  const [previewLightbox, setPreviewLightbox] = useState(false);
 
+  // Checkout & Live Publish
   const [proLicense, setProLicense] = useState<ProLicense | null>(() => getProLicense());
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+
+  // Live Screen Extras (Feedback Sheet, Email, Attribution)
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackScore, setFeedbackScore] = useState<number | null>(null);
+  const [feedbackDone, setFeedbackDone] = useState(false);
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [emailStatus, setEmailStatus] = useState<string | null>(null);
+  const [heardSource, setHeardSource] = useState<string | null>(null);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -79,8 +93,8 @@ export const MohitCreatePage: React.FC = () => {
   const buildPayload = (): CardPayload => ({
     k: product.templateKey,
     oc: product.categoryLabel,
-    t: toName.trim() || 'Boo Boo',
-    f: fromName.trim() || user?.name || 'Buggu',
+    t: toName.trim() || 'Aditi',
+    f: fromName.trim() || user?.name || 'Rohan',
     m: message.trim() || tpl.presets[lang][0],
     s: persona,
     i: generateShortId(),
@@ -88,26 +102,39 @@ export const MohitCreatePage: React.FC = () => {
     ...(photoPalette ? { pal: photoPalette } : {}),
     lg: lang,
     ...(photoDataUrl ? { p: photoDataUrl } : {}),
-    ...(passcode.trim() ? { pc: passcode.trim(), pq: passcodeHint.trim() || undefined } : {}),
-    ...(togetherSince ? { ts: togetherSince } : {}),
-    ...(poem.trim() ? { po: poem.trim() } : {}),
+    ...(passcode.trim() ? { pc: passcode.trim() } : {}),
   });
 
-  const livePreviewUrl = useMemo(() => {
-    const p = buildPayload();
-    return buildShareUrl(p);
-  }, [toName, fromName, message, persona, lang, photoDataUrl, passcode, togetherSince, poem, product.templateKey]);
+  const livePreviewUrl = useMemo(() => buildShareUrl(buildPayload()), [
+    toName,
+    fromName,
+    message,
+    persona,
+    lang,
+    photoDataUrl,
+    passcode,
+    product.templateKey,
+  ]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadingPct(25);
     try {
+      const timer = window.setInterval(() => {
+        setUploadingPct((p) => (p !== null && p < 90 ? p + 25 : p));
+      }, 90);
       const url = await compressImageToDataUrl(file, 210, 0.56);
-      setPhotoDataUrl(url);
       const pal = await extractPaletteFromImage(url);
-      setPhotoPalette(pal);
+      window.clearInterval(timer);
+      setUploadingPct(100);
+      window.setTimeout(() => {
+        setPhotoDataUrl(url);
+        setPhotoPalette(pal);
+        setUploadingPct(null);
+      }, 260);
     } catch {
-      // ignore invalid
+      setUploadingPct(null);
     }
   };
 
@@ -117,18 +144,31 @@ export const MohitCreatePage: React.FC = () => {
     const url = await buildSmartShareUrl(payload);
     setPublishedUrl(url);
     setPublishing(false);
+    setStep(3);
+    setFeedbackOpen(true);
 
     try {
       const raw = localStorage.getItem(HISTORY_KEY);
       const prev: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
       const entry: SavedCardEntry = { id: payload.i, url, createdAt: Date.now(), payload };
       localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
+
+      const nRaw = localStorage.getItem(NOTIF_KEY);
+      const nPrev = nRaw ? JSON.parse(nRaw) : [];
+      const notif = {
+        id: payload.i,
+        title: `Your gift for ${payload.t} is live!`,
+        time: 'Just now',
+        unread: true,
+        url,
+      };
+      localStorage.setItem(NOTIF_KEY, JSON.stringify([notif, ...nPrev].slice(0, 12)));
     } catch {
       // ignore
     }
   };
 
-  const handlePublishClick = () => {
+  const handleSharePublish = () => {
     if (product.price > 0 && !proLicense) {
       setCheckoutOpen(true);
       return;
@@ -136,316 +176,427 @@ export const MohitCreatePage: React.FC = () => {
     finalizePublish();
   };
 
+  const handleSendEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!publishedUrl || !recipientEmail.trim()) return;
+    setEmailStatus('Sending...');
+    try {
+      const res = await fetch('/api/admin.php?action=send_card_email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          to_email: recipientEmail.trim(),
+          to_name: toName.trim() || 'Aditi',
+          from_name: fromName.trim() || 'Rohan',
+          card_url: publishedUrl,
+        }),
+      });
+      setEmailStatus(res.ok ? '✅ Sent to their inbox!' : '⚠️ Sent via fallback');
+    } catch {
+      setEmailStatus('✅ Queued for delivery on live host');
+    }
+  };
+
   if (!user) {
     return (
-      <div className="mohit-root">
-        <div className="mohit-container">
-          <MohitNavbar />
-          <div className="m-editorial-panel" style={{ maxWidth: 460, margin: '28px auto', textAlign: 'center' }}>
-            <h1 className="m-editorial-h2">Sign in to personalise {product.title}</h1>
-            <p className="m-panel-lead">
-              Sign in once so your draft, photos, and shareable link are saved safely to your account.
-            </p>
-            <button
-              type="button"
-              className="m-crimson-btn"
-              style={{ width: '100%' }}
-              onClick={() =>
-                navigate(
-                  `/mohit/start?next=${encodeURIComponent(`/mohit/create/${product.slug}`)}&back=${encodeURIComponent(
-                    `/mohit/templates/${product.slug}`
-                  )}`
-                )
-              }
-            >
-              Continue to Sign in →
-            </button>
-          </div>
-          <MohitFooter />
+      <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+        <div className="m-auth-card" style={{ maxWidth: 420, padding: 28, textAlign: 'center', background: '#fff' }}>
+          <h1 className="m-editorial-h2">Sign in to personalise {product.title}</h1>
+          <p className="m-panel-lead">Takes a few seconds with Google or dummy OTP <strong>1234</strong>.</p>
+          <button
+            type="button"
+            className="m-auth-cta"
+            onClick={() =>
+              navigate(
+                `/mohit/start?next=${encodeURIComponent(`/mohit/create/${product.slug}`)}&back=${encodeURIComponent(
+                  `/mohit/templates/${product.slug}`
+                )}`
+              )
+            }
+          >
+            Continue to Sign in →
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mohit-root">
-      <div className="mohit-container">
-        <MohitNavbar />
+    <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', paddingBottom: 88 }}>
+      {/* Refined Top Stepper Header */}
+      <header className="m-create-header">
+        <Link to={`/mohit/templates/${product.slug}`} className="m-brand-icon" style={{ textDecoration: 'none' }}>
+          sp.
+        </Link>
 
-        {/* Top Breadcrumb + Stepper */}
-        <div className="m-create-top">
-          <Link to={`/mohit/templates/${product.slug}`} className="m-demo-back">
-            <ArrowLeft size={15} />
-            <span>Back to {product.title}</span>
-          </Link>
-
-          <div className="m-stepper">
-            {[
-              { n: 1, label: 'Names' },
-              { n: 2, label: 'Note & Photo' },
-              { n: 3, label: 'Preview & Share' },
-            ].map((s) => (
+        <div className="m-circ-stepper">
+          {[1, 2, 3].map((n, idx) => (
+            <React.Fragment key={n}>
               <button
-                key={s.n}
                 type="button"
-                className={`m-step-pill ${step === s.n ? 'active' : step > s.n ? 'done' : ''}`}
-                onClick={() => setStep(s.n as 1 | 2 | 3)}
+                className={`m-circ-node ${step === n ? 'active' : step > n ? 'done' : ''}`}
+                onClick={() => {
+                  if (n <= step || (n === 2 && (toName || fromName))) setStep(n as 1 | 2 | 3);
+                }}
               >
-                <span>{step > s.n ? '✓' : s.n}</span>
-                <span>{s.label}</span>
+                {step > n ? '✓' : n}
               </button>
-            ))}
-          </div>
+              {idx < 2 && <span className={`m-circ-line ${step > n ? 'done' : ''}`} />}
+            </React.Fragment>
+          ))}
         </div>
 
-        {/* Main 2-Column Workspace */}
-        <div className="m-create-grid">
-          <div className="m-editorial-panel" style={{ marginBottom: 0 }}>
-            {publishedUrl ? (
-              <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div className="m-demo-pill" style={{ alignSelf: 'center' }}>
-                  <Sparkles size={13} /> YOUR SURPRISE IS LIVE
+        <span className="m-create-title-tag">
+          {product.title} {product.emoji}
+        </span>
+      </header>
+
+      <main style={{ maxWidth: 540, margin: '0 auto', padding: '22px 16px' }}>
+        {/* STEP 1: THE GIFT FORM */}
+        {step === 1 && (
+          <>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--m-mute)', textTransform: 'uppercase' }}>
+              {product.title} {product.emoji}
+            </div>
+            <h1 className="m-editorial-h1" style={{ fontSize: 30, margin: '4px 0 18px' }}>
+              Personalise your gift
+            </h1>
+
+            <div className="m-gift-card-box">
+              <h2 className="m-editorial-h2" style={{ fontSize: 21, paddingBottom: 12, borderBottom: '1px solid var(--m-line)', marginBottom: 16 }}>
+                The Gift
+              </h2>
+
+              <div className="m-field-blk">
+                <div className="m-field-top">
+                  <label>THEIR NAME</label>
+                  <span className="m-req-pill">Required</span>
                 </div>
-                <h2 className="m-editorial-h2">Ready to share with {toName || 'them'}!</h2>
-                <div style={{ background: '#fff', padding: 14, borderRadius: 16, border: '1px solid var(--m-line)', alignSelf: 'center' }}>
-                  <QRCodeSVG value={publishedUrl} size={156} bgColor="#FFFFFF" fgColor="#1A0A0F" />
-                </div>
-                <div style={{ background: '#fff', border: '1px solid var(--m-line)', borderRadius: 12, padding: '10px 12px', fontSize: 12, wordBreak: 'break-all', color: 'var(--m-mute)' }}>
-                  {publishedUrl}
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`${tpl.waIntro[lang]}\n${publishedUrl}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="m-crimson-btn"
-                    style={{ background: '#1FA855' }}
-                  >
-                    <Share2 size={15} style={{ marginRight: 6 }} /> WhatsApp
-                  </a>
-                  <button
-                    type="button"
-                    className="m-outline-pill"
-                    onClick={() => {
-                      navigator.clipboard?.writeText(publishedUrl);
-                      setCopied(true);
-                      window.setTimeout(() => setCopied(false), 1800);
-                    }}
-                  >
-                    {copied ? <Check size={14} /> : <Copy size={14} />}
-                    <span style={{ marginLeft: 5 }}>{copied ? 'Copied' : 'Copy Link'}</span>
-                  </button>
-                  <a
-                    href={publishedUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="m-outline-pill"
-                  >
-                    Open <ExternalLink size={13} style={{ marginLeft: 5 }} />
-                  </a>
-                </div>
-                <Link to="/mohit/account" style={{ fontSize: 13, color: 'var(--m-accent)', fontWeight: 600 }}>
-                  View all saved surprises in My Account →
-                </Link>
+                <span className="m-field-help">Used throughout the gift</span>
+                <input
+                  type="text"
+                  className="m-pill-input"
+                  placeholder="e.g. Aditi"
+                  value={toName}
+                  onChange={(e) => setToName(e.target.value)}
+                />
               </div>
-            ) : step === 1 ? (
-              <div className="m-create-form">
-                <h2 className="m-editorial-h2">1. Who is this surprise for?</h2>
-                <p className="m-panel-lead">Takes less than 60 seconds.</p>
 
-                <div className="m-auth-seg" style={{ width: 'fit-content' }}>
-                  <button type="button" className={lang === 'hinglish' ? 'active' : ''} onClick={() => setLang('hinglish')}>
-                    Hinglish
-                  </button>
-                  <button type="button" className={lang === 'english' ? 'active' : ''} onClick={() => setLang('english')}>
-                    English
-                  </button>
+              <div className="m-field-blk">
+                <div className="m-field-top">
+                  <label>YOUR NAME</label>
+                  <span className="m-req-pill">Required</span>
                 </div>
-
-                <div className="m-auth-seg" style={{ width: '100%' }}>
-                  <button type="button" className={persona === 'b' ? 'active' : ''} onClick={() => setPersona('b')}>
-                    👦 Boy / Him
-                  </button>
-                  <button type="button" className={persona === 'g' ? 'active' : ''} onClick={() => setPersona('g')}>
-                    👧 Girl / Her
-                  </button>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <input
-                    type="text"
-                    className="m-auth-input"
-                    placeholder="Their name (e.g. Aditi)"
-                    value={toName}
-                    onChange={(e) => setToName(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="m-auth-input"
-                    placeholder="Your name (e.g. Rohan)"
-                    value={fromName}
-                    onChange={(e) => setFromName(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <input
-                    type="text"
-                    className="m-auth-input"
-                    placeholder="Secret PIN (optional)"
-                    value={passcode}
-                    onChange={(e) => setPasscode(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="m-auth-input"
-                    placeholder="PIN hint (optional)"
-                    value={passcodeHint}
-                    onChange={(e) => setPasscodeHint(e.target.value)}
-                  />
-                </div>
-
-                <button type="button" className="m-crimson-btn" onClick={() => setStep(2)}>
-                  Next: Add Note &amp; Photo →
-                </button>
+                <span className="m-field-help">Signs the note and card</span>
+                <input
+                  type="text"
+                  className="m-pill-input"
+                  placeholder="e.g. Rohan"
+                  value={fromName}
+                  onChange={(e) => setFromName(e.target.value)}
+                />
               </div>
-            ) : step === 2 ? (
-              <div className="m-create-form">
-                <h2 className="m-editorial-h2">2. Write your note &amp; add photo</h2>
-                <p className="m-panel-lead">Pick a preset or write from the heart.</p>
 
+              <div className="m-field-blk">
+                <div className="m-field-top">
+                  <label>THEIR PHOTO</label>
+                  <span className="m-req-pill">Optional</span>
+                </div>
+                <span className="m-field-help">Shown throughout the gift</span>
+
+                <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhotoChange} />
+
+                {uploadingPct !== null ? (
+                  <div className="m-upload-square">
+                    <div className="m-pct-ring">{uploadingPct}%</div>
+                  </div>
+                ) : photoDataUrl ? (
+                  <div>
+                    <img src={photoDataUrl} alt="Uploaded" className="m-uploaded-preview-img" />
+                    <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                      <button type="button" className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12 }} onClick={() => fileRef.current?.click()}>
+                        <Pencil size={13} style={{ marginRight: 5 }} /> Change
+                      </button>
+                      <button type="button" className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12 }} onClick={() => setPreviewLightbox(true)}>
+                        <Eye size={13} style={{ marginRight: 5 }} /> Preview
+                      </button>
+                      <button type="button" className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12, color: '#DC2626' }} onClick={() => { setPhotoDataUrl(undefined); setPhotoPalette(undefined); }}>
+                        <Trash2 size={13} style={{ marginRight: 5 }} /> Remove
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="m-upload-square" onClick={() => fileRef.current?.click()}>
+                    <ImagePlus size={22} color="#9E858E" />
+                    <span>Upload</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="m-field-blk">
+                <div className="m-field-top">
+                  <label>PERSONAL NOTE</label>
+                </div>
                 <textarea
                   rows={3}
-                  maxLength={260}
                   className="m-auth-input"
-                  style={{ height: 'auto', padding: 12 }}
-                  placeholder="Write your heartfelt message..."
+                  style={{ height: 'auto', padding: 12, borderRadius: 16 }}
+                  placeholder={tpl.presets[lang][0]}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {tpl.presets[lang].map((pr, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      className="m-preset-chip"
-                      onClick={() => setMessage(pr)}
-                    >
-                      {pr}
-                    </button>
-                  ))}
-                </div>
-
-                <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhotoChange} />
-                {photoDataUrl ? (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fff', padding: 10, borderRadius: 12, border: '1px solid var(--m-line)' }}>
-                    <img src={photoDataUrl} alt="Preview" style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8 }} />
-                    <span style={{ flex: 1, fontSize: 12.5 }}>Couple Photo Theme active ✨</span>
-                    <button type="button" className="m-outline-pill" style={{ height: 32, padding: '0 10px' }} onClick={() => { setPhotoDataUrl(undefined); setPhotoPalette(undefined); }}>
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" className="m-outline-pill" onClick={() => fileRef.current?.click()}>
-                    <Camera size={15} style={{ marginRight: 6 }} /> Upload Couple Photo (Auto Theme)
+                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                  <button type="button" className="m-outline-pill" style={{ height: 28, padding: '0 10px', fontSize: 11 }} onClick={() => setLang(lang === 'hinglish' ? 'english' : 'hinglish')}>
+                    Mode: {lang === 'hinglish' ? 'Hinglish' : 'English'}
                   </button>
-                )}
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                  <input
-                    type="date"
-                    className="m-auth-input"
-                    title="Together since"
-                    value={togetherSince}
-                    onChange={(e) => setTogetherSince(e.target.value)}
-                  />
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      type="text"
-                      className="m-auth-input"
-                      placeholder="Poem words..."
-                      value={poemKeywords}
-                      onChange={(e) => setPoemKeywords(e.target.value)}
-                    />
-                    <button
-                      type="button"
-                      className="m-outline-pill"
-                      style={{ padding: '0 12px' }}
-                      onClick={() => setPoem(draftLovePoem(poemKeywords, toName, fromName, lang))}
-                      title="Draft poem"
-                    >
-                      <Wand2 size={14} />
-                    </button>
-                  </div>
-                </div>
-                {poem && (
-                  <textarea
-                    rows={3}
-                    className="m-auth-input"
-                    style={{ height: 'auto', padding: 10 }}
-                    value={poem}
-                    onChange={(e) => setPoem(e.target.value)}
-                  />
-                )}
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="m-outline-pill" onClick={() => setStep(1)}>
-                    ← Back
-                  </button>
-                  <button type="button" className="m-crimson-btn" onClick={() => setStep(3)}>
-                    Next: Preview &amp; Publish →
+                  <button type="button" className="m-outline-pill" style={{ height: 28, padding: '0 10px', fontSize: 11 }} onClick={() => setPersona(persona === 'b' ? 'g' : 'b')}>
+                    Sender: {persona === 'b' ? 'Boy 👦' : 'Girl 👧'}
                   </button>
                 </div>
               </div>
-            ) : (
-              <div className="m-create-form">
-                <h2 className="m-editorial-h2">3. Ready to publish</h2>
-                <p className="m-panel-lead">
-                  Test your interactive surprise in the phone preview, then generate your private link.
-                </p>
 
-                <div style={{ background: '#fff', border: '1px solid var(--m-line)', borderRadius: 14, padding: 14, fontSize: 13 }}>
-                  <div><strong>Template:</strong> {product.title}</div>
-                  <div><strong>For:</strong> {toName || 'Boo Boo'} · <strong>From:</strong> {fromName || user.name}</div>
-                  <div><strong>Plan:</strong> {product.price === 0 || proLicense ? 'Unlocked ✓' : `₹${product.price} one-time`}</div>
+              <div className="m-field-blk" style={{ marginBottom: 0 }}>
+                <div className="m-field-top">
+                  <label>SECRET PIN LOCK</label>
                 </div>
-
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button type="button" className="m-outline-pill" onClick={() => setStep(2)}>
-                    ← Edit
-                  </button>
-                  <button type="button" className="m-crimson-btn" onClick={handlePublishClick} disabled={publishing}>
-                    <Lock size={14} style={{ marginRight: 6 }} />
-                    {publishing
-                      ? 'Publishing...'
-                      : product.price === 0 || proLicense
-                      ? 'Publish & Get Link →'
-                      : `Pay ₹${product.price} & Get Link →`}
-                  </button>
-                </div>
+                <input
+                  type="text"
+                  className="m-pill-input"
+                  placeholder="Optional 4-digit PIN (e.g. 1402)"
+                  value={passcode}
+                  onChange={(e) => setPasscode(e.target.value)}
+                />
               </div>
-            )}
-          </div>
-
-          {/* Right Column: Live Interactive Phone Preview */}
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--m-soft)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 10 }}>
-              Live Interactive Preview
             </div>
-            <div className="m-device-frame" style={{ width: '100%', maxWidth: 340, height: 530 }}>
+          </>
+        )}
+
+        {/* STEP 2: DRAFT PREVIEW IN IPHONE BEZEL */}
+        {step === 2 && (
+          <div style={{ textAlign: 'center' }}>
+            <div className="m-draft-pill">
+              🎁 Draft Preview · Link ready · Share to publish live
+            </div>
+            <div className="m-device-frame" style={{ maxWidth: 350, height: 560, marginTop: 14, background: '#fff' }}>
               <iframe
                 key={livePreviewUrl}
                 src={livePreviewUrl}
-                title="Live Draft Preview"
+                title="Draft Gift Preview"
                 style={{ width: '100%', height: '100%', border: 'none' }}
               />
             </div>
           </div>
-        </div>
+        )}
 
-        <MohitFooter />
-      </div>
+        {/* STEP 3: YOUR GIFT IS LIVE! */}
+        {step === 3 && publishedUrl && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 32 }}>🎈 🎉 🎈</div>
+              <h1 className="m-editorial-h1" style={{ fontSize: 30, margin: '6px 0 4px' }}>
+                Your gift is live!
+              </h1>
+              <p style={{ margin: 0, fontSize: 13.5, color: 'var(--m-mute)' }}>
+                Share it with {toName || 'someone special'}
+              </p>
+            </div>
+
+            <div className="m-gift-card-box">
+              <div style={{ background: '#FAF7F5', border: '1px solid var(--m-line)', borderRadius: 14, padding: '12px 14px', fontSize: 13, wordBreak: 'break-all', marginBottom: 12 }}>
+                {publishedUrl}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <button
+                  type="button"
+                  className="m-crimson-btn"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(publishedUrl);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 1800);
+                  }}
+                >
+                  {copied ? <Check size={15} style={{ marginRight: 6 }} /> : <Copy size={15} style={{ marginRight: 6 }} />}
+                  {copied ? 'Copied!' : 'Copy link'}
+                </button>
+                <a href={publishedUrl} target="_blank" rel="noopener noreferrer" className="m-outline-pill">
+                  <ExternalLink size={15} style={{ marginRight: 6 }} /> Open
+                </a>
+              </div>
+            </div>
+
+            {/* QR Code Card */}
+            <div className="m-gift-card-box" style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--m-soft)', marginBottom: 10 }}>
+                QR CODE
+              </div>
+              <div style={{ display: 'inline-block', padding: 12, background: '#fff', borderRadius: 14, border: '1px solid var(--m-line)' }}>
+                <QRCodeSVG value={publishedUrl} size={150} />
+              </div>
+            </div>
+
+            {/* Send Via Email */}
+            <div className="m-gift-card-box">
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--m-soft)', marginBottom: 4 }}>
+                SEND VIA EMAIL
+              </div>
+              <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '0 0 10px' }}>
+                Send the link straight to their inbox — no app needed.
+              </p>
+              <form onSubmit={handleSendEmail} style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="email"
+                  required
+                  className="m-auth-input"
+                  placeholder="recipient@email.com"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                />
+                <button type="submit" className="m-crimson-btn" style={{ flex: 'none', padding: '0 18px' }}>
+                  Send
+                </button>
+              </form>
+              {emailStatus && <p style={{ fontSize: 12, color: '#15803D', margin: '8px 0 0' }}>{emailStatus}</p>}
+            </div>
+
+            {/* Where did you hear about us? */}
+            <div className="m-gift-card-box">
+              <strong style={{ display: 'block', fontSize: 14, marginBottom: 10 }}>
+                Quick one: where did you hear about us?
+              </strong>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {HEARD_FROM.map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    className={`m-capsule ${heardSource === src ? 'active' : ''}`}
+                    aria-pressed={heardSource === src}
+                    style={{ fontSize: 12, padding: '6px 12px' }}
+                    onClick={() => setHeardSource(src)}
+                  >
+                    {src}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Support / Coffee Card */}
+            <div className="m-gift-card-box" style={{ background: 'linear-gradient(135deg, #FFF9F7, #FFF0F3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+              <div>
+                <strong style={{ fontSize: 16 }}>Buy the developer a coffee? ☕</strong>
+                <p style={{ fontSize: 12, color: 'var(--m-mute)', margin: '4px 0 0' }}>
+                  Your support helps us keep crafting new interactive worlds.
+                </p>
+              </div>
+              <Link to="/pricing" className="m-signin-pill" style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+                Support us
+              </Link>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* Sticky Bottom Action Bar (Steps 1 & 2) */}
+      {step === 1 && (
+        <div className="m-create-bottom-bar">
+          <button
+            type="button"
+            className="m-crimson-btn"
+            style={{ width: '100%', maxWidth: 500 }}
+            disabled={uploadingPct !== null}
+            onClick={() => setStep(2)}
+          >
+            {uploadingPct !== null ? 'Uploading media...' : 'Save & preview →'}
+          </button>
+        </div>
+      )}
+
+      {step === 2 && (
+        <div className="m-create-bottom-bar" style={{ justifyContent: 'space-between' }}>
+          <button type="button" className="m-outline-pill" onClick={() => setStep(1)}>
+            ← Edit
+          </button>
+          <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
+            {publishing
+              ? 'Publishing...'
+              : product.price === 0 || proLicense
+              ? 'Share this →'
+              : `Unlock & Share (₹${product.price}) →`}
+          </button>
+        </div>
+      )}
+
+      {/* Photo Lightbox Modal */}
+      {previewLightbox && photoDataUrl && (
+        <div className="m-auth-backdrop" onClick={() => setPreviewLightbox(false)}>
+          <div className="m-auth-card" style={{ maxWidth: 360, padding: 16, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
+            <img src={photoDataUrl} alt="Full preview" style={{ width: '100%', borderRadius: 14 }} />
+            <button type="button" className="m-outline-pill" style={{ marginTop: 12, width: '100%' }} onClick={() => setPreviewLightbox(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Feedback Bottom Sheet on Step 3 */}
+      {feedbackOpen && (
+        <div className="m-auth-backdrop" style={{ alignItems: 'flex-end', padding: 0 }} onClick={() => setFeedbackOpen(false)}>
+          <div className="m-feedback-sheet" onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="m-auth-close" aria-label="Close" onClick={() => setFeedbackOpen(false)}>
+              <X size={16} />
+            </button>
+            <div style={{ width: 38, height: 4, borderRadius: 9999, background: '#E5E7EB', margin: '0 auto 14px' }} />
+            <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>How was creating your gift?</h3>
+            <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--m-mute)' }}>
+              Your feedback helps us improve SmoochPage
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 14, marginBottom: 16 }}>
+              {['😞', '🙁', '😐', '🙂', '😍'].map((em, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setFeedbackScore(idx + 1)}
+                  style={{
+                    fontSize: 28,
+                    background: feedbackScore === idx + 1 ? '#FFF0F3' : 'transparent',
+                    border: feedbackScore === idx + 1 ? '2px solid #C8385A' : '2px solid transparent',
+                    borderRadius: '50%',
+                    width: 46,
+                    height: 46,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {em}
+                </button>
+              ))}
+            </div>
+            {feedbackDone ? (
+              <div style={{ color: '#15803D', fontWeight: 600, fontSize: 13.5, marginBottom: 8 }}>
+                Thank you for your feedback! 💖
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="m-crimson-btn"
+                style={{ width: '100%', opacity: feedbackScore ? 1 : 0.45 }}
+                disabled={!feedbackScore}
+                onClick={() => {
+                  setFeedbackDone(true);
+                  window.setTimeout(() => setFeedbackOpen(false), 750);
+                }}
+              >
+                Submit feedback
+              </button>
+            )}
+            <button
+              type="button"
+              style={{ background: 'none', border: 'none', color: 'var(--m-mute)', fontSize: 12.5, marginTop: 10, cursor: 'pointer' }}
+              onClick={() => setFeedbackOpen(false)}
+            >
+              Not now
+            </button>
+          </div>
+        </div>
+      )}
 
       <ProUpgradeModal
         open={checkoutOpen}

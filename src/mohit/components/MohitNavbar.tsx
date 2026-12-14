@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  Bell,
   Cake,
   ChevronRight,
+  Globe,
   HelpCircle,
   Heart,
   Info,
@@ -21,6 +23,15 @@ export const MohitNavbar: React.FC = () => {
   const [searchOpen, setSearchOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifications, setNotifications] = useState<{ id: string; title: string; time: string; unread: boolean; url?: string }[]>(() => {
+    try {
+      const raw = localStorage.getItem('mohit_notifications_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const [query, setQuery] = useState('');
   const [user, setUser] = useState<{ name: string; email: string } | null>(() => {
     try {
@@ -104,14 +115,71 @@ export const MohitNavbar: React.FC = () => {
             </button>
 
             {user ? (
-              <Link
-                to="/mohit/account"
-                className="m-profile-avatar-btn"
-                title={`${user.name} — My Account`}
-                aria-label="My Profile"
-              >
-                <span>{user.name.slice(0, 1).toUpperCase()}</span>
-              </Link>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+                <button
+                  type="button"
+                  className="m-notif-btn"
+                  aria-label="Notifications"
+                  onClick={() => setNotifOpen((v) => !v)}
+                >
+                  <Bell size={16} />
+                  {notifications.filter((n) => n.unread).length > 0 && (
+                    <span className="m-notif-badge">
+                      {notifications.filter((n) => n.unread).length}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div className="m-notif-dropdown">
+                    <div className="m-notif-head">
+                      <strong>Notifications</strong>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const read = notifications.map((n) => ({ ...n, unread: false }));
+                          setNotifications(read);
+                          localStorage.setItem('mohit_notifications_v1', JSON.stringify(read));
+                        }}
+                      >
+                        Mark all read
+                      </button>
+                    </div>
+                    {notifications.length === 0 ? (
+                      <div style={{ padding: 14, fontSize: 12.5, color: 'var(--m-mute)', textAlign: 'center' }}>
+                        No notifications yet
+                      </div>
+                    ) : (
+                      notifications.slice(0, 4).map((n) => (
+                        <a
+                          key={n.id}
+                          href={n.url || '/mohit/account'}
+                          className="m-notif-item"
+                          onClick={() => setNotifOpen(false)}
+                        >
+                          <span className="m-notif-globe">
+                            <Globe size={14} />
+                          </span>
+                          <div style={{ flex: 1 }}>
+                            <strong>{n.title}</strong>
+                            <span>{n.time}</span>
+                          </div>
+                          {n.unread && <span className="m-notif-dot" />}
+                        </a>
+                      ))
+                    )}
+                  </div>
+                )}
+
+                <Link
+                  to="/mohit/account"
+                  className="m-profile-avatar-btn"
+                  title={`${user.name} — My Account`}
+                  aria-label="My Profile"
+                >
+                  <span>{user.name.slice(0, 1).toUpperCase()}</span>
+                </Link>
+              </div>
             ) : (
               <button
                 type="button"

@@ -13,6 +13,7 @@ const RefundPolicyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ 
 const TermsPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })));
 const RecipientPage = lazy(() => import('./pages/RecipientPage').then((m) => ({ default: m.RecipientPage })));
 const MohitAccountPage = lazy(() => import('./mohit/pages/MohitAccountPage').then((m) => ({ default: m.MohitAccountPage })));
+const MohitAnalyticsPage = lazy(() => import('./mohit/pages/MohitAnalyticsPage').then((m) => ({ default: m.MohitAnalyticsPage })));
 const MohitAuthPage = lazy(() => import('./mohit/pages/MohitAuthPage').then((m) => ({ default: m.MohitAuthPage })));
 const MohitCreatePage = lazy(() => import('./mohit/pages/MohitCreatePage').then((m) => ({ default: m.MohitCreatePage })));
 const MohitDemoPage = lazy(() => import('./mohit/pages/MohitDemoPage').then((m) => ({ default: m.MohitDemoPage })));
@@ -45,6 +46,7 @@ export const App: React.FC = () => {
           <Route path="/mohit/auth" element={<MohitAuthPage mode="auth" />} />
           <Route path="/mohit/start" element={<MohitAuthPage mode="start" />} />
           <Route path="/mohit/account" element={<MohitAccountPage />} />
+          <Route path="/mohit/analytics/:id" element={<MohitAnalyticsPage />} />
           <Route path="/sorry/*" element={<RecipientPage forcedTemplate="sorry" />} />
           <Route path="/miss/*" element={<RecipientPage forcedTemplate="miss" />} />
           <Route path="/thanks/*" element={<RecipientPage forcedTemplate="thanks" />} />

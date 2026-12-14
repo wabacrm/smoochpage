@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, ExternalLink, LogOut, QrCode, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Copy, Home, LogOut, QrCode, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
-import { MohitNavbar } from '../components/MohitNavbar';
 import { getProLicense } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
+
+type ProfileTab = 'gifts' | 'wishlist' | 'refer' | 'settings';
 
 export const MohitAccountPage: React.FC = () => {
   const navigate = useNavigate();
@@ -26,52 +27,231 @@ export const MohitAccountPage: React.FC = () => {
       return [];
     }
   });
+  const [tab, setTab] = useState<ProfileTab>('gifts');
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState(user?.name || '');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const license = getProLicense();
 
-  const handleDelete = (id: string) => {
-    const next = history.filter((h) => h.id !== id);
-    setHistory(next);
-    localStorage.setItem('ptrexx_card_history_v1', JSON.stringify(next));
+  const handleSaveName = () => {
+    if (!user || !nameInput.trim()) {
+      setEditingName(false);
+      return;
+    }
+    const updated = { ...user, name: nameInput.trim() };
+    setUser(updated);
+    localStorage.setItem('mohit_user_v1', JSON.stringify(updated));
+    setEditingName(false);
   };
 
   return (
-    <div className="mohit-root">
-      <div className="mohit-container">
-        <MohitNavbar />
+    <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh' }}>
+      <div className="mohit-container" style={{ maxWidth: 560 }}>
+        {/* Top Bar */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
+          <Link to="/mohit" className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12.5, background: '#fff' }}>
+            <Home size={14} style={{ marginRight: 5 }} /> Home
+          </Link>
+          <Link to="/mohit/templates" className="m-crimson-btn" style={{ flex: 'none', height: 34, padding: '0 14px', fontSize: 12.5 }}>
+            + New gift
+          </Link>
+        </div>
 
         {!user ? (
-          <div className="m-editorial-panel" style={{ maxWidth: 460, margin: '28px auto', textAlign: 'center' }}>
-            <h1 className="m-editorial-h2">Sign in to view your account</h1>
-            <p className="m-panel-lead">
-              Access your published surprises, QR codes, and Pro keepsake passes in one place.
-            </p>
-            <button
-              type="button"
-              className="m-crimson-btn"
-              style={{ width: '100%' }}
-              onClick={() => navigate('/mohit/auth?next=/mohit/account')}
-            >
+          <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
+            <h1 className="m-editorial-h2">Sign in to view your gifts</h1>
+            <p className="m-panel-lead">Manage your live gifts, analytics, and Pro passes.</p>
+            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate('/mohit/auth?next=/mohit/account')}>
               Sign in / Create Account →
             </button>
           </div>
         ) : (
           <>
-            <div className="m-blush-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 11.5, fontWeight: 700, color: '#C8385A', textTransform: 'uppercase' }}>
-                  Verified Session Active
-                </div>
-                <h1 className="m-editorial-h2" style={{ margin: '4px 0' }}>
-                  Hi, {user.name} ✨
-                </h1>
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--m-mute)' }}>{user.email}</p>
+            {/* Profile Summary Card */}
+            <div className="m-gift-card-box" style={{ textAlign: 'center', marginBottom: 18 }}>
+              <div className="m-profile-avatar-btn large" style={{ width: 64, height: 64, fontSize: 24, margin: '0 auto 10px' }}>
+                {user.name.slice(0, 1).toUpperCase()}
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Link to="/mohit/templates" className="m-crimson-btn" style={{ padding: '0 18px' }}>
-                  + New Surprise
-                </Link>
+
+              {editingName ? (
+                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 8 }}>
+                  <input
+                    type="text"
+                    className="m-auth-input"
+                    style={{ maxWidth: 180, height: 34 }}
+                    value={nameInput}
+                    onChange={(e) => setNameInput(e.target.value)}
+                  />
+                  <button type="button" className="m-crimson-btn" style={{ flex: 'none', height: 34, padding: '0 12px', fontSize: 12 }} onClick={handleSaveName}>
+                    Save
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                  <h1 className="m-editorial-h2" style={{ margin: 0 }}>{user.name}</h1>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNameInput(user.name);
+                      setEditingName(true);
+                    }}
+                    style={{ background: '#FFF0F3', color: '#C8385A', border: 'none', borderRadius: 9999, padding: '2px 9px', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}
+                  >
+                    Edit
+                  </button>
+                </div>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--m-mute)' }}>
+                <span>· Since Dec 2026</span>
+                <span style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '2px 8px', borderRadius: 9999, fontWeight: 600 }}>
+                  G Google Verified
+                </span>
+              </div>
+
+              <div style={{ display: 'inline-block', marginTop: 8, background: '#EFF6FF', color: '#1D4ED8', padding: '3px 10px', borderRadius: 9999, fontSize: 11.5, fontWeight: 600 }}>
+                🎁 {license ? `Pro Active: ${license.plan}` : 'Free trial: Available'}
+              </div>
+
+              {/* 4-Stat Bar */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, borderTop: '1px solid var(--m-line)', paddingTop: 14, marginTop: 16 }}>
+                <div>
+                  <strong style={{ fontSize: 20, display: 'block' }}>{history.length}</strong>
+                  <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>GIFTS</span>
+                </div>
+                <div>
+                  <strong style={{ fontSize: 20, display: 'block' }}>0</strong>
+                  <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>OPENS</span>
+                </div>
+                <div>
+                  <strong style={{ fontSize: 20, display: 'block' }}>{history.length}</strong>
+                  <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>LIVE</span>
+                </div>
+                <div>
+                  <strong style={{ fontSize: 20, display: 'block' }}>0</strong>
+                  <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>SESSIONS</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Profile Tabs */}
+            <div className="m-jump-nav" style={{ position: 'relative', top: 0, background: 'transparent', boxShadow: 'none', margin: '0 0 16px', padding: 0 }}>
+              <button type="button" className={`m-tab-btn ${tab === 'gifts' ? 'active' : ''}`} onClick={() => setTab('gifts')}>
+                My Gifts ({history.length})
+              </button>
+              <button type="button" className={`m-tab-btn ${tab === 'wishlist' ? 'active' : ''}`} onClick={() => setTab('wishlist')}>
+                Wishlist
+              </button>
+              <button type="button" className={`m-tab-btn ${tab === 'refer' ? 'active' : ''}`} onClick={() => setTab('refer')}>
+                Refer &amp; Earn
+              </button>
+              <button type="button" className={`m-tab-btn ${tab === 'settings' ? 'active' : ''}`} onClick={() => setTab('settings')}>
+                Settings
+              </button>
+            </div>
+
+            {/* Tab Content */}
+            {tab === 'gifts' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {history.length === 0 ? (
+                  <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
+                    <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>No live gifts yet.</p>
+                    <Link to="/mohit/templates" className="m-crimson-btn" style={{ padding: '0 22px' }}>
+                      Create Your First Gift
+                    </Link>
+                  </div>
+                ) : (
+                  history.map((item) => (
+                    <div key={item.id} className="m-gift-card-box">
+                      <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 10 }}>
+                        <div style={{ width: 54, height: 54, borderRadius: 12, background: '#FFF0F5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, flexShrink: 0 }}>
+                          🎁
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ fontSize: 15, display: 'block' }}>{item.payload.t}&apos;s Gift</strong>
+                          <span style={{ fontSize: 12, color: 'var(--m-mute)' }}>{item.payload.oc || item.payload.k}</span>
+                          <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+                            <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: 10.5, fontWeight: 700, padding: '1px 7px', borderRadius: 9999 }}>
+                              • Active
+                            </span>
+                            <span style={{ background: '#FEF3C7', color: '#B45309', fontSize: 10.5, fontWeight: 700, padding: '1px 7px', borderRadius: 9999 }}>
+                              3d left
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: 12 }}>
+                        <span style={{ color: '#92400E' }}>Expires in 3 days — keep it live</span>
+                        <Link to="/pricing" className="m-crimson-btn" style={{ flex: 'none', height: 28, padding: '0 12px', fontSize: 11.5 }}>
+                          Extend
+                        </Link>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                        <a href={item.url} target="_blank" rel="noopener noreferrer" className="m-crimson-btn" style={{ flex: 'none', height: 32, padding: '0 14px', fontSize: 12 }}>
+                          Open ↗
+                        </a>
+                        <button
+                          type="button"
+                          className="m-outline-pill"
+                          style={{ height: 32, padding: '0 12px', fontSize: 12 }}
+                          onClick={() => {
+                            navigator.clipboard?.writeText(item.url);
+                            setCopiedId(item.id);
+                            window.setTimeout(() => setCopiedId(null), 1500);
+                          }}
+                        >
+                          {copiedId === item.id ? <Check size={12} /> : <Copy size={12} />}
+                          <span style={{ marginLeft: 4 }}>{copiedId === item.id ? 'Copied' : 'Share'}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="m-outline-pill"
+                          style={{ height: 32, padding: '0 12px', fontSize: 12 }}
+                          onClick={() => setQrUrl(item.url)}
+                        >
+                          <QrCode size={12} style={{ marginRight: 4 }} /> QR
+                        </button>
+                        <Link to={`/mohit/analytics/${item.id}`} className="m-outline-pill" style={{ height: 32, padding: '0 12px', fontSize: 12 }}>
+                          Analytics
+                        </Link>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
+
+            {tab === 'wishlist' && (
+              <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
+                <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>Save your favorite templates while browsing.</p>
+                <Link to="/mohit/templates" className="m-outline-pill">Explore Templates</Link>
+              </div>
+            )}
+
+            {tab === 'refer' && (
+              <div className="m-gift-card-box">
+                <strong style={{ fontSize: 15 }}>Share SmoochPage &amp; Get 20% Off</strong>
+                <p style={{ fontSize: 13, color: 'var(--m-mute)', margin: '6px 0 12px' }}>
+                  Share code <strong>LOVE20</strong> with friends for 20% off any Pro Keepsake!
+                </p>
+                <button
+                  type="button"
+                  className="m-crimson-btn"
+                  onClick={() => navigator.clipboard?.writeText('https://smoochpage.store/mohit')}
+                >
+                  Copy Referral Link
+                </button>
+              </div>
+            )}
+
+            {tab === 'settings' && (
+              <div className="m-gift-card-box" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ fontSize: 13 }}>
+                  <strong>Account Email:</strong> {user.email}
+                </div>
                 <button
                   type="button"
                   className="m-outline-pill"
@@ -80,94 +260,19 @@ export const MohitAccountPage: React.FC = () => {
                     setUser(null);
                   }}
                 >
-                  <LogOut size={14} style={{ marginRight: 5 }} /> Sign out
+                  <LogOut size={14} style={{ marginRight: 6 }} /> Sign out
                 </button>
-              </div>
-            </div>
-
-            {/* Pro Pass Card */}
-            <div className="m-review-card" style={{ marginBottom: 24, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-              <div>
-                <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Sparkles size={15} color="#C8385A" />
-                  {license ? `Active Plan: ${license.plan}` : 'Free Starter Plan'}
-                </strong>
-                <span style={{ fontSize: 12.5, color: 'var(--m-mute)' }}>
-                  {license ? `Payment ID: ${license.paymentId}` : 'Upgrade anytime for ₹49 to unlock Pro Keepsake perks'}
-                </span>
-              </div>
-              <Link to="/pricing" className="m-outline-pill" style={{ height: 34, fontSize: 12.5 }}>
-                {license ? 'View Plans' : 'Upgrade to Pro'}
-              </Link>
-            </div>
-
-            {/* Saved Surprises */}
-            <div className="m-sec-head">
-              <h2 className="m-editorial-h2">Your Published Surprises ({history.length})</h2>
-            </div>
-
-            {history.length === 0 ? (
-              <div className="m-review-card" style={{ textAlign: 'center', padding: 28 }}>
-                <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>You haven&apos;t created a surprise yet.</p>
-                <Link to="/mohit/templates" className="m-crimson-btn" style={{ padding: '0 22px' }}>
-                  Browse Templates
-                </Link>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {history.map((item) => (
-                  <div key={item.id} className="m-review-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <strong>{item.payload.k.toUpperCase()} → {item.payload.t}</strong>
-                      <div style={{ fontSize: 12.5, color: 'var(--m-mute)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 420 }}>
-                        {item.payload.m}
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: 6 }}>
-                      <button
-                        type="button"
-                        className="m-outline-pill"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                        onClick={() => {
-                          navigator.clipboard?.writeText(item.url);
-                          setCopiedId(item.id);
-                          window.setTimeout(() => setCopiedId(null), 1600);
-                        }}
-                        title="Copy link"
-                      >
-                        {copiedId === item.id ? <Check size={13} /> : <Copy size={13} />}
-                      </button>
-                      <button
-                        type="button"
-                        className="m-outline-pill"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                        onClick={() => setQrUrl(item.url)}
-                        title="QR Code"
-                      >
-                        <QrCode size={13} />
-                      </button>
-                      <a
-                        href={item.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="m-outline-pill"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12 }}
-                        title="Open link"
-                      >
-                        <ExternalLink size={13} />
-                      </a>
-                      <button
-                        type="button"
-                        className="m-outline-pill"
-                        style={{ height: 32, padding: '0 10px', fontSize: 12, color: '#DC2626' }}
-                        onClick={() => handleDelete(item.id)}
-                        title="Delete"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                <button
+                  type="button"
+                  className="m-outline-pill"
+                  style={{ color: '#DC2626' }}
+                  onClick={() => {
+                    localStorage.removeItem('ptrexx_card_history_v1');
+                    setHistory([]);
+                  }}
+                >
+                  Delete All Local Gifts
+                </button>
               </div>
             )}
           </>
