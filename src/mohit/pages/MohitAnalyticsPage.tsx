@@ -1,9 +1,27 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
+
+interface DbCardStats {
+  id: string;
+  template_key: string;
+  to_name: string;
+  from_name: string;
+  opens_count: number;
+  visits_count: number;
+  responses_count: number;
+  last_opened_at?: number | null;
+  created_at: number;
+}
+
+interface DbSession {
+  id: string;
+  event_type: string;
+  created_at: number;
+}
 
 export const MohitAnalyticsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -18,7 +36,29 @@ export const MohitAnalyticsPage: React.FC = () => {
     }
   }, [id]);
 
-  const createdDate = entry
+  const [dbStats, setDbStats] = useState<DbCardStats | null>(null);
+  const [sessions, setSessions] = useState<DbSession[]>([]);
+
+  useEffect(() => {
+    if (!id) return;
+    fetch(`/api/account.php?action=analytics&id=${encodeURIComponent(id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && d.ok) {
+          if (d.card) setDbStats(d.card);
+          if (Array.isArray(d.sessions)) setSessions(d.sessions);
+        }
+      })
+      .catch(() => {});
+  }, [id]);
+
+  const createdDate = dbStats
+    ? new Date(dbStats.created_at * 1000).toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : entry
     ? new Date(entry.createdAt).toLocaleDateString('en-IN', {
         day: '2-digit',
         month: 'short',
@@ -46,14 +86,18 @@ export const MohitAnalyticsPage: React.FC = () => {
           <div style={{ padding: 18 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
               <h1 className="m-editorial-h2" style={{ margin: 0, fontSize: 22 }}>
-                {entry ? `${entry.payload.t}'s ${entry.payload.k.toUpperCase()}` : "Gift Analytics"}
+                {dbStats
+                  ? `${dbStats.to_name}'s ${dbStats.template_key.toUpperCase()}`
+                  : entry
+                  ? `${entry.payload.t}'s ${entry.payload.k.toUpperCase()}`
+                  : 'Gift Analytics'}
               </h1>
               <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 9999 }}>
                 • Active
               </span>
             </div>
             <p style={{ fontSize: 12.5, color: '#B45309', margin: '4px 0 14px' }}>
-              Expires in 3 days
+              Synced with database
             </p>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               {entry && (
@@ -85,19 +129,23 @@ export const MohitAnalyticsPage: React.FC = () => {
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 20 }}>
           <div className="m-gift-card-box" style={{ padding: 14 }}>
             <div style={{ fontSize: 12, color: 'var(--m-mute)' }}>👁️ Opens</div>
-            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>0</strong>
+            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>{dbStats?.opens_count ?? 0}</strong>
           </div>
           <div className="m-gift-card-box" style={{ padding: 14 }}>
             <div style={{ fontSize: 12, color: 'var(--m-mute)' }}>📊 Visits</div>
-            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>0</strong>
+            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>{dbStats?.visits_count ?? 0}</strong>
           </div>
           <div className="m-gift-card-box" style={{ padding: 14 }}>
             <div style={{ fontSize: 12, color: 'var(--m-mute)' }}>💬 Responses</div>
-            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>0</strong>
+            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>{dbStats?.responses_count ?? 0}</strong>
           </div>
           <div className="m-gift-card-box" style={{ padding: 14 }}>
-            <div style={{ fontSize: 12, color: 'var(--m-mute)' }}>⏱️ Time spent</div>
-            <strong style={{ fontSize: 24, display: 'block', marginTop: 4 }}>—</strong>
+            <div style={{ fontSize: 12, color: 'var(--m-mute)' }}>⏱️ Last Opened</div>
+            <strong style={{ fontSize: 15, display: 'block', marginTop: 8 }}>
+              {dbStats?.last_opened_at
+                ? new Date(dbStats.last_opened_at * 1000).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+                : '—'}
+            </strong>
           </div>
         </div>
 
@@ -109,15 +157,30 @@ export const MohitAnalyticsPage: React.FC = () => {
             <span style={{ color: 'var(--m-mute)' }}>{createdDate}</span>
           </div>
           <div style={{ fontSize: 13, color: 'var(--m-mute)' }}>
-            ⏳ Not opened yet — share the link!
+            {dbStats && dbStats.opens_count > 0
+              ? `✨ Opened ${dbStats.opens_count} time(s)!`
+              : '⏳ Not opened yet — share the link!'}
           </div>
         </div>
 
         {/* Sessions */}
         <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>Sessions</div>
-        <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28, color: 'var(--m-mute)', fontSize: 13 }}>
-          <div style={{ fontSize: 24, marginBottom: 6 }}>👀</div>
-          No views yet — share the link!
+        <div className="m-gift-card-box" style={{ padding: sessions.length ? 16 : 28, color: 'var(--m-mute)', fontSize: 13 }}>
+          {sessions.length === 0 ? (
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 24, marginBottom: 6 }}>👀</div>
+              No views yet — share the link!
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {sessions.map((s) => (
+                <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, borderBottom: '1px solid var(--m-line)', paddingBottom: 6 }}>
+                  <span>Event: <strong>{s.event_type}</strong></span>
+                  <span>{new Date(s.created_at * 1000).toLocaleString('en-IN')}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <MohitFooter />

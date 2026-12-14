@@ -71,13 +71,15 @@ if ($method === 'POST') {
 
     if ($pdo) {
         try {
+            $userEmail = strtolower(trim((string)($data['ue'] ?? '')));
             $stmt = $pdo->prepare(
-                'INSERT INTO cards (id, template_key, to_name, from_name, payload_json, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?)
+                'INSERT INTO cards (id, user_email, template_key, to_name, from_name, payload_json, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?)
                  ON DUPLICATE KEY UPDATE template_key = VALUES(template_key), to_name = VALUES(to_name), from_name = VALUES(from_name), payload_json = VALUES(payload_json)'
             );
             $stmt->execute([
                 $id,
+                substr($userEmail, 0, 190),
                 substr((string)($data['k'] ?? 'sorry'), 0, 24),
                 substr((string)($data['t'] ?? ''), 0, 80),
                 substr((string)($data['f'] ?? ''), 0, 80),

@@ -25,6 +25,7 @@ if (!$keyId || !$keySecret) {
 $raw = file_get_contents('php://input');
 $body = json_decode($raw, true);
 $plan = $body['plan'] ?? 'pro_card';
+$userEmail = strtolower(trim($body['user_email'] ?? ''));
 $couponCode = strtoupper(trim($body['coupon'] ?? ''));
 
 $pdo = getDbConnection();
@@ -102,8 +103,8 @@ if (!$orderId) {
 
 if ($pdo) {
     try {
-        $stmt = $pdo->prepare('INSERT INTO orders (order_id, plan, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, "INR", ?, "created", ?)');
-        $stmt->execute([$orderId, $plan, $amount, $receipt, time()]);
+        $stmt = $pdo->prepare('INSERT INTO orders (order_id, user_email, plan, amount_paise, currency, receipt, status, created_at) VALUES (?, ?, ?, ?, "INR", ?, "created", ?)');
+        $stmt->execute([$orderId, $userEmail, $plan, $amount, $receipt, time()]);
     } catch (Throwable $e) {
         // Fallback below
     }
@@ -116,6 +117,7 @@ if (!is_dir($ordersDir)) {
 
 file_put_contents($ordersDir . '/' . $orderId . '.json', json_encode([
     'order_id' => $orderId,
+    'user_email' => $userEmail,
     'plan' => $plan,
     'amount' => $amount,
     'currency' => 'INR',

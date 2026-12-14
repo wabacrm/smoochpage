@@ -1,13 +1,29 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, Home, LogOut, QrCode, X } from 'lucide-react';
+import { Check, Copy, CreditCard, Home, LogOut, QrCode, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
-import { getProLicense } from '../../utils/payment';
+import { getProLicense, PRO_PLANS, type PlanId } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
 
-type ProfileTab = 'gifts' | 'wishlist' | 'refer' | 'settings';
+type ProfileTab = 'gifts' | 'payments' | 'wishlist' | 'refer' | 'settings';
+
+interface OrderRecord {
+  order_id: string;
+  payment_id?: string | null;
+  plan: string;
+  amount_paise: number;
+  currency: string;
+  status: string;
+  created_at: number;
+}
+
+interface GiftItem extends SavedCardEntry {
+  opens?: number;
+  visits?: number;
+  responses?: number;
+}
 
 export const MohitAccountPage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,9 +35,17 @@ export const MohitAccountPage: React.FC = () => {
       return null;
     }
   });
-  const [history, setHistory] = useState<SavedCardEntry[]>(() => {
+  const [history, setHistory] = useState<GiftItem[]>(() => {
     try {
       const raw = localStorage.getItem('ptrexx_card_history_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [orders, setOrders] = useState<OrderRecord[]>(() => {
+    try {
+      const raw = localStorage.getItem('ptrexx_payment_history_v1');
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
@@ -34,6 +58,41 @@ export const MohitAccountPage: React.FC = () => {
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const license = getProLicense();
 
+  useEffect(() => {
+    if (!user?.email) return;
+    fetch(`/api/account.php?action=summary&email=${encodeURIComponent(user.email)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d || !d.ok) return;
+        if (Array.isArray(d.gifts) && d.gifts.length > 0) {
+          setHistory((prev) => {
+            const byId = new Map<string, GiftItem>();
+            for (const g of d.gifts as GiftItem[]) {
+              byId.set(g.id, {
+                ...g,
+                url: `${window.location.origin}/${g.payload.k}/#c=${g.id}`,
+              });
+            }
+            for (const local of prev) {
+              if (!byId.has(local.id)) byId.set(local.id, local);
+            }
+            return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
+          });
+        }
+        if (Array.isArray(d.orders) && d.orders.length > 0) {
+          setOrders((prev) => {
+            const byOrder = new Map<string, OrderRecord>();
+            for (const o of d.orders as OrderRecord[]) byOrder.set(o.order_id, o);
+            for (const lo of prev) {
+              if (!byOrder.has(lo.order_id)) byOrder.set(lo.order_id, lo);
+            }
+            return Array.from(byOrder.values()).sort((a, b) => b.created_at - a.created_at);
+          });
+        }
+      })
+      .catch(() => {});
+  }, [user?.email]);
+
   const handleSaveName = () => {
     if (!user || !nameInput.trim()) {
       setEditingName(false);
@@ -42,8 +101,16 @@ export const MohitAccountPage: React.FC = () => {
     const updated = { ...user, name: nameInput.trim() };
     setUser(updated);
     localStorage.setItem('mohit_user_v1', JSON.stringify(updated));
+    fetch('/api/account.php?action=update_name', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: user.email, name: updated.name }),
+    }).catch(() => {});
     setEditingName(false);
   };
+
+  const totalOpens = history.reduce((sum, g) => sum + (g.opens || 0), 0);
+  const totalSessions = history.reduce((sum, g) => sum + (g.visits || 0), 0);
 
   return (
     <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh' }}>
@@ -61,7 +128,7 @@ export const MohitAccountPage: React.FC = () => {
         {!user ? (
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
             <h1 className="m-editorial-h2">Sign in to view your gifts</h1>
-            <p className="m-panel-lead">Manage your live gifts, analytics, and Pro passes.</p>
+            <p className="m-panel-lead">Manage your live gifts, payment history, analytics, and Pro passes.</p>
             <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate('/mohit/auth?next=/mohit/account')}>
               Sign in / Create Account →
             </button>
@@ -121,7 +188,7 @@ export const MohitAccountPage: React.FC = () => {
                   <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>GIFTS</span>
                 </div>
                 <div>
-                  <strong style={{ fontSize: 20, display: 'block' }}>0</strong>
+                  <strong style={{ fontSize: 20, display: 'block' }}>{totalOpens}</strong>
                   <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>OPENS</span>
                 </div>
                 <div>
@@ -129,7 +196,7 @@ export const MohitAccountPage: React.FC = () => {
                   <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>LIVE</span>
                 </div>
                 <div>
-                  <strong style={{ fontSize: 20, display: 'block' }}>0</strong>
+                  <strong style={{ fontSize: 20, display: 'block' }}>{totalSessions}</strong>
                   <span style={{ fontSize: 10.5, color: 'var(--m-soft)' }}>SESSIONS</span>
                 </div>
               </div>
@@ -139,6 +206,9 @@ export const MohitAccountPage: React.FC = () => {
             <div className="m-jump-nav" style={{ position: 'relative', top: 0, background: 'transparent', boxShadow: 'none', margin: '0 0 16px', padding: 0 }}>
               <button type="button" className={`m-tab-btn ${tab === 'gifts' ? 'active' : ''}`} onClick={() => setTab('gifts')}>
                 My Gifts ({history.length})
+              </button>
+              <button type="button" className={`m-tab-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}>
+                Payments ({orders.length})
               </button>
               <button type="button" className={`m-tab-btn ${tab === 'wishlist' ? 'active' : ''}`} onClick={() => setTab('wishlist')}>
                 Wishlist
@@ -151,7 +221,7 @@ export const MohitAccountPage: React.FC = () => {
               </button>
             </div>
 
-            {/* Tab Content */}
+            {/* Tab 1: My Gifts */}
             {tab === 'gifts' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {history.length === 0 ? (
@@ -176,14 +246,14 @@ export const MohitAccountPage: React.FC = () => {
                               • Active
                             </span>
                             <span style={{ background: '#FEF3C7', color: '#B45309', fontSize: 10.5, fontWeight: 700, padding: '1px 7px', borderRadius: 9999 }}>
-                              3d left
+                              {item.opens || 0} opens
                             </span>
                           </div>
                         </div>
                       </div>
 
                       <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: 12, padding: '8px 10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, fontSize: 12 }}>
-                        <span style={{ color: '#92400E' }}>Expires in 3 days — keep it live</span>
+                        <span style={{ color: '#92400E' }}>Keep your surprise live forever</span>
                         <Link to="/pricing" className="m-crimson-btn" style={{ flex: 'none', height: 28, padding: '0 12px', fontSize: 11.5 }}>
                           Extend
                         </Link>
@@ -220,6 +290,61 @@ export const MohitAccountPage: React.FC = () => {
                       </div>
                     </div>
                   ))
+                )}
+              </div>
+            )}
+
+            {/* Tab 2: Payment & Order History */}
+            {tab === 'payments' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {orders.length === 0 ? (
+                  <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
+                    <CreditCard size={28} color="#9E858E" style={{ marginBottom: 8 }} />
+                    <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>No payments or orders yet.</p>
+                    <Link to="/pricing" className="m-crimson-btn" style={{ padding: '0 22px' }}>
+                      View Pro Plans
+                    </Link>
+                  </div>
+                ) : (
+                  orders.map((o) => {
+                    const planName = PRO_PLANS[o.plan as PlanId]?.name || o.plan;
+                    const dateStr = new Date(o.created_at * 1000).toLocaleDateString('en-IN', {
+                      day: '2-digit',
+                      month: 'short',
+                      year: 'numeric',
+                    });
+                    return (
+                      <div key={o.order_id} className="m-gift-card-box" style={{ padding: 16 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                          <strong style={{ fontSize: 15 }}>{planName}</strong>
+                          <strong style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 18, color: '#C8385A' }}>
+                            ₹{(o.amount_paise / 100).toFixed(0)}
+                          </strong>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: 'var(--m-mute)' }}>
+                          <span>{dateStr} · <code>{o.order_id}</code></span>
+                          <span
+                            style={{
+                              background: o.status === 'paid' ? '#DCFCE7' : '#FEF3C7',
+                              color: o.status === 'paid' ? '#15803D' : '#B45309',
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              padding: '2px 8px',
+                              borderRadius: 9999,
+                            }}
+                          >
+                            {o.status}
+                          </span>
+                        </div>
+                        {o.payment_id && (
+                          <div style={{ fontSize: 11.5, color: 'var(--m-soft)', marginTop: 4 }}>
+                            Razorpay Payment ID: <code>{o.payment_id}</code>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             )}

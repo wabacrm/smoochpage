@@ -47,12 +47,15 @@ $orderFile = $ordersDir . '/' . $orderId . '.json';
 $plan = 'pro_card';
 
 if ($pdo) {
-    $row = $pdo->prepare('SELECT plan FROM orders WHERE order_id = ? LIMIT 1');
+    $row = $pdo->prepare('SELECT plan, user_email FROM orders WHERE order_id = ? LIMIT 1');
     $row->execute([$orderId]);
     $found = $row->fetch();
     if ($found && !empty($found['plan'])) $plan = $found['plan'];
     $pdo->prepare('UPDATE orders SET status = "paid", payment_id = ?, paid_at = ? WHERE order_id = ?')
         ->execute([$paymentId, time(), $orderId]);
+    if ($found && !empty($found['user_email'])) {
+        $pdo->prepare('UPDATE users SET is_pro = 1 WHERE email = ?')->execute([$found['user_email']]);
+    }
 }
 
 if (file_exists($orderFile)) {

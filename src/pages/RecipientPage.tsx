@@ -51,7 +51,14 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
     setLoadingServer(true);
     fetchCardFromServer(serverId, fallbackKey).then((res) => {
       if (!cancelled) {
-        if (res) setServerPayload(res);
+        if (res) {
+          setServerPayload(res);
+          fetch('/api/account.php?action=record_visit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ card_id: serverId, event_type: 'visit' }),
+          }).catch(() => {});
+        }
         setLoadingServer(false);
       }
     });
@@ -95,6 +102,13 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
   }, [muted]);
 
   const handleOpenEnvelope = () => {
+    if (serverId) {
+      fetch('/api/account.php?action=record_visit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ card_id: serverId, event_type: 'open' }),
+      }).catch(() => {});
+    }
     setStep('game');
   };
 

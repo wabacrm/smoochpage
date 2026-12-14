@@ -129,11 +129,21 @@ export async function startRazorpayCheckout({
     error?: string;
   };
 
+  let activeEmail = customerEmail || '';
+  if (!activeEmail) {
+    try {
+      const uRaw = localStorage.getItem('mohit_user_v1');
+      if (uRaw) activeEmail = JSON.parse(uRaw).email || '';
+    } catch {
+      // ignore
+    }
+  }
+
   try {
     const res = await fetch('/api/razorpay-order.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ plan, ...(coupon ? { coupon } : {}) }),
+      body: JSON.stringify({ plan, user_email: activeEmail, ...(coupon ? { coupon } : {}) }),
     });
     orderData = await res.json();
     if (!res.ok || !orderData.order_id || !orderData.key_id) {
@@ -192,6 +202,22 @@ export async function startRazorpayCheckout({
           purchasedAt: Date.now(),
         };
         saveProLicense(license);
+        try {
+          const histRaw = localStorage.getItem('ptrexx_payment_history_v1');
+          const hist = histRaw ? JSON.parse(histRaw) : [];
+          hist.unshift({
+            order_id: verifyData.order_id,
+            payment_id: verifyData.payment_id,
+            plan,
+            amount_paise: orderData.amount || 4900,
+            currency: 'INR',
+            status: 'paid',
+            created_at: Math.floor(Date.now() / 1000),
+          });
+          localStorage.setItem('ptrexx_payment_history_v1', JSON.stringify(hist.slice(0, 30)));
+        } catch {
+          // ignore
+        }
         trackEvent('Purchase', {
           currency: 'INR',
           value: (orderData.amount || 4900) / 100,

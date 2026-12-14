@@ -101,6 +101,7 @@ export const MohitCreatePage: React.FC = () => {
     th: photoDataUrl ? 'photo' : 'parchment',
     ...(photoPalette ? { pal: photoPalette } : {}),
     lg: lang,
+    ...(user?.email ? { ue: user.email } : {}),
     ...(photoDataUrl ? { p: photoDataUrl } : {}),
     ...(passcode.trim() ? { pc: passcode.trim() } : {}),
   });
@@ -471,7 +472,14 @@ export const MohitCreatePage: React.FC = () => {
                     className={`m-capsule ${heardSource === src ? 'active' : ''}`}
                     aria-pressed={heardSource === src}
                     style={{ fontSize: 12, padding: '6px 12px' }}
-                    onClick={() => setHeardSource(src)}
+                    onClick={() => {
+                      setHeardSource(src);
+                      fetch('/api/account.php?action=feedback', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: user.email, heard_from: src }),
+                      }).catch(() => {});
+                    }}
                   >
                     {src}
                   </button>
@@ -581,6 +589,11 @@ export const MohitCreatePage: React.FC = () => {
                 disabled={!feedbackScore}
                 onClick={() => {
                   setFeedbackDone(true);
+                  fetch('/api/account.php?action=feedback', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: user.email, score: feedbackScore }),
+                  }).catch(() => {});
                   window.setTimeout(() => setFeedbackOpen(false), 750);
                 }}
               >

@@ -115,6 +115,8 @@ export interface CardPayload {
   song?: string;
   /** Render memories as a 4-frame Photo Booth strip */
   pb?: boolean;
+  /** Creator account email for DB sync */
+  ue?: string;
 }
 
 export interface SavedCardEntry {
