@@ -933,9 +933,8 @@
 .m-jump-nav {
   position: sticky;
   top: 0;
-  z-index: 25;
-  background: rgba(255, 255, 255, 0.97);
-  backdrop-filter: blur(10px);
+  z-index: 30;
+  background: #FFFFFF;
   border-bottom: 1px solid var(--m-line);
   display: flex;
   flex-wrap: nowrap;
@@ -943,8 +942,9 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
   gap: 20px;
-  padding: 2px 0;
-  margin-bottom: 24px;
+  padding: 4px 18px;
+  margin: 0 -18px 24px;
+  box-shadow: 0 4px 14px rgba(26, 10, 15, 0.04);
 }
 
 .m-jump-nav::-webkit-scrollbar {
