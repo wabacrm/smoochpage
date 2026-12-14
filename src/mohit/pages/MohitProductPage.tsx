@@ -63,7 +63,7 @@ export const MohitProductPage: React.FC = () => {
 
   const handleUseTemplate = () => {
     const backPath = `/mohit/templates/${product.slug}`;
-    const target = `/?template=${product.templateKey}&back=${encodeURIComponent(backPath)}`;
+    const target = `/mohit/create/${product.slug}`;
     const user = localStorage.getItem('mohit_user_v1');
     if (!user) {
       navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(backPath)}`);
@@ -320,14 +320,12 @@ export const MohitProductPage: React.FC = () => {
               <button type="button" className="m-crimson-btn" onClick={handleUseTemplate}>
                 Personalise Template
               </button>
-              <a
-                href={`/${product.templateKey}/`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to={`/mohit/demo/${product.slug}`}
                 className="m-outline-pill"
               >
                 Preview Live <ExternalLink size={14} style={{ marginLeft: 6 }} />
-              </a>
+              </Link>
             </div>
 
             {/* Clean Hairline Value Strip (Lucide Icons, Zero Emojis) */}
@@ -442,14 +440,12 @@ export const MohitProductPage: React.FC = () => {
             <section id="demo" style={{ marginBottom: 40 }}>
               <div className="m-sec-head">
                 <h2 className="m-editorial-h2" style={{ margin: 0 }}>Interactive Phone Preview</h2>
-                <a
-                  href={`/${product.templateKey}/`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to={`/mohit/demo/${product.slug}`}
                   className="m-view-all"
                 >
                   Open full screen ↗
-                </a>
+                </Link>
               </div>
               <p className="m-panel-lead" style={{ marginBottom: 18 }}>
                 Tap through the actual experience below before you personalise it.
@@ -629,14 +625,12 @@ export const MohitProductPage: React.FC = () => {
           <div className="m-sticky-sub">Ready in 60 secs</div>
         </div>
         <div className="m-sticky-actions">
-          <a
-            href={`/${product.templateKey}/`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to={`/mohit/demo/${product.slug}`}
             className="m-outline-pill m-sticky-live"
           >
             Live
-          </a>
+          </Link>
           <button type="button" className="m-crimson-btn m-sticky-cta" onClick={handleUseTemplate}>
             Personalise →
           </button>

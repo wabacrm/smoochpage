@@ -131,15 +131,13 @@ export const MohitTemplatesPage: React.FC = () => {
                 >
                   Use template
                 </Link>
-                <a
-                  href={`/${p.templateKey}/`}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <Link
+                  to={`/mohit/demo/${p.slug}`}
                   className="m-outline-pill"
                   style={{ height: 32, padding: '0 10px', fontSize: 11.5 }}
                 >
                   Try live
-                </a>
+                </Link>
               </div>
             </div>
           ))}

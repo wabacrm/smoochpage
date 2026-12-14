@@ -932,17 +932,18 @@
 
 .m-jump-nav {
   position: sticky;
-  top: 84px;
-  z-index: 20;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(8px);
+  top: 0;
+  z-index: 25;
+  background: rgba(255, 255, 255, 0.97);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--m-line);
   display: flex;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
-  gap: 18px;
+  gap: 20px;
+  padding: 2px 0;
   margin-bottom: 24px;
 }
 
@@ -989,7 +990,7 @@
 
 .m-sticky-buy {
   position: sticky;
-  top: 132px;
+  top: 64px;
   background: var(--m-surface);
   border: 1px solid var(--m-line);
   border-radius: 24px;
@@ -1960,4 +1961,124 @@
   font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.02em;
+}
+
+/* Demo Preview Banners */
+.m-demo-banner {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--m-line);
+  padding: 10px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.m-demo-banner.bottom {
+  border-bottom: none;
+  border-top: 1px solid var(--m-line);
+  justify-content: center;
+  gap: 16px;
+}
+
+.m-demo-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--m-ink);
+  text-decoration: none;
+}
+
+.m-demo-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--m-accent);
+  background: #FFF0F3;
+  padding: 4px 12px;
+  border-radius: 9999px;
+}
+
+/* Clean 3-Step Creator Workspace */
+.m-create-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.m-stepper {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.m-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #FAF6F3;
+  border: 1px solid var(--m-line);
+  border-radius: 9999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--m-mute);
+  cursor: pointer;
+}
+
+.m-step-pill.active {
+  background: #1A0A0F;
+  border-color: #1A0A0F;
+  color: #fff;
+}
+
+.m-step-pill.done {
+  background: #DCFCE7;
+  border-color: #BBF7D0;
+  color: #15803D;
+}
+
+.m-create-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 780px) {
+  .m-create-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.m-create-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.m-preset-chip {
+  text-align: left;
+  background: #fff;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  color: var(--m-mute);
+  cursor: pointer;
+}
+
+.m-preset-chip:hover {
+  border-color: var(--m-accent);
+  color: var(--m-ink);
 }

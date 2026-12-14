@@ -14,6 +14,8 @@ const TermsPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default
 const RecipientPage = lazy(() => import('./pages/RecipientPage').then((m) => ({ default: m.RecipientPage })));
 const MohitAccountPage = lazy(() => import('./mohit/pages/MohitAccountPage').then((m) => ({ default: m.MohitAccountPage })));
 const MohitAuthPage = lazy(() => import('./mohit/pages/MohitAuthPage').then((m) => ({ default: m.MohitAuthPage })));
+const MohitCreatePage = lazy(() => import('./mohit/pages/MohitCreatePage').then((m) => ({ default: m.MohitCreatePage })));
+const MohitDemoPage = lazy(() => import('./mohit/pages/MohitDemoPage').then((m) => ({ default: m.MohitDemoPage })));
 const MohitHomePage = lazy(() => import('./mohit/pages/MohitHomePage').then((m) => ({ default: m.MohitHomePage })));
 const MohitProductPage = lazy(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
 const MohitTemplatesPage = lazy(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
@@ -38,6 +40,8 @@ export const App: React.FC = () => {
           <Route path="/mohit" element={<MohitHomePage />} />
           <Route path="/mohit/templates" element={<MohitTemplatesPage />} />
           <Route path="/mohit/templates/:slug" element={<MohitProductPage />} />
+          <Route path="/mohit/demo/:slug" element={<MohitDemoPage />} />
+          <Route path="/mohit/create/:slug" element={<MohitCreatePage />} />
           <Route path="/mohit/auth" element={<MohitAuthPage mode="auth" />} />
           <Route path="/mohit/start" element={<MohitAuthPage mode="start" />} />
           <Route path="/mohit/account" element={<MohitAccountPage />} />
