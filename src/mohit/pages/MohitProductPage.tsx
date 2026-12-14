@@ -59,6 +59,30 @@ export const MohitProductPage: React.FC = () => {
       .finally(() => setReviewsLoading(false));
   }, [product.slug, product.title, product.price]);
 
+  // Scroll-spy to automatically highlight the active tab while scrolling
+  useEffect(() => {
+    const sections: { id: string; tab: 'overview' | 'demo' | 'reviews' | 'related' }[] = [
+      { id: 'details', tab: 'overview' },
+      { id: 'demo', tab: 'demo' },
+      { id: 'reviews', tab: 'reviews' },
+      { id: 'related', tab: 'related' },
+    ];
+    const onScroll = () => {
+      const offset = 110;
+      let current: 'overview' | 'demo' | 'reviews' | 'related' = 'overview';
+      for (const s of sections) {
+        const el = document.getElementById(s.id);
+        if (el) {
+          const top = el.getBoundingClientRect().top;
+          if (top <= offset) current = s.tab;
+        }
+      }
+      setActiveTab(current);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
   const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
 
   const handleUseTemplate = () => {
@@ -355,16 +379,20 @@ export const MohitProductPage: React.FC = () => {
           {(
             [
               { id: 'overview', href: '#details', label: 'Overview' },
-              { id: 'demo', href: '#demo', label: 'Live Preview' },
+              { id: 'demo', href: '#demo', label: 'Demo' },
               { id: 'reviews', href: '#reviews', label: `Reviews (${product.reviewCount + liveReviews.length})` },
-              { id: 'related', href: '#related', label: 'Similar Designs' },
+              { id: 'related', href: '#related', label: 'Templates' },
             ] as const
           ).map((t) => (
             <a
               key={t.id}
               href={t.href}
               className={activeTab === t.id ? 'active' : ''}
-              onClick={() => setActiveTab(t.id)}
+              onClick={(e) => {
+                e.preventDefault();
+                setActiveTab(t.id);
+                document.getElementById(t.href.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
             >
               {t.label}
             </a>

@@ -967,6 +967,25 @@
   border-bottom-color: var(--m-accent);
 }
 
+@media (max-width: 520px) {
+  .m-jump-nav {
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 14px;
+  }
+  .m-jump-nav a {
+    font-size: 12.5px;
+    padding: 10px 0;
+  }
+}
+
+#details,
+#demo,
+#reviews,
+#related {
+  scroll-margin-top: 62px;
+}
+
 .m-prod-lower {
   display: grid;
   grid-template-columns: 1.45fr 1fr;
