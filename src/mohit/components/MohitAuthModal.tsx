@@ -15,11 +15,13 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
   onClose,
   onSuccess,
 }) => {
-  const [tab, setTab] = useState<'signin' | 'signup' | 'reset'>(initialTab);
+  const [tab, setTab] = useState<'signin' | 'signup' | 'reset' | 'otp'>(initialTab);
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -35,6 +37,29 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
 
     if (tab === 'reset') {
       setStatusMsg(`✅ Reset link sent to ${email || 'your email'}`);
+      return;
+    }
+
+    if (tab === 'otp') {
+      if (!otpSent) {
+        setOtpSent(true);
+        setStatusMsg('Code sent! Use dummy OTP: 1234');
+        return;
+      }
+      if (otpCode.trim() !== '1234') {
+        setErrMsg('Invalid code. Use dummy OTP: 1234');
+        return;
+      }
+      const otpUser = {
+        name: email.split('@')[0] || 'Creator',
+        email: email.trim() || 'creator@smoochpage.store',
+      };
+      localStorage.setItem('mohit_user_v1', JSON.stringify(otpUser));
+      setStatusMsg('✨ Verified!');
+      window.setTimeout(() => {
+        onSuccess?.(otpUser);
+        onClose();
+      }, 400);
       return;
     }
 
@@ -130,7 +155,7 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
               : 'Welcome back — they miss you too'}
           </p>
 
-          {tab !== 'reset' && (
+          {tab !== 'reset' && tab !== 'otp' && (
             <div className="m-auth-seg">
               <button
                 type="button"
@@ -159,7 +184,46 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
         </div>
 
         <form className="m-auth-body" onSubmit={handleSubmit}>
-          {tab === 'reset' ? (
+          {tab === 'otp' ? (
+            <>
+              <input
+                type="email"
+                required
+                className="m-auth-input"
+                placeholder="Email address"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              {otpSent && (
+                <input
+                  type="text"
+                  required
+                  maxLength={4}
+                  className="m-auth-input"
+                  placeholder="Enter 4-digit code (1234)"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                />
+              )}
+              {errMsg && <div style={{ fontSize: 12.5, color: '#DC2626', textAlign: 'center' }}>{errMsg}</div>}
+              {statusMsg && <div style={{ fontSize: 12.5, color: '#15803D', textAlign: 'center' }}>{statusMsg}</div>}
+              <button type="submit" className="m-auth-cta">
+                {otpSent ? 'Verify 1234 & Sign In →' : 'Send Email Code →'}
+              </button>
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', color: '#6B555D', fontSize: 12.5, cursor: 'pointer' }}
+                onClick={() => {
+                  setTab('signin');
+                  setOtpSent(false);
+                  setStatusMsg(null);
+                  setErrMsg(null);
+                }}
+              >
+                ← Back to sign in
+              </button>
+            </>
+          ) : tab === 'reset' ? (
             <>
               <div style={{ textAlign: 'center', color: '#C8385A' }}>
                 <KeyRound size={26} />
@@ -278,6 +342,19 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
 
               <button type="submit" className="m-auth-cta" disabled={loading}>
                 {loading ? 'Please wait...' : tab === 'signup' ? 'Create Account' : 'Sign In'}
+              </button>
+
+              <button
+                type="button"
+                style={{ background: 'none', border: 'none', color: '#6B555D', fontSize: 12.5, textDecoration: 'underline', cursor: 'pointer' }}
+                onClick={() => {
+                  setTab('otp');
+                  setOtpSent(false);
+                  setStatusMsg(null);
+                  setErrMsg(null);
+                }}
+              >
+                Sign in with email code (OTP 1234) instead
               </button>
 
               <p style={{ textAlign: 'center', fontSize: 12.5, color: '#6B555D', margin: '4px 0 0' }}>
