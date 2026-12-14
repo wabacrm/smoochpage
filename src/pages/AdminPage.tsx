@@ -226,8 +226,11 @@ export const AdminPage: React.FC = () => {
 
   const handleSaveConfig = async () => {
     setSaveToast('Saving...');
+    setCouponError(null);
     try {
-      await apiRequest('/api/admin.php?action=save_settings', {
+      const res = await apiRequest<{
+        skipped_inactive_coupons?: string[];
+      }>('/api/admin.php?action=save_settings', {
         method: 'POST',
         auth: true,
         body: {
@@ -243,12 +246,19 @@ export const AdminPage: React.FC = () => {
           coupons: config.coupons,
         },
       });
-      setSaveToast('Saved to MySQL ✓');
-      void fetchAllAdminData();
+      if (Array.isArray(res.skipped_inactive_coupons) && res.skipped_inactive_coupons.length > 0) {
+        setCouponError(
+          `Skipped inactive/deleted coupon(s): ${res.skipped_inactive_coupons.join(', ')}`
+        );
+        setSaveToast('Saved (inactive coupons skipped)');
+      } else {
+        setSaveToast('Saved to MySQL ✓');
+      }
+      await fetchAllAdminData();
     } catch (err) {
       setSaveToast(err instanceof Error ? err.message : 'Save failed');
     }
-    window.setTimeout(() => setSaveToast(''), 2500);
+    window.setTimeout(() => setSaveToast(''), 3000);
   };
 
   const handleDeleteCoupon = async (code: string) => {

@@ -2,13 +2,13 @@
 
 **Branch:** `fix/wave-1-security-data-checkout-hardening`  
 **Base Commit (`origin/main`):** `e2abca71acca2c3555d769065b50d57391f83a66`  
+**Pull Request:** https://github.com/wabacrm/smoochpage/pull/5 *(NOT merged, NOT deployed)*  
 **Scope:** Wave 1 ONLY (`FE-001`, `FE-002`, `FE-003`, `FE-004`, `FE-005`, `FE-006`, `FE-014`, `FE-015`, `FE-017`)  
-**Production Changes:** None (no merge, no deployment, no production DB writes, no config changes, Razorpay remains in Test Mode).  
-**Pre-existing Audit Files:** All 31 pre-existing untracked files in `project-audit/` (including `MODULE-1-FINAL-PRODUCTION-SIGNOFF.md`) were left untouched.
+**Production Changes:** None (no merge, no deployment, no production DB writes, no production payments, Razorpay remains in Test Mode, Firebase/SMTP unchanged).
 
 ---
 
-## Summary Table
+## Pre-Merge Review Status Summary
 
 | ID | Priority | Finding | Status | Primary Files |
 |---|---|---|---|---|
@@ -16,69 +16,46 @@
 | `FE-002` | P0 | Analytics script injection & non-retryable init | `FIXED AND VERIFIED` | `src/utils/analytics.ts`, `src/App.tsx` |
 | `FE-003` | P0 | Legacy `buildSmartShareUrl()` silent `#m=` bypass & PIN leak | `FIXED AND VERIFIED` | `src/utils/codec.ts`, `src/pages/CreatorPage.tsx`, `src/components/CoupleKeepsakeHub.tsx` |
 | `FE-004` | P0 | `card.php` dropping 8 active `CardPayload` fields | `FIXED AND VERIFIED` | `public/api/lib/card_payload.php`, `public/api/card.php` |
-| `FE-005` | P0 | Missing CSS classes in `ProUpgradeModal` & `AdminPage` `.btn-soft` | `FIXED AND VERIFIED` | `src/index.css`, `src/components/ProUpgradeModal.tsx` |
-| `FE-006` | P0 | Admin coupon deletion not authoritative / resurrects on refresh | `FIXED BUT NOT FULLY VERIFIED` | `public/api/lib/coupons.php`, `public/api/admin.php`, `src/pages/AdminPage.tsx` |
-| `FE-014` | P1 | Checkout modal state, receipt visibility, clearable inputs, close guard | `FIXED BUT NOT FULLY VERIFIED` | `src/components/ProUpgradeModal.tsx`, `src/mohit/pages/MohitCreatePage.tsx`, `src/pages/CreatorPage.tsx`, `src/mohit/pages/MohitProductPage.tsx` |
+| `FE-005` | P0 | Missing CSS classes in `ProUpgradeModal` & `AdminPage` `.btn-soft` + modal portal fix | `FIXED AND VERIFIED` | `src/index.css`, `src/components/ProUpgradeModal.tsx` |
+| `FE-006` | P0 | Admin coupon deletion & `save_settings` reactivation/sync asymmetry | `FIXED BUT NOT FULLY VERIFIED` | `public/api/lib/coupons.php`, `public/api/admin.php`, `src/pages/AdminPage.tsx` |
+| `FE-014` | P1 | Checkout modal state, receipt visibility, clearable inputs, close guard | `FIXED BUT NOT FULLY VERIFIED` | `src/components/ProUpgradeModal.tsx`, `src/utils/payment.ts`, `src/mohit/pages/MohitCreatePage.tsx`, `src/pages/CreatorPage.tsx`, `src/mohit/pages/MohitProductPage.tsx` |
 | `FE-015` | P1 | Stale hardcoded checkout pricing (`Instant Pro Pass (₹49)`) | `FIXED AND VERIFIED` | `src/mohit/pages/MohitProductPage.tsx`, `src/pages/CreatorPage.tsx` |
 | `FE-017` | P1 | Recipient privacy, CSS-injection palette, `pc`/`ue` leakage, private-route tracking | `FIXED AND VERIFIED` | `src/utils/analytics.ts`, `src/utils/codec.ts`, `src/pages/RecipientPage.tsx`, `src/mohit/pages/MohitCreatePage.tsx`, `public/api/lib/card_payload.php`, `public/api/card.php` |
 
-> **Status justification note:** `FE-006` and `FE-014` are marked `FIXED BUT NOT FULLY VERIFIED` because signed-in live Admin coupon deletion against MySQL and a live Razorpay Test Mode purchase receipt interaction were not executed during this local PR-preparation sprint (all unit tests, static checks, build checks, and signed-out browser checks passed).
+> **Why `FE-006` and `FE-014` remain `FIXED BUT NOT FULLY VERIFIED`:** Both are now completely fixed in code and verified by automated unit/integration tests on isolated SQLite fixtures and mocked Razorpay/fetch harnesses (plus signed-out browser verification for `ProUpgradeModal`). Neither was executed against a live signed-in Admin MySQL session or live Razorpay Test Mode checkout because production writes and production payments are strictly prohibited during pre-merge review.
 
 ---
 
-## Detailed Changes
+## Pre-Merge Review Findings & Fixes Applied
 
-### `FE-001` — Safe Internal Redirect Validation
-- Added `src/utils/url.ts` exporting `safeInternalPath(raw, fallback = '/mohit')`.
-- Rejects protocol-relative URLs (`//`), absolute URLs, schemes (`javascript:`, `data:`), path colons, backslashes, ASCII control chars (via `charCodeAt` loop to keep ESLint spotless), and encoded `%5c`/`%00`/`%0a`/`%0d`.
-- Validated via `new URL(trimmed, 'https://smoochpage.local')`.
-- Wired into `MohitAuthPage.tsx` (`nextUrl`, `backUrl`) and `CreatorPage.tsx` (`backPath`).
+### 1. `FE-006` — `save_settings` Reactivation & Tombstone Fixes (Critical Defects Found & Fixed)
+The pre-merge review confirmed that `public/api/admin.php`'s `save_settings` previously contained **four real defects**:
+1. **Unconditional coupon reactivation:** `ON DUPLICATE KEY UPDATE ... is_active = 1` reactivated deleted/deactivated coupons whenever a stale tab or direct API request sent them in `body.coupons`, making them redeemable again in both `validate_coupon` and `resolveOrderPricing()`.
+2. **Missing tombstone on default-only/config-only deletion:** Deleting default-only `LOVE20` removed it from `site_settings.config.coupons` without inserting an `is_active = 0` row in `coupons`, allowing a stale `save_settings` payload to recreate it as active.
+3. **Lowercase stripping bug in `save_settings`:** `strtoupper(preg_replace('/[^A-Z0-9_-]/', '', ...))` stripped lowercase letters before uppercasing; `validate_coupon` also skipped character filtering.
+4. **Omitted-coupon inconsistency:** Removing a coupon via direct `save_settings` left its `coupons` row active instead of deactivating it.
 
-### `FE-002` — Analytics Script Injection Defense-in-Depth
-- Rewrote `src/utils/analytics.ts` with pure-TypeScript queue initialization (zero inline `<script>.textContent` string interpolation).
-- Added strict validators: `isValidMetaPixelId` (`/^\d{5,20}$/`), `isValidGa4Id` (`/^G-[A-Z0-9]{4,16}$/`), `isValidClarityId` (`/^[A-Za-z0-9]{6,20}$/`).
-- Made `initPromise` retryable by clearing it when fetch fails or returns non-OK.
-- Replaced unconditional mount init in `src/App.tsx` with `<TrackingGate />` tied to `useLocation().pathname`.
+**Fixes implemented in `public/api/lib/coupons.php`, `public/api/admin.php`, and `src/pages/AdminPage.tsx`:**
+- Added `normalizeCouponCode()` (uppercases first, filters `[^A-Z0-9_-]`, caps to 32 chars) and `sanitizeConfigCoupons()` (deduplicates, clamps percent `1..95` / flat `1..5000`).
+- Updated `deactivateCouponAuthoritatively()` to insert a tombstoned `coupons` row (`is_active = 0`) whenever a config-only / default-only coupon (like `LOVE20`) is deleted.
+- Added `syncCouponsFromSettings()` inside `save_settings`'s transaction:
+  - Creates brand-new codes as `is_active = 1`.
+  - Updates type/value on existing active codes (`is_active = 1`).
+  - **Skips** existing inactive/deleted codes (`is_active = 0`) — never reactivates them, never overwrites them, never restores them into `site_settings.config.coupons`, and returns `skipped_inactive_coupons`.
+  - When `body.coupons` is explicitly provided, deactivates/tombstones codes that were previously in `site_settings.config.coupons` but omitted from the request (`deactivated_omitted_coupons`), without touching unrelated DB-only coupons.
+- Updated `AdminPage.tsx` `handleSaveConfig()` to surface `skipped_inactive_coupons` warnings and `await fetchAllAdminData()`.
 
-### `FE-003` — Remove Legacy `buildSmartShareUrl()` Bypass
-- Completely removed `buildSmartShareUrl()` from `src/utils/codec.ts`.
-- Extended `saveCardAndBuildShareUrl()` to handle `err.code === 'template_purchase_required'` alongside `no_credits` (`402`), and restricted HTTP `404` and network `#m=` fallback strictly to `localhost` / `127.0.0.1` / `[::1]`.
-- Added `buildPartnerReplyUrl()` for explicit, privacy-safe URL-fragment reply links (zero `/api/card.php` calls, zero credit consumption, strips `pc` and `ue`).
-- Updated `src/components/CoupleKeepsakeHub.tsx` to use `buildPartnerReplyUrl()` with clear helper text.
-- Updated `src/pages/CreatorPage.tsx` to use `saveCardAndBuildShareUrl()`, never fake a share URL on `401`/`402`/`500`/network error, surface a sign-in link on `401`, open `ProUpgradeModal` with authoritative catalog template details on `402`, and strip `pc`/`ue` before writing `localStorage` history entries.
+### 2. `FE-014` — Checkout Receipt Lifecycle Audit
+- Confirmed `src/utils/payment.ts` calls `onSuccess()` ONLY after `POST /api/razorpay-verify.php` returns `verified: true` following HMAC-SHA256 verification and `fulfillPaidOrder()`.
+- Confirmed `ProUpgradeModal.tsx` displays the server-returned `Payment ID: {receipt.paymentId}`, keeps the receipt visible until explicit `Continue →` (`onContinue`), disables close controls & blocks `Escape`/backdrop while `loading === true`, and prefills `Name`/`Email` once per open so both clear cleanly.
+- Added `tests/fe014_checkout_lifecycle_test.mjs` testing the real `startRazorpayCheckout()` function with mocked `window.Razorpay` and `fetch` (server-verified success, `verified: false`, `400 invalid_signature`, `ondismiss` cancel, duplicate in-flight checkout suppression, duplicate `handler` callback).
 
-### `FE-004` — Preserve All Active `CardPayload` Fields in PHP
-- Created `public/api/lib/card_payload.php` requiring `response.php` (eliminating duplicate `sanitizeStringInput` declaration bugs discovered during testing).
-- Preserves and strictly validates all 8 previously dropped fields (`ts`, `gf`, `ll`, `po`, `pp`, `rep`, `pb`, `song`) plus `cd`, `pr`, `pm`, and bounded legacy keys (`dt`, `lv`, `gft`, `prm`, `hs`, `dd`).
-- Enforces theme/language/gift-type allowlists, ISO calendar date checks (`checkdate`), hex color checks for `pal`, HTTPS Spotify/YouTube host allowlist for `song`, and image data URL caps (`jpeg`/`jpg`/`png`/`webp`, max 450 KB).
-- Wired `public/api/card.php` to `require_once __DIR__ . '/lib/card_payload.php'` and delegate `sanitizeCardPayload()` to `sanitizeCardPayloadWithCallback($data, 'jsonError')`.
+### 3. `FE-017` — Legacy `pc` Fallback Audit (Retained Safely)
+- In `public/api/card.php`:
+  - `GET ?id=` checks `!empty($row['passcode_hash']) || !empty($payload['pc'])` and returns only safe locked metadata (`i`, `k`, `t`, `f`, `oc`, `th`, `lg`, `pq`, `locked: true`) — never `pc`, `ue`, `m`, `p`, or `mem`.
+  - `POST ?action=unlock` verifies `passcode_hash` with `password_verify()` first; falls back to `hash_equals()` on `payload['pc']` ONLY if `passcode_hash` is empty; protected by per-card + per-IP persistent rate limiting (`5` → 60s, `8` → 300s) and dummy-hash timing mitigation; strips `pc`/`ue` on unlocked response via `stripPrivateCardFields()`.
+  - `POST` create and `PUT` update NEVER persist plaintext `pc` or `ue` into `payload_json`; they hash `pc` into `cards.passcode_hash` with `password_hash(..., PASSWORD_DEFAULT)`.
+- **Why not retired yet:** Production read-only DB access was not performed in this review, so we cannot prove zero active legacy cards lack `passcode_hash`. Removing the fallback prematurely would expose previously locked legacy cards. Safe retirement SQL and migration plan are documented in `project-audit/WAVE-1-REMAINING-RISKS.md`.
 
-### `FE-005` — Repair Missing Modal & Admin CSS (+ Viewport Portal Fix)
-- Added responsive SmoochPage-themed CSS in `src/index.css` for all 16 missing `ProUpgradeModal` classes plus `.btn-soft` (used in `AdminPage.tsx:393`) and `.pro-coupon-remove`.
-- Added `@media (max-width: 480px)` layout rules for narrow mobile viewports (`320px`/`375px`/`430px`).
-- **Additional real bug found during browser verification:** `.m-fade-in` applies `animation: mFadeIn ... both` ending with `transform: translateY(0)`, which trapped `position: fixed` descendants and pushed `ProUpgradeModal` offscreen (`y = 1097px`) on desktop. Fixed by rendering `ProUpgradeModal` via `createPortal(..., document.body)` and raising `.modal-backdrop` `z-index` from `50` to `1000` (above sticky bars at `z-index: 60–70`).
-
-### `FE-006` — Authoritative Admin Coupon Deletion
-- Created `public/api/lib/coupons.php` with `deactivateCouponAuthoritatively(PDO $pdo, string $rawCode, array $defaultSettings)` using portable transactional `SELECT` + `UPDATE`/`INSERT`.
-- Deactivates rows in `coupons` (`is_active = 0`) AND strips matching codes from `site_settings` (`setting_key = 'config'`) JSON — including persisting `config` when deleting the default-only `LOVE20` before the first `save_settings` call.
-- **Additional real bug found during PHP testing:** `strtoupper(preg_replace('/[^A-Z0-9_-]/', '', $rawCode))` stripped lowercase letters before uppercasing (turning `'love20'` into `'20'`). Fixed to `preg_replace('/[^A-Z0-9_-]/', '', strtoupper($rawCode))`.
-- Wired `public/api/admin.php` `delete_coupon` (strictly behind `requireAdminUser($pdo)`) to `deactivateCouponAuthoritatively()` + `recordAdminAuditLog()`.
-- Wired `src/pages/AdminPage.tsx` `handleDeleteCoupon()` with `window.confirm`, duplicate-click guard (`deletingCouponCode`), authoritative `fetchAllAdminData()` refresh on success, and visible `couponError` without mutating UI on failure.
-
-### `FE-014` — Checkout Modal State, Receipt Visibility & Input UX
-- Reset modal state cleanly once per `open` transition using `wasOpenRef`, prefilling `name`/`email` once per open so users can clear both fields completely without snapping back.
-- Blocked closing via backdrop, `×` button, and `Escape` key while `loading === true`; added `Escape` close when idle; added `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-busy`.
-- Converted promo row to `<form>` supporting Enter-key submit, busy state, clear error messages from backend responses, and a `Remove` button (`×`).
-- Added `onContinue` callback so `MohitCreatePage.tsx` refreshes entitlements immediately in `onUnlocked` while keeping the verified Payment ID receipt visible until the user clicks `Continue →`.
-
-### `FE-015` — Remove Stale Hardcoded Checkout Pricing
-- Removed `Instant Pro Pass (₹49)` from `src/mohit/pages/MohitProductPage.tsx`; now shows `Buy Template (₹${product.price})` only when `product.price > 0 && !ownsProduct`, shows `Owned on your account ✓` when owned, and hides the `LOVE20` coupon hint on Free templates (caught during browser verification).
-- Updated `src/pages/CreatorPage.tsx` top-bar pill and `<ProUpgradeModal />` to use authoritative catalog pricing from `useCatalog()` instead of opening a legacy ₹49 modal.
-- Preserved the 4 free / 7 paid permanent ownership model unchanged; did not add subscription checkout UI.
-
-### `FE-017` — Recipient Privacy & Payload Safety
-- Blocked unconditional tracking on all 11 recipient routes, `/admin`, `/mohit/account`, `/mohit/analytics`, `/mohit/create`, and unknown wildcard routes (`isPrivateOrRecipientPath`).
-- Honored `navigator.doNotTrack === '1'` and `navigator.globalPrivacyControl === true` (`shouldAllowTracking`).
-- Removed `ue: user.email` from `MohitCreatePage.tsx` `buildPayload()`.
-- Stripped `pc` and `ue` in `encodePayload()` (frontend), `localStorage` history entries, `sanitizeCardPayloadWithCallback()` (write path), and `stripPrivateCardFields()` on both `GET` and `POST ?action=unlock` in `public/api/card.php`.
-- Validated hex colors in `sanitizePalette()` across `codec.ts`, `RecipientPage.tsx`, and `card_payload.php` to block CSS-injection payloads (`url(...)`, `expression(...)`).
+### 4. Unchanged Wave 1 Hardening Summary
+- `FE-001` (`safeInternalPath`), `FE-002` (pure-TS analytics queues + allowlists + retryable init), `FE-003` (`buildSmartShareUrl` removed + honest error handling + `buildPartnerReplyUrl`), `FE-004` (`card_payload.php` restoring all 8 dropped fields), `FE-005` (missing CSS + `createPortal` + `z-index: 1000`), `FE-015` (authoritative catalog pricing, zero `Instant Pro Pass (₹49)`, `LOVE20` hidden on Free templates), and `FE-017` (private-route tracking block + DNT/GPC + hex-validated `pal` + stripped `pc`/`ue`) remain verified.
