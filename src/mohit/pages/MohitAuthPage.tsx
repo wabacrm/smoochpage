@@ -7,6 +7,7 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const nextUrl = params.get('next') || '/mohit/templates';
+  const backUrl = params.get('back') || '/mohit';
 
   const [otpMode, setOtpMode] = useState(false);
   const [email, setEmail] = useState('');
@@ -109,7 +110,7 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
         )}
 
         <div style={{ marginTop: 20, fontSize: 12 }}>
-          <Link to="/mohit" style={{ color: '#9E858E', textDecoration: 'none' }}>
+          <Link to={backUrl} style={{ color: '#9E858E', textDecoration: 'none' }}>
             ← Back to SmoochPage
           </Link>
         </div>

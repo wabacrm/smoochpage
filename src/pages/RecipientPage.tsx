@@ -186,9 +186,11 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
       {/* Screen Container */}
       <main className="stage-main">
         {loadingServer ? (
-          <div className="game-card">
-            <h2 className="game-title">Opening your surprise… 💌</h2>
-            <p className="game-sub">Unsealing your private card…</p>
+          <div className="game-card" style={{ gap: 14 }}>
+            <div className="skeleton-block" style={{ width: 90, height: 22 }} />
+            <div className="skeleton-block" style={{ width: '80%', height: 32 }} />
+            <div className="skeleton-block" style={{ width: 260, height: 170, borderRadius: 18 }} />
+            <div className="skeleton-block" style={{ width: '60%', height: 16 }} />
           </div>
         ) : (
           <>

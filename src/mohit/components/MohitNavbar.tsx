@@ -91,6 +91,9 @@ export const MohitNavbar: React.FC = () => {
         <div className="m-auth-backdrop" onClick={() => setSearchOpen(false)}>
           <div
             className="m-auth-card"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search templates"
             style={{ maxWidth: 520 }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -110,7 +113,7 @@ export const MohitNavbar: React.FC = () => {
             </div>
             <div style={{ padding: 14, maxHeight: 340, overflowY: 'auto' }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#9E858E', textTransform: 'uppercase', marginBottom: 8 }}>
-                {query.trim() ? `${results.length} results` : 'Trending'}
+                {query.trim() ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : 'Trending'}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {results.map((item) => (

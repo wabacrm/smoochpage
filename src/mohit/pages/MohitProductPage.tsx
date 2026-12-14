@@ -30,6 +30,9 @@ export const MohitProductPage: React.FC = () => {
   const [liked, setLiked] = useState(false);
   const [deviceView, setDeviceView] = useState<'phone' | 'desktop'>('phone');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
   const [proOpen, setProOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'demo' | 'reviews' | 'related'>('overview');
   const [showReviewForm, setShowReviewForm] = useState(false);
@@ -43,25 +46,53 @@ export const MohitProductPage: React.FC = () => {
   const [revMsg, setRevMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    setIframeLoaded(false);
+    setReviewsLoading(true);
     trackEvent('ViewContent', { content_name: product.title, value: product.price, currency: 'INR' });
     fetch(`/api/reviews.php?action=list&slug=${encodeURIComponent(product.slug)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && Array.isArray(d.reviews)) setLiveReviews(d.reviews);
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => setReviewsLoading(false));
   }, [product.slug, product.title, product.price]);
 
   const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
 
   const handleUseTemplate = () => {
-    const target = `/?template=${product.templateKey}`;
+    const backPath = `/mohit/templates/${product.slug}`;
+    const target = `/?template=${product.templateKey}&back=${encodeURIComponent(backPath)}`;
     const user = localStorage.getItem('mohit_user_v1');
     if (!user) {
-      navigate(`/mohit/start?next=${encodeURIComponent(target)}`);
+      navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(backPath)}`);
     } else {
       navigate(target);
     }
+  };
+
+  const handleShare = async () => {
+    const shareUrl = window.location.href;
+    try {
+      await navigator.clipboard?.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      // ignore
+    }
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${product.title} — SmoochPage`,
+          text: product.tagline,
+          url: shareUrl,
+        });
+        return;
+      } catch {
+        // user dismissed or unsupported, show mini share sheet
+      }
+    }
+    setShareOpen((v) => !v);
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
@@ -239,16 +270,33 @@ export const MohitProductPage: React.FC = () => {
                 type="button"
                 className="m-share-icon-btn"
                 aria-label="Share template"
-                onClick={() => {
-                  navigator.clipboard?.writeText(window.location.href);
-                  setCopiedLink(true);
-                  window.setTimeout(() => setCopiedLink(false), 1800);
-                }}
+                onClick={handleShare}
               >
                 <Share2 size={15} />
-                <span>{copiedLink ? 'Copied' : 'Share'}</span>
+                <span>{copiedLink ? 'Copied ✓' : 'Share'}</span>
               </button>
             </div>
+            {shareOpen && (
+              <div style={{ display: 'flex', gap: 8, marginTop: 8, marginBottom: 4 }}>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(`Check out ${product.title} on SmoochPage: ${window.location.href}`)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="m-outline-pill"
+                  style={{ height: 32, padding: '0 12px', fontSize: 12, color: '#15803D', borderColor: '#BBF7D0' }}
+                >
+                  Share on WhatsApp
+                </a>
+                <button
+                  type="button"
+                  className="m-outline-pill"
+                  style={{ height: 32, padding: '0 12px', fontSize: 12 }}
+                  onClick={() => setShareOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+            )}
 
             <div className="m-rating-inline">
               <div className="m-stars-row">
@@ -411,10 +459,14 @@ export const MohitProductPage: React.FC = () => {
               <p className="m-panel-lead" style={{ marginBottom: 18 }}>
                 Tap through the actual experience below before you personalise it.
               </p>
-              <div className="m-device-frame" style={{ maxWidth: 360, height: 550 }}>
+              <div className="m-device-frame" style={{ maxWidth: 360, height: 550, position: 'relative' }}>
+                {!iframeLoaded && (
+                  <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
+                )}
                 <iframe
                   src={`/${product.templateKey}/`}
                   title="Live Template Demo"
+                  onLoad={() => setIframeLoaded(true)}
                   style={{ width: '100%', height: '100%', border: 'none' }}
                 />
               </div>
@@ -496,16 +548,23 @@ export const MohitProductPage: React.FC = () => {
               )}
 
               <div className="m-reviews-stream">
-                {allReviews.map((r, i) => (
-                  <div key={i} className="m-review-entry">
-                    <div className="m-review-meta">
-                      <strong>{r.name}</strong>
-                      <span>{r.city} · {r.date || 'Recent'}</span>
-                    </div>
-                    <div className="m-review-stars">{'★'.repeat(r.rating || 5)}</div>
-                    <p>{r.text}</p>
+                {reviewsLoading ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, padding: '12px 0' }}>
+                    <div className="m-skeleton" style={{ height: 64 }} />
+                    <div className="m-skeleton" style={{ height: 64 }} />
                   </div>
-                ))}
+                ) : (
+                  allReviews.map((r, i) => (
+                    <div key={i} className="m-review-entry">
+                      <div className="m-review-meta">
+                        <strong>{r.name}</strong>
+                        <span>{r.city} · {r.date || 'Recent'}</span>
+                      </div>
+                      <div className="m-review-stars">{'★'.repeat(r.rating || 5)}</div>
+                      <p>{r.text}</p>
+                    </div>
+                  ))
+                )}
               </div>
             </section>
           </div>

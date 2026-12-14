@@ -12,7 +12,7 @@
   --m-pink: #E63973;
   --m-line: rgba(26, 10, 15, 0.09);
   --m-font-sans: 'DM Sans', 'Poppins', -apple-system, sans-serif;
-  --m-font-serif: 'Cormorant Garamond', 'Playfair Display', Georgia, serif;
+  --m-font-serif: 'DM Sans', 'Poppins', -apple-system, sans-serif;
 
   min-height: 100vh;
   background: var(--m-bg);
@@ -172,6 +172,8 @@
 }
 
 .m-hero-slide {
+  flex: 0 0 100%;
+  width: 100%;
   min-width: 100%;
   height: 290px;
   padding: 34px 32px;
@@ -180,6 +182,7 @@
   justify-content: space-between;
   gap: 20px;
   position: relative;
+  box-sizing: border-box;
 }
 
 .m-hero-eyebrow {
@@ -518,13 +521,15 @@
 
 .m-footer-links {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
 }
 
 .m-footer-links a {
   color: var(--m-mute);
   text-decoration: none;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .m-footer-links a:hover {
@@ -722,7 +727,7 @@
 
 .m-auth-seg button.active {
   background: #fff;
-  color: var(--m-ink);
+  color: #1A0A0F;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
@@ -873,12 +878,22 @@
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--m-line);
   display: flex;
-  gap: 20px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  gap: 18px;
   margin-bottom: 24px;
 }
 
+.m-jump-nav::-webkit-scrollbar {
+  display: none;
+}
+
 .m-jump-nav a {
-  padding: 10px 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 10px 2px;
   font-size: 13.5px;
   font-weight: 600;
   color: var(--m-mute);
@@ -1050,24 +1065,27 @@
   position: absolute;
   top: 14px;
   left: 14px;
-  background: rgba(255, 255, 255, 0.9);
+  z-index: 5;
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(8px);
   font-size: 11px;
   font-weight: 600;
   padding: 4px 10px;
   border-radius: 9999px;
   color: var(--m-ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
 }
 
 .m-stage-heart {
   position: absolute;
   top: 14px;
   right: 14px;
+  z-index: 5;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   border: 1px solid var(--m-line);
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1616,4 +1634,48 @@
     font-size: 13.5px;
     flex: none;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Premium Clickable Press Physics & Shimmer Skeleton Loading                 */
+/* -------------------------------------------------------------------------- */
+.mohit-root button,
+.mohit-root a.m-crimson-btn,
+.mohit-root a.m-outline-pill,
+.mohit-root a.m-white-cta,
+.mohit-root a.m-loveflix-btn,
+.mohit-root a.m-bento-card,
+.mohit-root a.m-card,
+.mohit-root .m-signin-pill,
+.mohit-root .m-search-pill,
+.mohit-root .m-capsule {
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease,
+    background-color 0.16s ease,
+    opacity 0.14s ease;
+}
+
+.mohit-root button:active,
+.mohit-root a.m-crimson-btn:active,
+.mohit-root a.m-outline-pill:active,
+.mohit-root a.m-white-cta:active,
+.mohit-root a.m-loveflix-btn:active,
+.mohit-root a.m-bento-card:active,
+.mohit-root a.m-card:active,
+.mohit-root .m-signin-pill:active,
+.mohit-root .m-search-pill:active,
+.mohit-root .m-capsule:active {
+  transform: scale(0.96);
+}
+
+.m-skeleton {
+  background: linear-gradient(90deg, #F3ECE8 25%, #FAF6F4 50%, #F3ECE8 75%);
+  background-size: 200% 100%;
+  animation: mShimmer 1.35s infinite linear;
+  border-radius: 14px;
+}
+
+@keyframes mShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
 }

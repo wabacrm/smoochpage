@@ -164,7 +164,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               />
               <input
                 type="email"
-                placeholder="Email for receipt (optional)"
+                placeholder="Email for receipt"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />

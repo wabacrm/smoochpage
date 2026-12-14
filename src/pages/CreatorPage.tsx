@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   Camera,
@@ -57,6 +58,7 @@ const CATEGORIES: { key: TemplateCategory; label: Record<LanguageMode, string> }
 
 export const CreatorPage: React.FC = () => {
   const [lang, setLang] = useState<LanguageMode>('hinglish');
+  const backPath = new URLSearchParams(window.location.search).get('back');
   const [selectedKey, setSelectedKey] = useState<TemplateKey>(() => {
     const param = new URLSearchParams(window.location.search).get('template') as TemplateKey | null;
     return param && TEMPLATES.some((t) => t.key === param) ? param : 'sorry';
@@ -353,10 +355,16 @@ export const CreatorPage: React.FC = () => {
         )}
         {/* Top Utility Bar */}
         <header className="top-bar">
-          <div className="brand-pill">
-            <span className="brand-dot" />
-            <span>SmoochPage</span>
-          </div>
+          {backPath ? (
+            <Link to={backPath} className="brand-pill" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <span>← Back</span>
+            </Link>
+          ) : (
+            <div className="brand-pill">
+              <span className="brand-dot" />
+              <span>SmoochPage</span>
+            </div>
+          )}
 
           <div className="top-actions">
             <div className="lang-toggle" role="group" aria-label="Language">

@@ -3027,3 +3027,16 @@ textarea {
   font-size: 46px;
   animation: doodleFloat 1.6s ease-in-out infinite alternate;
 }
+
+/* Global Skeleton & Press Feedback */
+.skeleton-block {
+  background: linear-gradient(90deg, #EFE7DC 25%, #FBF7F1 50%, #EFE7DC 75%);
+  background-size: 200% 100%;
+  animation: skelShimmer 1.3s infinite linear;
+  border-radius: 14px;
+}
+
+@keyframes skelShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}

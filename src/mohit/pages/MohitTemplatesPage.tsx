@@ -62,7 +62,7 @@ export const MohitTemplatesPage: React.FC = () => {
           <div className="m-inline-search">
             <input
               type="text"
-              placeholder="Search birthdays, proposals, LOVEFLIX…"
+              placeholder="Search templates, LOVEFLIX…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -93,7 +93,9 @@ export const MohitTemplatesPage: React.FC = () => {
           <h2 className="m-sec-title">
             {category === 'all' ? 'All Templates' : `${MOHIT_CATEGORIES.find((c) => c.key === category)?.label} Templates`}
           </h2>
-          <span style={{ fontSize: 12.5, color: 'var(--m-mute)' }}>{filtered.length} designs</span>
+          <span style={{ fontSize: 12.5, color: 'var(--m-mute)' }}>
+            {filtered.length} {filtered.length === 1 ? 'design' : 'designs'}
+          </span>
         </div>
 
         <div className="m-tpl-grid">
