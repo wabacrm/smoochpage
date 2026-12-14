@@ -5,18 +5,19 @@ import { PageSkeleton } from '../../components/PageSkeleton';
 import { usePageReady } from '../../hooks/usePageReady';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { MOHIT_CATEGORIES, MOHIT_PRODUCTS, type MohitCategory } from '../data/catalog';
+import { MOHIT_CATEGORIES, useCatalog, type MohitCategory } from '../data/catalog';
 import '../mohit.css';
 
 export const MohitTemplatesPage: React.FC = () => {
   const ready = usePageReady(200);
+  const { products, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
   const [params, setParams] = useSearchParams();
   const initialCat = (params.get('category') as MohitCategory) || 'all';
   const [category, setCategory] = useState<MohitCategory>(initialCat);
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
-    return MOHIT_PRODUCTS.filter((p) => {
+    return products.filter((p) => {
       const catMatch = category === 'all' || p.category === category;
       const q = query.trim().toLowerCase();
       if (!q) return catMatch;
@@ -25,7 +26,7 @@ export const MohitTemplatesPage: React.FC = () => {
         `${p.title} ${p.categoryLabel} ${p.tagline}`.toLowerCase().includes(q)
       );
     });
-  }, [category, query]);
+  }, [products, category, query]);
 
   if (!ready) return <PageSkeleton variant="catalog" />;
 
@@ -76,6 +77,18 @@ export const MohitTemplatesPage: React.FC = () => {
               <ArrowRight size={16} />
             </span>
           </div>
+          {catalogSource === 'fallback' && catalogError && (
+            <div style={{ fontSize: 12, color: 'var(--m-mute)', marginTop: 10 }}>
+              Showing offline catalog defaults.{' '}
+              <button
+                type="button"
+                onClick={reloadCatalog}
+                style={{ background: 'none', border: 'none', color: '#8E2F43', textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 12 }}
+              >
+                Retry live catalog
+              </button>
+            </div>
+          )}
         </section>
 
         {/* 7 Emoji Category Capsules */}

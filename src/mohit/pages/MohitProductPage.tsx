@@ -23,14 +23,15 @@ import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { getMohitProduct, MOHIT_PRODUCTS, type MohitReview } from '../data/catalog';
+import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
 
 export const MohitProductPage: React.FC = () => {
   const ready = usePageReady(220);
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const product = getMohitProduct(slug);
+  const { products } = useCatalog();
+  const product = getMohitProduct(slug, products);
 
   const [liked, setLiked] = useState(false);
   const [deviceView, setDeviceView] = useState<'phone' | 'desktop'>('phone');
@@ -87,7 +88,7 @@ export const MohitProductPage: React.FC = () => {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const related = MOHIT_PRODUCTS.filter((p) => p.slug !== product.slug).slice(0, 4);
+  const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
   const { user } = useAuth();
 
   const handleUseTemplate = () => {

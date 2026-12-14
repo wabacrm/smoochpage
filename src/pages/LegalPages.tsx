@@ -136,30 +136,39 @@ export const PrivacyPolicyPage: React.FC = () => (
     title="Privacy Policy"
     subtitle="Last updated: December 2026 · SmoochPage Studio (smoochpage.store)"
   >
-    <h3>1. Privacy-First Architecture</h3>
+    <h3>1. Account Authentication &amp; Data Storage</h3>
     <p>
-      SmoochPage is designed so that your personal messages, names, dates, and compressed photos stay
-      private. Card payloads are encoded directly inside the shareable URL hash fragment (
-      <code>#m=...</code>) and stored locally in your own browser&apos;s <code>localStorage</code>{' '}
-      for convenience.
+      SmoochPage uses <strong>Firebase Authentication</strong> (Google Sign-In and email/password) to
+      verify customer identity. Account profiles, saved interactive cards, template entitlements,
+      payment orders, purchases, reviews, and email delivery logs are stored in our{' '}
+      <strong>MySQL database</strong>. For convenience, some draft preferences or fallback card links
+      may also use browser <code>localStorage</code> and shareable URL hash fragments (<code>#m=...</code>).
     </p>
-    <h3>2. Search Engine Protection</h3>
+    <h3>2. Private Share Links, Passcodes &amp; Search Engine Protection</h3>
     <p>
       Private recipient card routes and admin routes are configured with{' '}
       <code>noindex, nofollow</code> directives and disallowed in <code>robots.txt</code> so
-      personal greeting links are not indexed by Google or other search engines.
+      personal greeting links are not indexed by search engines. When you protect a card with a
+      passcode, the passcode is hashed and verified server-side before protected card content is
+      unlocked.
     </p>
-    <h3>3. Payments & Third-Party Gateways</h3>
+    <h3>3. Payments &amp; Email Delivery</h3>
     <p>
-      When paid features are enabled, payments are processed securely by PCI-DSS compliant payment
-      gateway partners (such as Razorpay / Cashfree / Stripe). SmoochPage does not store your card
-      numbers, CVV, or banking credentials on our servers.
+      Paid passes and bundles are processed securely by <strong>Razorpay</strong>. SmoochPage does
+      not store your card numbers, CVV, or banking credentials on our servers. Transactional emails
+      and requested card-delivery notifications are sent through authenticated <strong>SMTP</strong>{' '}
+      and logged for delivery troubleshooting.
     </p>
-    <h3>4. Data Deletion</h3>
+    <h3>4. Analytics &amp; Diagnostics</h3>
     <p>
-      You can delete all locally saved cards, photos, and partner replies anytime using the{' '}
-      <strong>Delete All Saved Data</strong> button in the Creator Studio or Recipient Keepsake Hub.
-      For privacy inquiries, email{' '}
+      Where enabled in site configuration, SmoochPage may use analytics and conversion measurement
+      tools (such as Google Analytics, Meta Pixel, or Microsoft Clarity) alongside server error logs
+      to keep the service reliable and improve user experience.
+    </p>
+    <h3>5. Data Deletion</h3>
+    <p>
+      You can delete your saved cards from your Account or Studio, clear locally stored browser
+      drafts anytime, or request account/data deletion by emailing{' '}
       <a href="mailto:support@smoochpage.store">support@smoochpage.store</a>.
     </p>
   </PageShell>

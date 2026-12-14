@@ -4,6 +4,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/catalog.php';
+require_once __DIR__ . '/lib/rate_limit.php';
 
 $pdo = requireDbConnection();
 $method = requireHttpMethod(['GET', 'POST', 'PUT', 'DELETE']);
@@ -82,11 +84,15 @@ function sanitizeCardPayload(array $data): array {
     return $clean;
 }
 
-function cardRequiresProEntitlement(array $payload, bool $hasPasscode): bool {
+function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode): bool {
     if ($hasPasscode || !empty($payload['p']) || !empty($payload['mem']) || !empty($payload['pr'])) {
         return true;
     }
-    return in_array($payload['k'], ['bday', 'love', 'loveos', 'membook', 'diwali', 'dinner'], true);
+    $tpl = resolveTemplateForCard($pdo, (string)$payload['k'], isset($payload['tpl_slug']) ? (string)$payload['tpl_slug'] : null);
+    if (isset($tpl['is_active']) && !$tpl['is_active']) {
+        jsonError(400, 'Selected template is currently unavailable', 'template_unavailable');
+    }
+    return (bool)($tpl['is_pro'] ?? true);
 }
 
 // 1. Public Recipient View (strips private content if passcode-locked)
@@ -131,7 +137,7 @@ if ($method === 'GET') {
     jsonResponse(200, $payload);
 }
 
-// 2. Public Recipient Passcode Unlock
+// 2. Public Recipient Passcode Unlock (with persistent per-card + per-IP rate limiting)
 if ($method === 'POST' && $action === 'unlock') {
     $body = readJsonBody(16384);
     $id = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['id'] ?? $_GET['id'] ?? '')));
@@ -141,10 +147,31 @@ if ($method === 'POST' && $action === 'unlock') {
         jsonError(400, 'Card ID and passcode are required', 'invalid_unlock_request');
     }
 
+    $ipHash = getUnlockIpHash();
+    try {
+        $limit = checkCardUnlockRateLimit($pdo, $id, $ipHash);
+        if (!$limit['allowed']) {
+            $retryAfter = max(1, (int)$limit['retry_after']);
+            header('Retry-After: ' . $retryAfter);
+            jsonResponse(429, [
+                'ok' => false,
+                'error' => "Too many incorrect passcode attempts. Please wait {$retryAfter} seconds before trying again.",
+                'code' => 'rate_limit_exceeded',
+                'retry_after' => $retryAfter,
+            ]);
+        }
+    } catch (Throwable $e) {
+        logApiError('unlock_rate_limit_check_failed', $e, ['card_id' => $id]);
+    }
+
     $stmt = $pdo->prepare('SELECT id, payload_json, passcode_hash FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
     $stmt->execute([$id]);
     $row = $stmt->fetch();
+
+    // Constant-work dummy hash verification mitigates timing differences when card does not exist
+    $dummyHash = '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
     if (!$row) {
+        password_verify($passcode, $dummyHash);
         jsonError(404, 'Card not found', 'card_not_found');
     }
 
@@ -154,10 +181,33 @@ if ($method === 'POST' && $action === 'unlock') {
         $valid = password_verify($passcode, (string)$row['passcode_hash']);
     } elseif (!empty($payload['pc'])) {
         $valid = hash_equals((string)$payload['pc'], $passcode);
+    } else {
+        password_verify($passcode, $dummyHash);
     }
 
     if (!$valid) {
+        try {
+            $failInfo = recordFailedCardUnlockAttempt($pdo, $id, $ipHash);
+            if ($failInfo['retry_after'] > 0) {
+                $retryAfter = (int)$failInfo['retry_after'];
+                header('Retry-After: ' . $retryAfter);
+                jsonResponse(429, [
+                    'ok' => false,
+                    'error' => "Too many incorrect passcode attempts. Please try again in {$retryAfter} seconds.",
+                    'code' => 'rate_limit_exceeded',
+                    'retry_after' => $retryAfter,
+                ]);
+            }
+        } catch (Throwable $e) {
+            logApiError('unlock_rate_limit_record_failed', $e, ['card_id' => $id]);
+        }
         jsonError(401, 'Incorrect passcode', 'invalid_passcode');
+    }
+
+    try {
+        clearCardUnlockAttempts($pdo, $id, $ipHash);
+    } catch (Throwable $e) {
+        logApiError('unlock_rate_limit_clear_failed', $e, ['card_id' => $id]);
     }
 
     unset($payload['pc']);
@@ -187,7 +237,7 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
     $pdo->beginTransaction();
     try {
         $purchaseId = null;
-        if (cardRequiresProEntitlement($clean, $hasPasscode)) {
+        if (cardRequiresProEntitlement($pdo, $clean, $hasPasscode)) {
             $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId);
         }
 

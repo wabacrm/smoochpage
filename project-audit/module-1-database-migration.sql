@@ -1,0 +1,177 @@
+-- ============================================================================
+-- SmoochPage 2.0 — Module 1 Additive Database Migration
+-- Target: Hostinger MySQL / MariaDB (phpMyAdmin)
+-- Safety: Additive & backward-compatible only. Does NOT drop, truncate,
+--         or overwrite existing production prices, orders, purchases, or users.
+-- ============================================================================
+
+SET NAMES utf8mb4;
+SET time_zone = '+00:00';
+
+-- ----------------------------------------------------------------------------
+-- 1. Extend `templates` with storefront catalog metadata columns (additive)
+-- ----------------------------------------------------------------------------
+ALTER TABLE `templates`
+  ADD COLUMN IF NOT EXISTS `category_label` VARCHAR(80) NOT NULL DEFAULT 'Love Template' AFTER `category`,
+  ADD COLUMN IF NOT EXISTS `tagline` VARCHAR(255) NOT NULL DEFAULT '' AFTER `category_label`,
+  ADD COLUMN IF NOT EXISTS `mrp_inr` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `price_inr`,
+  ADD COLUMN IF NOT EXISTS `discount_pct` TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER `mrp_inr`,
+  ADD COLUMN IF NOT EXISTS `rating` DECIMAL(3,2) NOT NULL DEFAULT 4.80 AFTER `discount_pct`,
+  ADD COLUMN IF NOT EXISTS `review_count` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `rating`,
+  ADD COLUMN IF NOT EXISTS `likes_count` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `review_count`,
+  ADD COLUMN IF NOT EXISTS `badge` VARCHAR(40) NULL AFTER `likes_count`,
+  ADD COLUMN IF NOT EXISTS `is_dark_special` TINYINT(1) NOT NULL DEFAULT 0 AFTER `badge`,
+  ADD COLUMN IF NOT EXISTS `coming_soon` TINYINT(1) NOT NULL DEFAULT 0 AFTER `is_dark_special`,
+  ADD COLUMN IF NOT EXISTS `gradient` VARCHAR(255) NOT NULL DEFAULT '' AFTER `coming_soon`,
+  ADD COLUMN IF NOT EXISTS `accent` VARCHAR(32) NOT NULL DEFAULT '#E04D6D' AFTER `gradient`,
+  ADD COLUMN IF NOT EXISTS `emoji` VARCHAR(16) NOT NULL DEFAULT '💌' AFTER `accent`,
+  ADD COLUMN IF NOT EXISTS `highlights_json` TEXT NULL AFTER `emoji`,
+  ADD COLUMN IF NOT EXISTS `best_for_json` TEXT NULL AFTER `highlights_json`;
+
+-- ----------------------------------------------------------------------------
+-- 2. Seed all 11 canonical templates safely (INSERT IGNORE preserves any
+--    existing production template rows, pricing, or admin customizations)
+-- ----------------------------------------------------------------------------
+INSERT IGNORE INTO `templates` (
+  `slug`, `template_key`, `title`, `category`, `category_label`, `tagline`,
+  `price_inr`, `mrp_inr`, `discount_pct`, `rating`, `review_count`, `likes_count`,
+  `badge`, `is_dark_special`, `coming_soon`, `gradient`, `accent`, `emoji`,
+  `highlights_json`, `best_for_json`, `is_pro`, `is_active`, `sort_order`, `created_at`, `updated_at`
+) VALUES
+(
+  'for-my-princess', 'love', 'For My Princess', 'romance', 'Love Template',
+  'A handwritten love letter, romantic couple timeline, virtual gifts, and AI love poem for your favorite person.',
+  49, 229, 79, 4.90, 412, 286, 'Most Popular', 0, 0,
+  'linear-gradient(135deg, #FFE4EB 0%, #F9B8C8 100%)', '#E04D6D', '👑',
+  '["Couple Photo auto-adapts page colors & mood","Wax-seal animated reveal with handwritten note","Promises with live day countdown + her private reply"]',
+  '["Girlfriend","Wife","Crush","Anniversary"]',
+  1, 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'birthday-special', 'bday', 'Birthday Special', 'birthday', 'Birthday Template',
+  'Interactive birthday cake with blowable candles, confetti, and a custom wish card.',
+  0, 49, 100, 4.70, 327, 194, 'Free', 0, 0,
+  'linear-gradient(135deg, #FFF4E6 0%, #FFD8A8 100%)', '#E07A22', '🎂',
+  '["Tap-to-blow 3 flickering birthday candles","Confetti burst + downloadable Keepsake PNG","Works instantly on any phone browser"]',
+  '["Best Friend","Partner","Sibling","Colleague"]',
+  0, 1, 2, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'loveflix', 'loveos', 'LoveFlix', 'proposal', 'Cinematic Special',
+  'A Netflix-inspired couple micro-site featuring your love story as episodes, Polaroid scenes, and finale.',
+  149, 499, 70, 4.90, 268, 341, 'Bestseller', 1, 0,
+  'linear-gradient(135deg, #1E1418 0%, #581828 100%)', '#E50914', '🎬',
+  '["Dark-mode streaming UI customized with your names","Episode-style memories gallery & date countdown","Romantic soundtrack & confetti finale reveal"]',
+  '["Anniversary","Proposal","Long Distance","Valentine"]',
+  1, 1, 3, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'sweet-proposal', 'dinner', 'Sweet Proposal', 'proposal', 'Proposal & Date',
+  'Candlelight dinner invite, cute 2D flowers proposal sketch, and a Yes/No surprise button.',
+  69, 249, 72, 4.80, 189, 215, 'Trending', 0, 0,
+  'linear-gradient(135deg, #FFF0F3 0%, #FFC2D1 100%)', '#C9184A', '💍',
+  '["Cute 2D cartoon proposal scene with flowers","3-course date menu + secret love quiz","Her private Yes/No & thoughts response hub"]',
+  '["Proposal","Date Night","Valentine","Crush"]',
+  1, 1, 4, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'best-friend-box', 'bestie', 'Best Friend Box', 'friendship', 'Friendship Pack',
+  'Inside jokes, shared chaos scoreboard, bucket list cards, and chaotic appreciation gifts.',
+  49, 199, 75, 4.80, 154, 162, NULL, 0, 0,
+  'linear-gradient(135deg, #EAF6FF 0%, #BDE0FE 100%)', '#2B7A9E', '🤝',
+  '["Friendship milestones & inside-joke cards","Tap-to-pop virtual chai, maggi & high-five gifts","Zero cringe, 100% relatable Indian bestie vibes"]',
+  '["Best Friend","Roommate","College Buddy","Sibling"]',
+  1, 1, 5, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'memory-book', 'membook', 'Memory Book', 'romance', 'Scrapbook Edition',
+  'Polaroid scrapbook with captions, handwritten jhumka & smile notes, and couple song mood.',
+  59, 249, 76, 4.90, 203, 240, NULL, 0, 0,
+  'linear-gradient(135deg, #F6EFE8 0%, #E7D4C0 100%)', '#7B4F35', '📸',
+  '["Up to 6 Polaroid photo memories with captions","Things I Love About You + favorite outfits list","Private 4-digit PIN lock + instant delete control"]',
+  '["Anniversary","Long Distance","Partner","Memories"]',
+  1, 1, 6, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'diwali-lights', 'diwali', 'Diwali Lights', 'festive', 'Festive Special',
+  'Interactive floating diyas, mithai box, and warm festive blessings crafted with Indian doodles.',
+  49, 149, 67, 4.70, 98, 118, 'Festive', 0, 0,
+  'linear-gradient(135deg, #FFF3CC 0%, #F7C873 100%)', '#B86B00', '🪔',
+  '["Tap to light sparkling hand-drawn diyas","Virtual Kaju Katli, Gulab Jamun & Laddu gifts","Works in Hinglish & English for family or partner"]',
+  '["Diwali","Family","Partner","Festive Wishes"]',
+  1, 1, 7, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'seal-todo-sorry', 'sorry', 'Seal & Forgive Me', 'apology', 'Apology Card',
+  'A heartfelt apology letter sealed in wax with virtual golgappe peace offerings.',
+  0, 49, 100, 4.80, 145, 132, 'Free', 0, 0,
+  'linear-gradient(135deg, #F3F0FF 0%, #D0BFFF 100%)', '#6741D9', '🥺',
+  '["Cute apology note with gentle floating hearts","Virtual peace-offering treats she can accept","Instant private link — ready in 60 seconds"]',
+  '["Boyfriend","Girlfriend","Best Friend","Peace Offering"]',
+  0, 1, 8, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'miss-you-closer', 'miss', 'Miss You Closer', 'apology', 'Long Distance',
+  'Bring miles closer with a live hug meter, next-meeting countdown, and constellation wishes.',
+  25, 99, 75, 4.80, 176, 189, NULL, 0, 0,
+  'linear-gradient(135deg, #E8F5E9 0%, #A5D6A7 100%)', '#2E7D32', '🫂',
+  '["Live countdown to your next meeting day","Interactive tap-to-send a virtual tight hug","Private & hidden from Google search"]',
+  '["Long Distance","Partner","Miss You","Husband/Wife"]',
+  1, 1, 9, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'thank-you-note', 'thanks', 'Thank You Note', 'apology', 'Gratitude Card',
+  'A warm, interactive thank-you card with a surprise reveal and heartfelt appreciation treats.',
+  0, 49, 100, 4.80, 112, 104, 'Free', 0, 0,
+  'linear-gradient(135deg, #FFF8E7 0%, #FFE0B2 100%)', '#D97706', '🙏',
+  '["Warm wax-seal reveal with personal appreciation message","Interactive bouquet & gratitude treats","Works in Hinglish & English on any phone"]',
+  '["Mentor","Friend","Partner","Family"]',
+  0, 1, 10, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+),
+(
+  'cheer-up-hug', 'cheer', 'Cheer Up Hug', 'friendship', 'Mood Lifter',
+  'Send an instant smile with floating doodles, comfort treats, and an interactive mood-boost surprise.',
+  0, 49, 100, 4.80, 128, 119, 'Free', 0, 0,
+  'linear-gradient(135deg, #E0F7FA 0%, #B2EBF2 100%)', '#00838F', '🌈',
+  '["Interactive comfort treats & mood booster reveal","Gentle animations crafted to make them smile","Private shareable link with zero setup"]',
+  '["Best Friend","Partner","Sibling","Tough Day"]',
+  0, 1, 11, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()
+);
+
+-- ----------------------------------------------------------------------------
+-- 3. Persistent Recipient PIN Unlock Rate Limiting Table
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `card_unlock_attempts` (
+  `attempt_key` VARCHAR(96) NOT NULL,
+  `card_id` VARCHAR(32) NOT NULL,
+  `ip_hash` VARCHAR(64) NOT NULL,
+  `failed_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `first_failed_at` INT UNSIGNED NOT NULL DEFAULT 0,
+  `last_failed_at` INT UNSIGNED NOT NULL DEFAULT 0,
+  `locked_until` INT UNSIGNED NOT NULL DEFAULT 0,
+  PRIMARY KEY (`attempt_key`),
+  KEY `idx_unlock_card` (`card_id`),
+  KEY `idx_unlock_ip` (`ip_hash`),
+  KEY `idx_unlock_locked` (`locked_until`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
+-- ROLLBACK REFERENCE (Execute manually ONLY if reverting Module 1)
+-- ----------------------------------------------------------------------------
+-- DROP TABLE IF EXISTS `card_unlock_attempts`;
+-- ALTER TABLE `templates`
+--   DROP COLUMN IF EXISTS `best_for_json`,
+--   DROP COLUMN IF EXISTS `highlights_json`,
+--   DROP COLUMN IF EXISTS `emoji`,
+--   DROP COLUMN IF EXISTS `accent`,
+--   DROP COLUMN IF EXISTS `gradient`,
+--   DROP COLUMN IF EXISTS `coming_soon`,
+--   DROP COLUMN IF EXISTS `is_dark_special`,
+--   DROP COLUMN IF EXISTS `badge`,
+--   DROP COLUMN IF EXISTS `likes_count`,
+--   DROP COLUMN IF EXISTS `review_count`,
+--   DROP COLUMN IF EXISTS `rating`,
+--   DROP COLUMN IF EXISTS `discount_pct`,
+--   DROP COLUMN IF EXISTS `mrp_inr`,
+--   DROP COLUMN IF EXISTS `tagline`,
+--   DROP COLUMN IF EXISTS `category_label`;

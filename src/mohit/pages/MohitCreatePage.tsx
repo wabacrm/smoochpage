@@ -30,7 +30,7 @@ import {
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
-import { getMohitProduct } from '../data/catalog';
+import { getMohitProduct, useCatalog } from '../data/catalog';
 import '../mohit.css';
 
 const HISTORY_KEY = 'ptrexx_card_history_v1';
@@ -49,7 +49,8 @@ const HEARD_FROM = [
 export const MohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const product = getMohitProduct(slug);
+  const { products } = useCatalog();
+  const product = getMohitProduct(slug, products);
   const tpl = getTemplateByKey(product.templateKey);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -182,8 +183,13 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
+  const requiresPro =
+    (product.isPro ?? product.price > 0) ||
+    Boolean(passcode.trim()) ||
+    Boolean(photoDataUrl);
+
   const handleSharePublish = () => {
-    if (product.price > 0 && !entitlements.is_pro) {
+    if (requiresPro && !entitlements.is_pro) {
       setCheckoutOpen(true);
       return;
     }
@@ -588,9 +594,9 @@ export const MohitCreatePage: React.FC = () => {
           <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
             {publishing
               ? 'Publishing...'
-              : product.price === 0 || entitlements.is_pro
+              : !requiresPro || entitlements.is_pro
               ? 'Share this →'
-              : `Unlock & Share (₹${product.price}) →`}
+              : `Unlock & Share (₹${product.price || 49}) →`}
           </button>
         </div>
       )}
