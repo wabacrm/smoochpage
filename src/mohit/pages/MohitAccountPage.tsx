@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Copy, ExternalLink, LogOut, Sparkles } from 'lucide-react';
+import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { getProLicense } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
@@ -123,6 +124,8 @@ export const MohitAccountPage: React.FC = () => {
             ))}
           </div>
         )}
+
+        <MohitFooter />
       </div>
     </div>
   );

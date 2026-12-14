@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Star } from 'lucide-react';
+import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_PRODUCTS } from '../data/catalog';
 import '../mohit.css';
@@ -217,16 +218,8 @@ export const MohitHomePage: React.FC = () => {
           })}
         </div>
 
-        {/* 5. Minimal Editorial Footer */}
-        <footer className="m-footer">
-          <span>© {new Date().getFullYear()} SmoochPage · Make every moment unforgettable.</span>
-          <div className="m-footer-links">
-            <Link to="/mohit/templates">All Templates</Link>
-            <Link to="/mohit/account">My Account</Link>
-            <Link to="/mohit/auth">Sign in</Link>
-            <Link to="/">Classic Studio (/)</Link>
-          </div>
-        </footer>
+        {/* 5. Universal Editorial Footer */}
+        <MohitFooter />
       </div>
 
       {/* Live Social Proof Toast */}

@@ -1,12 +1,25 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Search, X } from 'lucide-react';
+import {
+  Cake,
+  ChevronRight,
+  HelpCircle,
+  Heart,
+  Info,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Search,
+  User,
+  X,
+} from 'lucide-react';
 import { MOHIT_PRODUCTS } from '../data/catalog';
 import { MohitAuthModal } from './MohitAuthModal';
 
 export const MohitNavbar: React.FC = () => {
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [user, setUser] = useState<{ name: string; email: string } | null>(() => {
@@ -25,6 +38,7 @@ export const MohitNavbar: React.FC = () => {
         setSearchOpen((v) => !v);
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
+        setDrawerOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -39,39 +53,64 @@ export const MohitNavbar: React.FC = () => {
     );
   }, [query]);
 
+  const handleSignOut = () => {
+    localStorage.removeItem('mohit_user_v1');
+    setUser(null);
+    setDrawerOpen(false);
+  };
+
   return (
     <>
       <div className="m-nav-wrap">
         <header className="m-nav">
+          {/* Mobile Left: Hamburger Menu */}
+          <button
+            type="button"
+            className="m-hamburger-btn"
+            aria-label="Open navigation menu"
+            onClick={() => setDrawerOpen(true)}
+          >
+            <Menu size={21} strokeWidth={1.9} />
+          </button>
+
+          {/* Brand (Centered on mobile, Left on desktop) */}
           <Link to="/mohit" className="m-brand">
             <span className="m-brand-icon">sp.</span>
             <span className="m-brand-word">smoochpage</span>
           </Link>
 
+          {/* Desktop Center Tabs */}
+          <nav className="m-desktop-tabs" aria-label="Primary navigation">
+            <Link to="/mohit/templates">Templates</Link>
+            <Link to="/mohit/templates?category=birthday">Birthdays</Link>
+            <Link to="/mohit/templates?category=romance">Love</Link>
+            <Link to="/pricing">Pricing</Link>
+            <Link to="/contact">Help</Link>
+          </nav>
+
+          {/* Right Actions: Search + Profile/Sign-in */}
           <div className="m-nav-right">
             <button
               type="button"
               className="m-search-pill"
+              aria-label="Search templates"
               onClick={() => setSearchOpen(true)}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                <Search size={14} />
-                <span className="m-search-text">Search templates…</span>
+                <Search size={15} />
+                <span className="m-search-text">Search…</span>
               </span>
               <span className="m-kbd">⌘K</span>
             </button>
 
-            <Link to="/mohit/templates" className="m-nav-link hide-sm">
-              Templates
-            </Link>
-
             {user ? (
               <Link
                 to="/mohit/account"
-                className="m-signin-pill"
-                style={{ display: 'inline-flex', alignItems: 'center', textDecoration: 'none' }}
+                className="m-profile-avatar-btn"
+                title={`${user.name} — My Account`}
+                aria-label="My Profile"
               >
-                {user.name} · Account
+                <span>{user.name.slice(0, 1).toUpperCase()}</span>
               </Link>
             ) : (
               <button
@@ -85,6 +124,106 @@ export const MohitNavbar: React.FC = () => {
           </div>
         </header>
       </div>
+
+      {/* Mobile Slide-Out Drawer */}
+      {drawerOpen && (
+        <div className="m-drawer-backdrop" onClick={() => setDrawerOpen(false)}>
+          <aside className="m-drawer-panel" onClick={(e) => e.stopPropagation()}>
+            <div className="m-drawer-head">
+              <Link to="/mohit" className="m-brand" onClick={() => setDrawerOpen(false)}>
+                <span className="m-brand-icon">sp.</span>
+                <span className="m-brand-word">smoochpage</span>
+              </Link>
+              <button
+                type="button"
+                className="m-drawer-close"
+                aria-label="Close menu"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            {user ? (
+              <Link
+                to="/mohit/account"
+                className="m-drawer-profile-card"
+                onClick={() => setDrawerOpen(false)}
+              >
+                <div className="m-profile-avatar-btn large">
+                  <span>{user.name.slice(0, 1).toUpperCase()}</span>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <strong>{user.name}</strong>
+                  <span>My surprises &amp; profile</span>
+                </div>
+                <ChevronRight size={16} color="#9E858E" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                className="m-drawer-profile-card"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  setAuthOpen(true);
+                }}
+              >
+                <div className="m-profile-avatar-btn large">
+                  <User size={16} />
+                </div>
+                <div style={{ flex: 1, textAlign: 'left' }}>
+                  <strong>Sign in / Sign up</strong>
+                  <span>Save drafts &amp; Pro passes</span>
+                </div>
+                <ChevronRight size={16} color="#9E858E" />
+              </button>
+            )}
+
+            <div className="m-drawer-nav-list">
+              <Link to="/mohit/templates" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+                <span className="m-drawer-ico pink"><LayoutGrid size={17} /></span>
+                <div>
+                  <strong>All templates</strong>
+                  <span>Browse every design</span>
+                </div>
+                <ChevronRight size={15} color="#A1A1AA" />
+              </Link>
+
+              <Link to="/mohit/templates?category=birthday" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+                <span className="m-drawer-ico amber"><Cake size={17} /></span>
+                <div>
+                  <strong>Birthdays</strong>
+                  <span>Make their day special</span>
+                </div>
+                <ChevronRight size={15} color="#A1A1AA" />
+              </Link>
+
+              <Link to="/mohit/templates?category=romance" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+                <span className="m-drawer-ico violet"><Heart size={17} /></span>
+                <div>
+                  <strong>Love &amp; Proposals</strong>
+                  <span>Beautiful surprises to share</span>
+                </div>
+                <ChevronRight size={15} color="#A1A1AA" />
+              </Link>
+            </div>
+
+            <div className="m-drawer-footer-links">
+              <Link to="/contact" onClick={() => setDrawerOpen(false)}>
+                <HelpCircle size={16} /> <span>Help &amp; FAQ</span>
+              </Link>
+              <Link to="/about" onClick={() => setDrawerOpen(false)}>
+                <Info size={16} /> <span>About us</span>
+              </Link>
+              {user && (
+                <button type="button" onClick={handleSignOut}>
+                  <LogOut size={16} /> <span>Sign out</span>
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       {/* Cmd+K Search Modal */}
       {searchOpen && (
@@ -155,7 +294,7 @@ export const MohitNavbar: React.FC = () => {
                       <div style={{ fontWeight: 700, fontSize: 13.5 }}>{item.title}</div>
                       <div style={{ fontSize: 11.5, color: '#6B555D' }}>{item.categoryLabel}</div>
                     </div>
-                    <div style={{ fontWeight: 700, fontSize: 13, color: '#C8385A' }}>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: '#C8385A', fontFamily: 'var(--m-font-sans)' }}>
                       {item.price === 0 ? 'Free' : `₹${item.price}`}
                     </div>
                   </button>

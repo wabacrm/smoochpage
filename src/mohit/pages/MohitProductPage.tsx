@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { trackEvent } from '../../utils/analytics';
+import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct, MOHIT_PRODUCTS, type MohitReview } from '../data/catalog';
 import '../mohit.css';
@@ -197,13 +198,7 @@ export const MohitProductPage: React.FC = () => {
             </div>
           </section>
 
-          <footer className="m-footer">
-            <span>© {new Date().getFullYear()} SmoochPage · LOVEFLIX Edition</span>
-            <div className="m-footer-links">
-              <Link to="/mohit">Home</Link>
-              <Link to="/mohit/templates">All Templates</Link>
-            </div>
-          </footer>
+          <MohitFooter />
         </div>
 
         {/* Sticky Mobile Bottom CTA */}
@@ -621,14 +616,7 @@ export const MohitProductPage: React.FC = () => {
           </div>
         </section>
 
-        <footer className="m-footer">
-          <span>© {new Date().getFullYear()} SmoochPage · smoochpage.store</span>
-          <div className="m-footer-links">
-            <Link to="/mohit">Home</Link>
-            <Link to="/mohit/templates">Templates</Link>
-            <Link to="/">Classic Studio (/)</Link>
-          </div>
-        </footer>
+        <MohitFooter />
       </div>
 
       {/* Sticky Bottom Bar for Mobile */}

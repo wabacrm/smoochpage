@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
+import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_CATEGORIES, MOHIT_PRODUCTS, type MohitCategory } from '../data/catalog';
 import '../mohit.css';
@@ -168,13 +169,7 @@ export const MohitTemplatesPage: React.FC = () => {
           </div>
         </div>
 
-        <footer className="m-footer">
-          <span>© {new Date().getFullYear()} SmoochPage · smoochpage.store</span>
-          <div className="m-footer-links">
-            <Link to="/mohit">Home</Link>
-            <Link to="/">Classic Studio (/)</Link>
-          </div>
-        </footer>
+        <MohitFooter />
       </div>
     </div>
   );
