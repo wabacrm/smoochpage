@@ -16,7 +16,9 @@ import {
   Sparkles,
   Star,
 } from 'lucide-react';
+import { PageSkeleton } from '../../components/PageSkeleton';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
+import { usePageReady } from '../../hooks/usePageReady';
 import { trackEvent } from '../../utils/analytics';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
@@ -24,6 +26,7 @@ import { getMohitProduct, MOHIT_PRODUCTS, type MohitReview } from '../data/catal
 import '../mohit.css';
 
 export const MohitProductPage: React.FC = () => {
+  const ready = usePageReady(220);
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const product = getMohitProduct(slug);
@@ -151,6 +154,8 @@ export const MohitProductPage: React.FC = () => {
 
   const allReviews = [...liveReviews, ...product.reviews];
 
+  if (!ready) return <PageSkeleton variant="product" />;
+
   const ratingBars = [
     { stars: 5, pct: 88 },
     { stars: 4, pct: 9 },
@@ -243,7 +248,7 @@ export const MohitProductPage: React.FC = () => {
   }
 
   return (
-    <div className="mohit-root">
+    <div className="mohit-root m-fade-in">
       <div className="mohit-container m-has-sticky-bar">
         <MohitNavbar />
 

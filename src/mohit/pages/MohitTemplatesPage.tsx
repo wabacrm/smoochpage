@@ -1,12 +1,15 @@
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import { usePageReady } from '../../hooks/usePageReady';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_CATEGORIES, MOHIT_PRODUCTS, type MohitCategory } from '../data/catalog';
 import '../mohit.css';
 
 export const MohitTemplatesPage: React.FC = () => {
+  const ready = usePageReady(200);
   const [params, setParams] = useSearchParams();
   const initialCat = (params.get('category') as MohitCategory) || 'all';
   const [category, setCategory] = useState<MohitCategory>(initialCat);
@@ -24,6 +27,8 @@ export const MohitTemplatesPage: React.FC = () => {
     });
   }, [category, query]);
 
+  if (!ready) return <PageSkeleton variant="catalog" />;
+
   const handleSelectCat = (cat: MohitCategory) => {
     setCategory(cat);
     if (cat === 'all') {
@@ -35,7 +40,7 @@ export const MohitTemplatesPage: React.FC = () => {
   };
 
   return (
-    <div className="mohit-root">
+    <div className="mohit-root m-fade-in">
       <div className="mohit-container">
         <MohitNavbar />
 

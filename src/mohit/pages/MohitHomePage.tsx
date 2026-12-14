@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Star } from 'lucide-react';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import { usePageReady } from '../../hooks/usePageReady';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_PRODUCTS } from '../data/catalog';
@@ -66,6 +68,7 @@ const SOCIAL_PROOFS = [
 ];
 
 export const MohitHomePage: React.FC = () => {
+  const ready = usePageReady(220);
   const [slide, setSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [proofIdx, setProofIdx] = useState(0);
@@ -83,8 +86,10 @@ export const MohitHomePage: React.FC = () => {
     };
   }, []);
 
+  if (!ready) return <PageSkeleton variant="home" />;
+
   return (
-    <div className="mohit-root">
+    <div className="mohit-root m-fade-in">
       <div className="mohit-container">
         <MohitNavbar />
 
