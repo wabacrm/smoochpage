@@ -157,6 +157,24 @@ CREATE TABLE subscription_discount_reservations (
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL
 );
+CREATE TABLE payment_reconciliations (
+  id VARCHAR(32) PRIMARY KEY,
+  order_id VARCHAR(64) NOT NULL UNIQUE,
+  payment_id VARCHAR(64) NOT NULL UNIQUE,
+  user_id VARCHAR(32) NOT NULL,
+  amount_paise INTEGER NOT NULL,
+  currency VARCHAR(10) NOT NULL DEFAULT 'INR',
+  reason VARCHAR(120) NOT NULL,
+  status VARCHAR(32) NOT NULL DEFAULT 'reconciliation_required',
+  refund_reference VARCHAR(64) NOT NULL UNIQUE,
+  provider_refund_id VARCHAR(64) NULL,
+  refunded_amount_paise INTEGER NULL,
+  attempt_count INTEGER NOT NULL DEFAULT 0,
+  last_error VARCHAR(255) NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  resolved_at INTEGER NULL
+);
 CREATE TABLE cards (
   id VARCHAR(16) PRIMARY KEY,
   user_id VARCHAR(32) NULL,

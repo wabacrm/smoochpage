@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
+require_once __DIR__ . '/lib/payments.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -171,6 +172,18 @@ if ($action === 'stats') {
         $subscriptionPlans = [];
     }
 
+    $reconciliations = [];
+    try {
+        $reconciliations = $pdo->query(
+            'SELECT id, order_id, payment_id, user_id, amount_paise, currency, reason, status, refund_reference, provider_refund_id, refunded_amount_paise, attempt_count, last_error, created_at, updated_at, resolved_at
+             FROM payment_reconciliations
+             ORDER BY updated_at DESC
+             LIMIT 50'
+        )->fetchAll();
+    } catch (Throwable $e) {
+        $reconciliations = [];
+    }
+
     $coupons = $pdo->query(
         'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active FROM coupons ORDER BY created_at DESC LIMIT 100'
     )->fetchAll();
@@ -196,6 +209,7 @@ if ($action === 'stats') {
         'recent_orders' => $recentOrders,
         'templates' => $templates,
         'subscription_plans' => $subscriptionPlans,
+        'reconciliations' => $reconciliations,
         'coupons' => $coupons,
         'feedbacks' => $feedbacks,
         'email_logs' => $emailLogs,
@@ -347,6 +361,20 @@ if ($action === 'save_subscription_plan') {
         'is_active' => $isActive,
     ]);
     jsonSuccess(['plan_code' => $planCode]);
+}
+
+if ($action === 'retry_reconciliation') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(8192);
+    $recId = sanitizeStringInput($body['id'] ?? $body['order_id'] ?? '', 64);
+    if ($recId === '') {
+        jsonError(400, 'Reconciliation ID or order ID is required', 'invalid_reconciliation_id');
+    }
+    $result = executeReconciliationRefund($pdo, $recId);
+    recordAdminAuditLog($pdo, $admin['id'], 'retry_reconciliation', 'payment_reconciliation', $recId, [
+        'status' => $result['status'] ?? 'unknown',
+    ]);
+    jsonSuccess($result);
 }
 
 if ($action === 'delete_coupon') {

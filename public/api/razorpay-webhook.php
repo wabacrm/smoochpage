@@ -31,6 +31,14 @@ $eventId = $eventIdHeader !== '' ? $eventIdHeader : null;
 $paymentEntity = is_array($event) ? ($event['payload']['payment']['entity'] ?? []) : [];
 $orderEntity = is_array($event) ? ($event['payload']['order']['entity'] ?? []) : [];
 $refundEntity = is_array($event) ? ($event['payload']['refund']['entity'] ?? []) : [];
+$subscriptionEntity = is_array($event) ? ($event['payload']['subscription']['entity'] ?? []) : [];
+
+$provStart = (isset($subscriptionEntity['current_start']) && is_int($subscriptionEntity['current_start']) && $subscriptionEntity['current_start'] > 0)
+    ? $subscriptionEntity['current_start']
+    : null;
+$provEnd = (isset($subscriptionEntity['current_end']) && is_int($subscriptionEntity['current_end']) && $subscriptionEntity['current_end'] > 0)
+    ? $subscriptionEntity['current_end']
+    : null;
 
 $orderId = sanitizeStringInput($paymentEntity['order_id'] ?? $orderEntity['id'] ?? '', 64);
 $paymentId = sanitizeStringInput($paymentEntity['id'] ?? $refundEntity['payment_id'] ?? '', 64);
@@ -92,8 +100,24 @@ try {
         if ($orderId !== '' && preg_match('/^order_[A-Za-z0-9]+$/', $orderId) === 1 && $paymentId !== '') {
             $paidAmount = isset($paymentEntity['amount']) ? (int)$paymentEntity['amount'] : null;
             $paidCurrency = sanitizeStringInput($paymentEntity['currency'] ?? 'INR', 10) ?: 'INR';
-            fulfillPaidOrder($pdo, $orderId, $paymentId, null, $paidAmount, $paidCurrency, null);
-            $processedStatus = 'processed';
+            try {
+                fulfillPaidOrder($pdo, $orderId, $paymentId, null, $paidAmount, $paidCurrency, null, $provStart, $provEnd);
+                $processedStatus = 'processed';
+            } catch (PaymentException $e) {
+                if ($e->errorCode === 'discount_reservation_invalid') {
+                    // Captured payment conflicted with expired reservation: durable reconciliation row is persisted; initiate safe refund
+                    $rfRes = executeReconciliationRefund($pdo, $orderId);
+                    $processedStatus = !empty($rfRes['ok']) ? 'processed' : 'reconciliation_recorded';
+                    $pdo->prepare('UPDATE payment_webhook_logs SET processed_status = ? WHERE id = ?')
+                        ->execute([$processedStatus, $logId]);
+                    jsonSuccess([
+                        'status' => $processedStatus,
+                        'reconciliation_required' => true,
+                        'refund_status' => $rfRes['status'] ?? 'refund_failed',
+                    ]);
+                }
+                throw $e;
+            }
         }
     } elseif ($eventType === 'payment.failed') {
         if ($orderId !== '' && preg_match('/^order_[A-Za-z0-9]+$/', $orderId) === 1) {

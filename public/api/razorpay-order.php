@@ -80,74 +80,22 @@ if ($orderId === '' || preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
 
 $resolvedSlug = $pricing['template_slug'] ?? ($templateSlug !== '' ? $templateSlug : null);
 $now = time();
-$pdo->beginTransaction();
 try {
-    $stmt = $pdo->prepare(
-        'INSERT INTO orders (
-            order_id, user_id, user_email, plan, order_type, template_slug,
-            original_amount_paise, subscription_id, subscription_plan_code, subscription_discount_paise,
-            coupon_code, discount_paise, discount_source, amount_paise, currency, receipt, status, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([
+    persistOrderWithReservation(
+        $pdo,
         $orderId,
-        $user['id'],
-        $user['email'],
-        $pricing['plan'],
-        $pricing['order_type'],
+        (string)$user['id'],
+        (string)$user['email'],
+        $pricing,
         $resolvedSlug,
-        $pricing['original_amount_paise'],
-        $pricing['subscription_id'],
-        $pricing['subscription_plan_code'],
-        $pricing['subscription_discount_paise'],
-        $pricing['coupon_code'],
-        $pricing['discount_paise'],
-        $pricing['discount_source'],
-        $amountPaise,
-        'INR',
         $receipt,
-        'created',
-        $now,
-    ]);
-
-    if (!empty($pricing['subscription_id']) && (int)$pricing['subscription_discount_paise'] > 0) {
-        $reservedOk = reserveSubscriptionDiscountForOrder(
-            $pdo,
-            $orderId,
-            (string)$pricing['subscription_id'],
-            (string)$user['id'],
-            (int)$pricing['subscription_discount_paise'],
-            $now
-        );
-        if (!$reservedOk) {
-            $pdo->rollBack();
-            jsonError(409, 'Your subscription discount quota was reserved by another checkout session. Please retry.', 'discount_quota_exhausted');
-        }
-    }
-    $pdo->commit();
+        $now
+    );
+} catch (PaymentException $e) {
+    jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
 } catch (Throwable $e) {
-    if ($pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
-    // Graceful fallback if new Module 1 columns are not yet migrated
-    $stmt = $pdo->prepare(
-        'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    $stmt->execute([
-        $orderId,
-        $user['id'],
-        $user['email'],
-        $pricing['plan'],
-        $resolvedSlug,
-        $pricing['coupon_code'],
-        $pricing['discount_paise'],
-        $amountPaise,
-        'INR',
-        $receipt,
-        'created',
-        $now,
-    ]);
+    logApiError('razorpay_order_persist_failed', $e, ['order_id' => $orderId, 'user_id' => $user['id']]);
+    jsonError(500, 'Failed to save payment order cleanly', 'order_persist_failed');
 }
 
 jsonSuccess([

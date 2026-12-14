@@ -268,9 +268,47 @@ CREATE TABLE IF NOT EXISTS `subscription_discount_reservations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ----------------------------------------------------------------------------
+-- 6c. Captured-Payment Financial Reconciliation (`payment_reconciliations`)
+--     Durable state machine when a captured payment cannot be fulfilled.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `payment_reconciliations` (
+  `id` VARCHAR(32) NOT NULL,
+  `order_id` VARCHAR(64) NOT NULL,
+  `payment_id` VARCHAR(64) NOT NULL,
+  `user_id` VARCHAR(32) NOT NULL,
+  `amount_paise` INT UNSIGNED NOT NULL,
+  `currency` VARCHAR(10) NOT NULL DEFAULT 'INR',
+  `reason` VARCHAR(120) NOT NULL,
+  `status` ENUM('reconciliation_required', 'refund_pending', 'refund_processing', 'refunded', 'refund_failed', 'resolved') NOT NULL DEFAULT 'reconciliation_required',
+  `refund_reference` VARCHAR(64) NOT NULL,
+  `provider_refund_id` VARCHAR(64) NULL,
+  `refunded_amount_paise` INT UNSIGNED NULL,
+  `attempt_count` INT UNSIGNED NOT NULL DEFAULT 0,
+  `last_error` VARCHAR(255) NULL,
+  `created_at` INT UNSIGNED NOT NULL,
+  `updated_at` INT UNSIGNED NOT NULL,
+  `resolved_at` INT UNSIGNED NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_prec_order` (`order_id`),
+  UNIQUE KEY `uniq_prec_payment` (`payment_id`),
+  UNIQUE KEY `uniq_prec_refund_ref` (`refund_reference`),
+  KEY `idx_prec_status_updated` (`status`, `updated_at`),
+  KEY `idx_prec_user` (`user_id`),
+  CONSTRAINT `fk_prec_order`
+    FOREIGN KEY (`order_id`) REFERENCES `orders` (`order_id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT `fk_prec_user`
+    FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+    ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ----------------------------------------------------------------------------
 -- 7. Additive columns on `orders` and `cards` (preserve all existing rows)
+--    NOTE: `ADD COLUMN IF NOT EXISTS` works on Hostinger MariaDB 10.x; if using
+--          strict MySQL 8.0 without IF NOT EXISTS support, omit `IF NOT EXISTS`.
 -- ----------------------------------------------------------------------------
 ALTER TABLE `orders`
+  MODIFY COLUMN `status` ENUM('created', 'paid', 'failed', 'refunded', 'reconciliation_required') NOT NULL DEFAULT 'created',
   ADD COLUMN IF NOT EXISTS `order_type` ENUM('legacy_plan', 'template', 'subscription') NOT NULL DEFAULT 'legacy_plan' AFTER `plan`,
   ADD COLUMN IF NOT EXISTS `original_amount_paise` INT UNSIGNED NULL AFTER `template_slug`,
   ADD COLUMN IF NOT EXISTS `subscription_id` VARCHAR(32) NULL AFTER `original_amount_paise`,
@@ -292,6 +330,7 @@ ALTER TABLE `cards`
 --   DROP COLUMN IF EXISTS `subscription_id`,
 --   DROP COLUMN IF EXISTS `original_amount_paise`,
 --   DROP COLUMN IF EXISTS `order_type`;
+-- DROP TABLE IF EXISTS `payment_reconciliations`;
 -- DROP TABLE IF EXISTS `subscription_discount_reservations`;
 -- DROP TABLE IF EXISTS `subscriptions`;
 -- DROP TABLE IF EXISTS `template_entitlements`;

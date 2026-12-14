@@ -426,6 +426,22 @@ function fulfillPaidOrder(
             }
         }
 
+        // If captured payment was already queued for financial reconciliation, remain idempotent
+        if (in_array((string)($order['status'] ?? ''), ['reconciliation_required'], true)) {
+            if ($startedTx) {
+                $pdo->commit();
+            }
+            return [
+                'already_fulfilled' => true,
+                'reconciliation_required' => true,
+                'order_id' => $orderId,
+                'payment_id' => (string)($order['payment_id'] ?: $paymentId),
+                'plan' => $plan,
+                'order_type' => $orderType,
+                'purchase_id' => '',
+            ];
+        }
+
         // Check idempotency across the 3 fulfillment tables
         if ($orderType === 'template') {
             $teStmt = $pdo->prepare("SELECT id FROM template_entitlements WHERE order_id = ? LIMIT 1{$forUpdate}");
@@ -544,8 +560,13 @@ function fulfillPaidOrder(
                 $resValid = $resRow === null || in_array((string)$resRow['status'], ['reserved', 'consumed'], true);
 
                 if (!$quotaValid || !$resValid) {
-                    $pdo->prepare("UPDATE orders SET status = 'failed', payment_id = ?, failure_reason = ? WHERE order_id = ?")
-                        ->execute([$paymentId, 'discount_reservation_invalid_quota_exceeded', $orderId]);
+                    $rec = recordCapturedPaymentReconciliation(
+                        $pdo,
+                        $order,
+                        $paymentId,
+                        'discount_reservation_invalid_quota_exceeded',
+                        $now
+                    );
                     if ($resRow && (string)$resRow['status'] === 'reserved') {
                         $pdo->prepare("UPDATE subscription_discount_reservations SET status = 'expired', updated_at = ? WHERE order_id = ?")
                             ->execute([$now, $orderId]);
@@ -554,7 +575,7 @@ function fulfillPaidOrder(
                         $pdo->commit();
                     }
                     throw new PaymentException(
-                        'Discount reservation expired or monthly quota/cap exceeded. Payment requires refund.',
+                        'Discount reservation expired or monthly quota/cap exceeded. Captured payment recorded for refund reconciliation (' . $rec['id'] . ').',
                         409,
                         'discount_reservation_invalid'
                     );
@@ -601,16 +622,30 @@ function fulfillPaidOrder(
                 'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
             )->execute(['paid', $paymentId, $signature, $now, $orderId]);
 
-            // Expire prior active subscription cycles cleanly; unused redemptions/cap never roll over
-            $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'")
-                ->execute([$now, $userId]);
-
             $cycle = computeAuthoritativeBillingCycle($now, $providerCycleStart, $providerCycleEnd);
+
+            // Out-of-order safety: never overwrite a newer active billing cycle with an older webhook cycle
+            $newerStmt = $pdo->prepare(
+                "SELECT id, cycle_start FROM subscriptions
+                 WHERE user_id = ? AND status = 'active'
+                 ORDER BY cycle_start DESC LIMIT 1{$forUpdate}"
+            );
+            $newerStmt->execute([$userId]);
+            $currentActive = $newerStmt->fetch();
+            $isOutOfOrderOlder = $currentActive && (int)$currentActive['cycle_start'] > $cycle['cycle_start'];
+
+            if (!$isOutOfOrderOlder) {
+                // Expire prior active subscription cycles cleanly; unused redemptions/cap never roll over
+                $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE user_id = ? AND status = 'active'")
+                    ->execute([$now, $userId]);
+            }
+
+            $newSubStatus = $isOutOfOrderOlder ? 'expired' : 'active';
             $purchaseId = 'sub_' . substr(bin2hex(random_bytes(5)), 0, 10);
             $pdo->prepare(
                 "INSERT INTO subscriptions (id, user_id, plan_code, order_id, payment_id, status, discount_percent, monthly_redemption_limit, redemptions_used, monthly_discount_cap_paise, discount_used_paise, cycle_start, cycle_end, cancelled_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, 'active', ?, ?, 0, ?, 0, ?, ?, NULL, ?, ?)"
-            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $discountPct, $redemptionLimit, $capPaise, $cycle['cycle_start'], $cycle['cycle_end'], $now, $now]);
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, ?, NULL, ?, ?)"
+            )->execute([$purchaseId, $userId, $plan, $orderId, $paymentId, $newSubStatus, $discountPct, $redemptionLimit, $capPaise, $cycle['cycle_start'], $cycle['cycle_end'], $now, $now]);
         } else {
             $pdo->prepare(
                 'UPDATE orders SET status = ?, payment_id = ?, razorpay_signature = COALESCE(?, razorpay_signature), paid_at = ? WHERE order_id = ?'
@@ -695,12 +730,363 @@ function fulfillPaidOrder(
 }
 
 function computeAuthoritativeBillingCycle(int $now, ?int $providerStart = null, ?int $providerEnd = null): array {
-    if ($providerStart !== null && $providerEnd !== null && $providerEnd > $providerStart) {
+    if ($providerStart !== null && $providerEnd !== null && $providerStart > 0 && $providerEnd > $providerStart) {
         return ['cycle_start' => $providerStart, 'cycle_end' => $providerEnd];
     }
-    $dtStart = (new DateTimeImmutable('@' . $now))->setTimezone(new DateTimeZone('UTC'));
-    $dtEnd = $dtStart->modify('+1 month');
+    $utc = new DateTimeZone('UTC');
+    $dtStart = (new DateTimeImmutable('@' . $now))->setTimezone($utc);
+    $year = (int)$dtStart->format('Y');
+    $month = (int)$dtStart->format('n');
+    $day = (int)$dtStart->format('j');
+    $timePart = $dtStart->format('H:i:s');
+
+    $nextMonth = $month === 12 ? 1 : $month + 1;
+    $nextYear = $month === 12 ? $year + 1 : $year;
+    $daysInNextMonth = (int)(new DateTimeImmutable(sprintf('%04d-%02d-01 00:00:00', $nextYear, $nextMonth), $utc))->format('t');
+    $clampedDay = min($day, $daysInNextMonth);
+
+    $dtEnd = new DateTimeImmutable(sprintf('%04d-%02d-%02d %s', $nextYear, $nextMonth, $clampedDay, $timePart), $utc);
     return ['cycle_start' => $dtStart->getTimestamp(), 'cycle_end' => $dtEnd->getTimestamp()];
+}
+
+function isMissingColumnError(Throwable $e): bool {
+    if (!($e instanceof PDOException)) {
+        return false;
+    }
+    $sqlState = (string)($e->errorInfo[0] ?? $e->getCode());
+    $msg = strtolower($e->getMessage());
+    return $sqlState === '42S22'
+        || str_contains($msg, 'no such column')
+        || str_contains($msg, 'has no column named')
+        || str_contains($msg, 'unknown column');
+}
+
+function persistOrderWithReservation(
+    PDO $pdo,
+    string $orderId,
+    string $userId,
+    string $userEmail,
+    array $pricing,
+    ?string $resolvedSlug,
+    string $receipt,
+    int $now
+): void {
+    $isDiscounted = !empty($pricing['subscription_id']) || (int)($pricing['subscription_discount_paise'] ?? 0) > 0;
+    $amountPaise = (int)$pricing['amount_paise'];
+
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare(
+            'INSERT INTO orders (
+                order_id, user_id, user_email, plan, order_type, template_slug,
+                original_amount_paise, subscription_id, subscription_plan_code, subscription_discount_paise,
+                coupon_code, discount_paise, discount_source, amount_paise, currency, receipt, status, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        $stmt->execute([
+            $orderId,
+            $userId,
+            $userEmail,
+            $pricing['plan'],
+            $pricing['order_type'],
+            $resolvedSlug,
+            $pricing['original_amount_paise'],
+            $pricing['subscription_id'],
+            $pricing['subscription_plan_code'],
+            $pricing['subscription_discount_paise'],
+            $pricing['coupon_code'],
+            $pricing['discount_paise'],
+            $pricing['discount_source'],
+            $amountPaise,
+            'INR',
+            $receipt,
+            'created',
+            $now,
+        ]);
+
+        if ($isDiscounted) {
+            $reservedOk = reserveSubscriptionDiscountForOrder(
+                $pdo,
+                $orderId,
+                (string)$pricing['subscription_id'],
+                $userId,
+                (int)$pricing['subscription_discount_paise'],
+                $now
+            );
+            if (!$reservedOk) {
+                $pdo->rollBack();
+                throw new PaymentException(
+                    'Your subscription discount quota was reserved by another checkout session. Please retry.',
+                    409,
+                    'discount_quota_exhausted'
+                );
+            }
+        }
+
+        $pdo->commit();
+    } catch (PaymentException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        // Fail closed: discounted orders NEVER fall back; non-discounted fall back ONLY for missing-column schema lag
+        if (!$isDiscounted && isMissingColumnError($e)) {
+            $pdo->beginTransaction();
+            try {
+                $stmt = $pdo->prepare(
+                    'INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, receipt, status, created_at)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                );
+                $stmt->execute([
+                    $orderId,
+                    $userId,
+                    $userEmail,
+                    $pricing['plan'],
+                    $resolvedSlug,
+                    $pricing['coupon_code'],
+                    $pricing['discount_paise'],
+                    $amountPaise,
+                    'INR',
+                    $receipt,
+                    'created',
+                    $now,
+                ]);
+                $pdo->commit();
+                return;
+            } catch (Throwable $legacyErr) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                throw new PaymentException('Failed to persist payment order', 500, 'order_persist_failed');
+            }
+        }
+        throw new PaymentException('Failed to persist payment order cleanly', 500, 'order_persist_failed');
+    }
+}
+
+function recordCapturedPaymentReconciliation(
+    PDO $pdo,
+    array $order,
+    string $paymentId,
+    string $reason,
+    ?int $now = null
+): array {
+    $nowTs = $now ?? time();
+    $orderId = (string)$order['order_id'];
+    $userId = (string)($order['user_id'] ?? '');
+    $amountPaise = (int)($order['amount_paise'] ?? 0);
+    $currency = (string)($order['currency'] ?? 'INR');
+    $refundRef = 'rec_rf_' . substr(hash('sha256', $paymentId . '|' . $orderId), 0, 24);
+
+    $pdo->prepare("UPDATE orders SET status = 'reconciliation_required', payment_id = ?, failure_reason = ? WHERE order_id = ?")
+        ->execute([$paymentId, $reason, $orderId]);
+
+    $existing = $pdo->prepare('SELECT * FROM payment_reconciliations WHERE order_id = ? OR payment_id = ? LIMIT 1');
+    $existing->execute([$orderId, $paymentId]);
+    $row = $existing->fetch();
+    if ($row) {
+        return $row;
+    }
+
+    $recId = 'rec_' . substr(bin2hex(random_bytes(6)), 0, 12);
+    $pdo->prepare(
+        "INSERT INTO payment_reconciliations (
+            id, order_id, payment_id, user_id, amount_paise, currency, reason, status,
+            refund_reference, provider_refund_id, refunded_amount_paise, attempt_count, last_error, created_at, updated_at, resolved_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, 'refund_pending', ?, NULL, NULL, 0, NULL, ?, ?, NULL)"
+    )->execute([$recId, $orderId, $paymentId, $userId, $amountPaise, $currency, $reason, $refundRef, $nowTs, $nowTs]);
+
+    $stmt = $pdo->prepare('SELECT * FROM payment_reconciliations WHERE id = ? LIMIT 1');
+    $stmt->execute([$recId]);
+    return $stmt->fetch() ?: ['id' => $recId, 'order_id' => $orderId, 'payment_id' => $paymentId, 'status' => 'refund_pending', 'refund_reference' => $refundRef];
+}
+
+function defaultRazorpayRefundClient(string $action, array $params): array {
+    $cfg = loadAppConfig();
+    $keyId = trim((string)($cfg['razorpay_key_id'] ?? ''));
+    $keySecret = trim((string)($cfg['razorpay_key_secret'] ?? ''));
+    if ($keyId === '' || $keySecret === '') {
+        throw new RuntimeException('Razorpay credentials missing for refund reconciliation');
+    }
+
+    $paymentId = (string)($params['payment_id'] ?? '');
+    if ($action === 'list_refunds') {
+        $ch = curl_init("https://api.razorpay.com/v1/payments/{$paymentId}/refunds");
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_USERPWD => $keyId . ':' . $keySecret,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if (!is_string($resp) || $code >= 400 || $code === 0) {
+            throw new RuntimeException("Razorpay list refunds failed ({$code}): {$err}");
+        }
+        $decoded = json_decode($resp, true);
+        return ['items' => is_array($decoded['items'] ?? null) ? $decoded['items'] : []];
+    }
+
+    if ($action === 'create_refund') {
+        $ch = curl_init("https://api.razorpay.com/v1/payments/{$paymentId}/refund");
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST => true,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_USERPWD => $keyId . ':' . $keySecret,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS => json_encode([
+                'amount' => (int)$params['amount_paise'],
+                'receipt' => (string)$params['refund_reference'],
+                'notes' => [
+                    'refund_reference' => (string)$params['refund_reference'],
+                    'order_id' => (string)$params['order_id'],
+                    'reason' => (string)($params['reason'] ?? 'reconciliation'),
+                ],
+            ]),
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if (!is_string($resp) || $code >= 400 || $code === 0) {
+            throw new RuntimeException("Razorpay refund failed ({$code}): {$err}");
+        }
+        $decoded = json_decode($resp, true);
+        if (!is_array($decoded) || empty($decoded['id'])) {
+            throw new RuntimeException('Invalid refund response from Razorpay');
+        }
+        return $decoded;
+    }
+
+    throw new InvalidArgumentException("Unsupported refund client action: {$action}");
+}
+
+function executeReconciliationRefund(
+    PDO $pdo,
+    string $reconciliationId,
+    ?callable $providerClient = null,
+    ?int $now = null
+): array {
+    $nowTs = $now ?? time();
+    $client = $providerClient ?? 'defaultRazorpayRefundClient';
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
+
+    // Phase 1: Atomically lock & mark refund_processing BEFORE external HTTP call
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT * FROM payment_reconciliations WHERE id = ? OR order_id = ? LIMIT 1{$forUpdate}");
+        $stmt->execute([$reconciliationId, $reconciliationId]);
+        $rec = $stmt->fetch();
+        if (!$rec) {
+            $pdo->rollBack();
+            return ['ok' => false, 'status' => 'not_found'];
+        }
+        $recId = (string)$rec['id'];
+        if (in_array((string)$rec['status'], ['refunded', 'resolved'], true)) {
+            $pdo->commit();
+            return [
+                'ok' => true,
+                'already_refunded' => true,
+                'status' => (string)$rec['status'],
+                'provider_refund_id' => $rec['provider_refund_id'],
+            ];
+        }
+
+        $pdo->prepare(
+            "UPDATE payment_reconciliations
+             SET status = 'refund_processing', attempt_count = attempt_count + 1, updated_at = ?
+             WHERE id = ?"
+        )->execute([$nowTs, $recId]);
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    // Phase 2: External provider reconciliation (check existing refunds first to avoid duplicates!)
+    try {
+        $existingList = $client('list_refunds', ['payment_id' => (string)$rec['payment_id']]);
+        $matchedRefund = null;
+        foreach (($existingList['items'] ?? []) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $notesRef = (string)($item['notes']['refund_reference'] ?? '');
+            $receiptRef = (string)($item['receipt'] ?? '');
+            $rfStatus = (string)($item['status'] ?? '');
+            if (
+                $notesRef === (string)$rec['refund_reference'] ||
+                $receiptRef === (string)$rec['refund_reference'] ||
+                in_array($rfStatus, ['processed', 'pending'], true)
+            ) {
+                $matchedRefund = $item;
+                break;
+            }
+        }
+
+        $refundResult = $matchedRefund ?? $client('create_refund', [
+            'payment_id' => (string)$rec['payment_id'],
+            'order_id' => (string)$rec['order_id'],
+            'amount_paise' => (int)$rec['amount_paise'],
+            'refund_reference' => (string)$rec['refund_reference'],
+            'reason' => (string)$rec['reason'],
+        ]);
+
+        $providerRefundId = (string)($refundResult['id'] ?? '');
+        $refundedAmount = (int)($refundResult['amount'] ?? $rec['amount_paise']);
+        $rfState = ((string)($refundResult['status'] ?? 'processed') === 'processed') ? 'refunded' : 'refund_pending';
+
+        $pdo->beginTransaction();
+        $pdo->prepare(
+            "UPDATE payment_reconciliations
+             SET status = ?, provider_refund_id = ?, refunded_amount_paise = ?, last_error = NULL,
+                 updated_at = ?, resolved_at = ?
+             WHERE id = ?"
+        )->execute([
+            $rfState,
+            $providerRefundId !== '' ? $providerRefundId : null,
+            $refundedAmount,
+            time(),
+            $rfState === 'refunded' ? time() : null,
+            (string)$rec['id'],
+        ]);
+        if ($rfState === 'refunded') {
+            $pdo->prepare("UPDATE orders SET status = 'refunded' WHERE order_id = ?")
+                ->execute([(string)$rec['order_id']]);
+        }
+        $pdo->commit();
+
+        return [
+            'ok' => true,
+            'already_refunded' => false,
+            'status' => $rfState,
+            'provider_refund_id' => $providerRefundId,
+            'adopted_existing' => $matchedRefund !== null,
+        ];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        $safeErr = mb_substr(preg_replace('/[\r\n]+/', ' ', $e->getMessage()) ?? 'Refund attempt failed', 0, 250, 'UTF-8');
+        $pdo->prepare("UPDATE payment_reconciliations SET status = 'refund_failed', last_error = ?, updated_at = ? WHERE id = ?")
+            ->execute([$safeErr, time(), (string)$rec['id']]);
+        return [
+            'ok' => false,
+            'status' => 'refund_failed',
+            'error' => $safeErr,
+        ];
+    }
 }
 
 function getReservedSubscriptionUsage(PDO $pdo, string $subscriptionId, ?int $now = null): array {
