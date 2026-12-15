@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  fetchCardFromServer,
-  saveCardAndBuildShareUrl,
-  unlockCardOnServer,
-} from '../src/utils/codec.ts';
-import { getFirebaseAuth } from '../src/lib/firebase.ts';
+import './support/ts-resolve.mjs';
+
+const { fetchCardFromServer, saveCardAndBuildShareUrl, unlockCardOnServer } = await import('../src/utils/codec.ts');
+const { getFirebaseAuth } = await import('../src/lib/firebase.ts');
 
 test('fetchCardFromServer keeps locked flag and never exposes private content before unlock', async () => {
   const originalFetch = globalThis.fetch;

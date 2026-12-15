@@ -94,7 +94,7 @@ const { startRazorpayCheckout, useEntitlements } = await import('../src/utils/pa
 function installFakeBrowser(razorpayFactory) {
   const prevWin = globalThis.window;
   globalThis.window = {
-    location: { hostname: '127.0.0.1', origin: 'http://127.0.0.1:4173', pathname: '/mohit/create/for-my-princess' },
+    location: { hostname: '127.0.0.1', origin: 'http://127.0.0.1:4173', pathname: '/create/for-my-princess' },
     Razorpay: razorpayFactory,
   };
   return () => {
