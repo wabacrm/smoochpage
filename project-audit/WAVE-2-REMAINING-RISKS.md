@@ -1,0 +1,30 @@
+# SmoochPage — Wave 2 Remaining Risks & Deferred Items
+
+- **Branch:** `fix/wave-2-customer-experience-mobile`
+- **Auto-Deploy Warning:** GitHub Actions workflow **`449419471` (`Deploy SmoochPage to Hostinger`) is currently `active`**. Merging the Wave 2 PR into `main` will immediately trigger a production deployment to `https://smoochpage.store`. **Do NOT merge until browser verification and owner review are complete.**
+
+---
+
+## 1. Wave 2 Immediate Verification Gap
+- **Mobile & Responsive Browser Verification (BLOCKED):** Browser subagent `3eb17c6a-d453-441d-abd2-11834f40582f` (`Model: "flash"`) hit `RESOURCE_EXHAUSTED (code 429)` on `http://127.0.0.1:4174/` and returned no `BROWSER_HOST_FACTS`. Until retried and host-verified, `320×640`, `375×812`, `768×1024`, and `1280×800` visual overflow and layout fixes (`/`, `/mohit`, `/mohit/templates/for-my-princess`, `/nonexistent/test-404`, `/contact`) remain **code-verified + unit-tested only**.
+
+## 2. Carried-Over Wave 1 Pre-Production / Operator Checks
+- **`FE-006` (Live MariaDB 12.3.4 coupon sync):** Not yet executed against an isolated secondary Hostinger MariaDB database (local Homebrew `mysql 9.5.0_3` is broken on missing `libabsl_base.2508.0.0.dylib`; no Docker/Podman/MariaDB locally).
+- **`FE-014` (Real Razorpay Test Mode receipt E2E):** Unit-tested locally (`3/3` lifecycle checks), not yet re-run through real Razorpay Test Mode checkout on staging/production after Wave 1/Wave 2 changes.
+- **`FE-017` (Legacy `payload['pc']` fallback):** Read-only `SELECT` count in phpMyAdmin against production `cards` is still pending; keep fallback intact until count is confirmed `0`.
+
+## 3. Known Deferred Backlog (Out of Scope for Wave 2)
+- **`FE-007`:** Admin Panel 2.0 tabs and subscription checkout UI (Module 2+ scope).
+- **`FE-012`:** Custom profile name persistence/revert behavior across sync.
+- **`FE-013`:** Legacy `Grant Pro` toggle cleanup in Admin.
+- **`FE-016`:** Minor concurrency/race edge cases in `src/lib/auth.ts`.
+- **`FE-018`:** Cross-account `localStorage` scoping on shared devices.
+- **`FE-022`:** Full interactive mechanic rebuilds for `LoveFlix`, `Dinner`, and `Love` templates (Wave 2 delivered `MemoryBook` photo/caption rendering, `BestieBox` interactive checklist toggles, `SorryGame` button semantics, `MissGame` Pointer Events, and a11y labels across all 11 templates).
+- **Backend hygiene:**
+  - `public/api/account.php` legacy `ue` stripping.
+  - `normalizeCouponCode()` vs `public/api/lib/payments.php` punctuation-handling alignment.
+- **Tooling / CI:**
+  - GitHub Actions Node 20 deprecation upgrade and adding a dedicated PR CI workflow (typecheck, lint, build, PHP/Node tests).
+  - Pre-existing `tests/phase2b_frontend_api_test.mjs` and `tests/phase2c_unlock_test.mjs` Node v24 ESM compatibility.
+- **Lint warnings:** `oxlint` reports `26` pre-existing warnings (`0` errors) across `51` files (e.g., `set-state-in-effect` in `usePageReady.ts`, `payment.ts`, `WaxSealEnvelope.tsx`, `catalog.ts`, and `Date` purity in `SiteFooter.tsx`).
+- **Pre-existing Contact email inbox:** `ContactPage` now opens a `mailto:support@smoochpage.store` draft rather than pretending to store a server submission; confirm `support@smoochpage.store` is monitored (or build a rate-limited server contact endpoint in a later module).
