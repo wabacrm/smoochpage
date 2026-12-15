@@ -66,7 +66,6 @@ import {
   CardsSection,
   CouponsSection,
   CustomersSection,
-  EmailSection,
   OrdersSection,
   OverviewSection,
   PaymentsSection,
@@ -78,6 +77,7 @@ import {
   SubscriptionsSection,
   TemplatesSection,
 } from '../admin/components/AdminSections';
+import { EmailAutomationCenter } from '../admin/components/EmailAutomationCenter';
 
 const DEFAULT_CONFIG: AdminConfig = {
   announcement: '',
@@ -122,7 +122,7 @@ const NAV_GROUPS: {
       { id: 'reviews', title: 'Reviews & Feedback', icon: <Star size={16} /> },
       { id: 'cards', title: 'Published Cards', icon: <Heart size={16} /> },
       { id: 'reports', title: 'Reports & Exports', icon: <FileSpreadsheet size={16} /> },
-      { id: 'email', title: 'Email & SMTP', icon: <Mail size={16} /> },
+      { id: 'email', title: 'Email & Automation', icon: <Mail size={16} /> },
       { id: 'security', title: 'Security & Audit', icon: <ShieldCheck size={16} /> },
       { id: 'settings', title: 'Settings & Tracking', icon: <Settings size={16} /> },
     ],
@@ -994,13 +994,14 @@ export const AdminPage: React.FC = () => {
           )}
 
           {activeSection === 'email' && (
-            <EmailSection
+            <EmailAutomationCenter
               emailLogs={emailLogs}
-              onSendEmail={async (payload) => {
+              onSendManualEmail={async (payload) => {
                 await apiRequest('/api/admin.php?action=send_email', { method: 'POST', body: payload, auth: true });
                 showToast(`Email sent to ${payload.to}`);
                 await loadAuditAndSecurity();
               }}
+              onToast={showToast}
             />
           )}
 
