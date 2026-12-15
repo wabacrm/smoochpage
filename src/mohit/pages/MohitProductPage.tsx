@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   CalendarHeart,
   Check,
-  ChevronRight,
   ExternalLink,
   Heart,
   Link2,
@@ -15,9 +15,11 @@ import {
   Smartphone,
   Sparkles,
   Star,
+  X,
 } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
+import { triggerNavigationPulse } from '../../components/RouteProgressBar';
 import { usePageReady } from '../../hooks/usePageReady';
 import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
@@ -29,11 +31,11 @@ import '../mohit.css';
 import { ROUTES, templatePath, demoPath, createPath, authPath } from '../../routes';
 
 export const MohitProductPage: React.FC = () => {
-  const ready = usePageReady(220);
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { products } = useCatalog();
   const product = getMohitProduct(slug, products);
+  const ready = usePageReady(200, product.slug);
   const entitlements = useEntitlements();
   const ownsProduct = Boolean(
     entitlements.owned_templates?.some(
@@ -52,8 +54,12 @@ export const MohitProductPage: React.FC = () => {
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [proOpen, setProOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'overview' | 'demo' | 'reviews' | 'related'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'screenshots' | 'demo' | 'reviews' | 'related'>('overview');
   const [showReviewForm, setShowReviewForm] = useState(false);
+  const [showStickyCta, setShowStickyCta] = useState(false);
+  const [activeShot, setActiveShot] = useState<number | null>(null);
+  const [creatingNav, setCreatingNav] = useState(false);
+  const heroCtaRef = useRef<HTMLDivElement | null>(null);
 
   // Live Reviews + Submission
   const [liveReviews, setLiveReviews] = useState<MohitReview[]>([]);
@@ -65,35 +71,89 @@ export const MohitProductPage: React.FC = () => {
   const [revMsg, setRevMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
     setIframeLoaded(false);
     setReviewsLoading(true);
+    setActiveTab('overview');
+    setShowStickyCta(false);
+    setShowReviewForm(false);
+    setRevMsg(null);
+    setCopiedLink(false);
+    setShareOpen(false);
+    setActiveShot(null);
+    setCreatingNav(false);
     trackEvent('ViewContent', { content_name: product.title, value: product.price, currency: 'INR' });
+    let cancelled = false;
     fetch(`/api/reviews.php?action=list&slug=${encodeURIComponent(product.slug)}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d && Array.isArray(d.reviews)) setLiveReviews(d.reviews);
+        if (!cancelled) {
+          setLiveReviews(d && Array.isArray(d.reviews) ? d.reviews : []);
+        }
       })
-      .catch(() => {})
-      .finally(() => setReviewsLoading(false));
+      .catch(() => {
+        if (!cancelled) setLiveReviews([]);
+      })
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [product.slug, product.title, product.price]);
 
-  // Scroll-spy to automatically highlight the active tab while scrolling
+  // Show mobile bottom sticky CTA only after scrolling below the hero pricing/CTA block
   useEffect(() => {
-    const sections: { id: string; tab: 'overview' | 'demo' | 'reviews' | 'related' }[] = [
+    if (!ready) return;
+    const target = heroCtaRef.current;
+    if (!target) return;
+
+    const updateFromRect = () => {
+      setShowStickyCta(target.getBoundingClientRect().bottom <= 10);
+    };
+
+    let obs: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      obs = new IntersectionObserver(
+        () => {
+          updateFromRect();
+        },
+        { threshold: 0 }
+      );
+      obs.observe(target);
+    }
+
+    window.addEventListener('scroll', updateFromRect, { passive: true });
+    window.addEventListener('resize', updateFromRect, { passive: true });
+    updateFromRect();
+    return () => {
+      obs?.disconnect();
+      window.removeEventListener('scroll', updateFromRect);
+      window.removeEventListener('resize', updateFromRect);
+    };
+  }, [ready, product.slug, product.isDarkSpecial]);
+
+  // rAF-throttled scroll-spy to highlight the active jump-nav tab cleanly without flicker
+  useEffect(() => {
+    if (!ready) return;
+    const sections: { id: string; tab: 'overview' | 'screenshots' | 'demo' | 'reviews' | 'related' }[] = [
       { id: 'details', tab: 'overview' },
+      { id: 'screenshots', tab: 'screenshots' },
       { id: 'demo', tab: 'demo' },
       { id: 'reviews', tab: 'reviews' },
       { id: 'related', tab: 'related' },
     ];
-    const onScroll = () => {
+    let rafId: number | null = null;
+    const computeActive = () => {
+      rafId = null;
       const atBottom =
         window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
       if (atBottom) {
-        setActiveTab('related');
+        setActiveTab((prev) => (prev === 'related' ? prev : 'related'));
         return;
       }
-      const offset = 110;
-      let current: 'overview' | 'demo' | 'reviews' | 'related' = 'overview';
+      const offset = 120;
+      let current: 'overview' | 'screenshots' | 'demo' | 'reviews' | 'related' = 'overview';
       for (const s of sections) {
         const el = document.getElementById(s.id);
         if (el) {
@@ -101,16 +161,65 @@ export const MohitProductPage: React.FC = () => {
           if (top <= offset) current = s.tab;
         }
       }
-      setActiveTab(current);
+      setActiveTab((prev) => (prev === current ? prev : current));
+    };
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(computeActive);
+      }
     };
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [ready, product.slug]);
 
   const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
   const { user } = useAuth();
 
+  const screenshotSlides = [
+    {
+      step: '01 · Reveal',
+      emoji: '💌',
+      title: 'Wax-Seal Envelope',
+      caption: 'Tap to break the seal & unlock the surprise.',
+      detail: 'Recipients open a private, animated envelope with an optional secret PIN lock.',
+      label: 'Opening Screen',
+      sub: 'Animated seal + PIN lock',
+    },
+    {
+      step: '02 · Experience',
+      emoji: product.emoji,
+      title: product.title,
+      caption: product.highlights[0] || 'Interactive moment built for phones.',
+      detail: product.highlights[0] || product.tagline,
+      label: 'Interactive Scene',
+      sub: 'Tap-to-play moment',
+    },
+    {
+      step: '03 · Keepsake',
+      emoji: '📝',
+      title: 'Personal Note & Photo',
+      caption: product.highlights[1] || 'Handwritten note paired with your memory.',
+      detail: product.highlights[1] || 'Customize names, message, photo colors, and Hinglish or English mode.',
+      label: 'Message & Memory',
+      sub: 'Custom photo + note',
+    },
+    {
+      step: '04 · Share',
+      emoji: '🔗',
+      title: 'Private Link & QR',
+      caption: product.highlights[2] || 'One link ready to share on WhatsApp.',
+      detail: product.highlights[2] || 'Hidden from Google search and accessible permanently on any phone.',
+      label: 'Instant Delivery',
+      sub: 'Link + QR code',
+    },
+  ];
+
   const handleUseTemplate = () => {
+    setCreatingNav(true);
+    triggerNavigationPulse();
     const backPath = templatePath(product.slug);
     const target = createPath(product.slug);
     if (!user) {
@@ -214,9 +323,11 @@ export const MohitProductPage: React.FC = () => {
               Turn their special day into their own <em>streaming show.</em>
             </h1>
             <p className="m-loveflix-sub">{product.tagline}</p>
-            <div className="m-loveflix-actions">
-              <button type="button" className="m-loveflix-btn" onClick={handleUseTemplate}>
-                Create yours · from ₹{product.price}
+            <div ref={heroCtaRef} className="m-loveflix-actions">
+              <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
+                {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
+                <span>Create</span>
+                <ArrowRight size={15} />
               </button>
               <a
                 href={`/${product.templateKey}/`}
@@ -268,8 +379,8 @@ export const MohitProductPage: React.FC = () => {
           <MohitFooter />
         </div>
 
-        {/* Sticky Mobile Bottom CTA */}
-        <div className="m-mobile-sticky-bar dark">
+        {/* Sticky Mobile Bottom CTA — visible only when scrolled below pricing */}
+        <div className={`m-mobile-sticky-bar dark ${showStickyCta ? 'is-visible' : ''}`} aria-hidden={!showStickyCta}>
           <div>
             <div className="m-sticky-price">
               <strong>₹{product.price}</strong>
@@ -277,8 +388,10 @@ export const MohitProductPage: React.FC = () => {
             </div>
             <div className="m-sticky-sub">Instant private link</div>
           </div>
-          <button type="button" className="m-loveflix-btn" onClick={handleUseTemplate}>
-            Create Yours <ChevronRight size={15} />
+          <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
+            {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
+            <span>Create</span>
+            <ArrowRight size={15} />
           </button>
         </div>
       </div>
@@ -286,7 +399,7 @@ export const MohitProductPage: React.FC = () => {
   }
 
   return (
-    <div className="mohit-root m-fade-in">
+    <div className="mohit-root">
       <div className="mohit-container m-has-sticky-bar">
         <MohitNavbar />
 
@@ -312,10 +425,11 @@ export const MohitProductPage: React.FC = () => {
               <Heart size={17} fill={liked ? '#C8385A' : 'none'} color={liked ? '#C8385A' : '#1A0A0F'} />
             </button>
 
-            {/* Layered Editorial Card Preview (instead of raw emoji box) */}
+            {/* Layered Editorial Card Preview */}
             <div className="m-stage-mockup">
               <div className="m-mockup-back" />
               <div className="m-mockup-front">
+                <div className="m-stage-emoji-badge" aria-hidden="true">{product.emoji}</div>
                 <span className="m-mockup-kicker">{product.categoryLabel}</span>
                 <div className="m-mockup-title">{product.title}</div>
                 <div className="m-mockup-rule" />
@@ -421,13 +535,21 @@ export const MohitProductPage: React.FC = () => {
               </div>
             )}
 
-            <div className="m-prod-cta-row">
-              <button type="button" className="m-crimson-btn" onClick={handleUseTemplate}>
-                Personalise Template
+            <div ref={heroCtaRef} className="m-prod-cta-row">
+              <button
+                type="button"
+                className="m-crimson-btn"
+                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                onClick={handleUseTemplate}
+              >
+                {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
+                <span>Create</span>
+                <ArrowRight size={16} />
               </button>
               <Link
                 to={demoPath(product.slug)}
                 className="m-outline-pill"
+                onClick={() => triggerNavigationPulse()}
               >
                 Preview Live <ExternalLink size={14} style={{ marginLeft: 6 }} />
               </Link>
@@ -455,11 +577,12 @@ export const MohitProductPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Refined Underline Jump-Nav Tabs */}
+        {/* Refined Sticky Jump-Nav Tabs */}
         <nav className="m-jump-nav" aria-label="Product sections">
           {(
             [
               { id: 'overview', href: '#details', label: 'Overview' },
+              { id: 'screenshots', href: '#screenshots', label: 'Screens' },
               { id: 'demo', href: '#demo', label: 'Demo' },
               { id: 'reviews', href: '#reviews', label: totalDisplayed > 0 ? `Reviews (${totalDisplayed})` : 'Reviews' },
               { id: 'related', href: '#related', label: 'Templates' },
@@ -545,6 +668,51 @@ export const MohitProductPage: React.FC = () => {
               </div>
             </section>
 
+            {/* App-Store-Style Screenshots / Inside Preview Gallery */}
+            <section id="screenshots" style={{ marginBottom: 40 }}>
+              <div className="m-sec-head">
+                <h2 className="m-editorial-h2" style={{ margin: 0 }}>Inside Screenshots</h2>
+                <a
+                  href="#demo"
+                  className="m-view-all"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setActiveTab('demo');
+                    document.getElementById('demo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }}
+                >
+                  Try interactive ↓
+                </a>
+              </div>
+              <p className="m-panel-lead" style={{ marginBottom: 14 }}>
+                Swipe through the key moments your recipient unlocks on their phone.
+              </p>
+              <div className="m-shots-strip">
+                {screenshotSlides.map((s, idx) => (
+                  <button
+                    key={s.step}
+                    type="button"
+                    className="m-shot-card"
+                    onClick={() => setActiveShot(idx)}
+                  >
+                    <div className="m-shot-phone" style={{ background: product.gradient }}>
+                      <div className="m-shot-notch" aria-hidden="true" />
+                      <div className="m-shot-surface">
+                        <span className="m-shot-step">{s.step}</span>
+                        <span className="m-shot-emoji" aria-hidden="true">{s.emoji}</span>
+                        <strong className="m-shot-title">{s.title}</strong>
+                        <span className="m-shot-caption">{s.caption}</span>
+                      </div>
+                    </div>
+                    <div className="m-shot-meta">
+                      <strong>{s.label}</strong>
+                      <span>{s.sub}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </section>
+
             {/* Interactive Phone Live Demo */}
             <section id="demo" style={{ marginBottom: 40 }}>
               <div className="m-sec-head">
@@ -557,7 +725,7 @@ export const MohitProductPage: React.FC = () => {
                 </Link>
               </div>
               <p className="m-panel-lead" style={{ marginBottom: 18 }}>
-                Tap through the actual experience below before you personalise it.
+                Tap through the actual experience below before you create yours.
               </p>
               <div className="m-device-frame" style={{ maxWidth: 360, height: 550, position: 'relative' }}>
                 {!iframeLoaded && (
@@ -717,8 +885,15 @@ export const MohitProductPage: React.FC = () => {
                 Use code <strong>LOVE20</strong> at checkout for 20% off
               </div>
             )}
-            <button type="button" className="m-crimson-btn" style={{ width: '100%', marginBottom: 8 }} onClick={handleUseTemplate}>
-              Personalise this template →
+            <button
+              type="button"
+              className="m-crimson-btn"
+              style={{ width: '100%', marginBottom: 8, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              onClick={handleUseTemplate}
+            >
+              {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
+              <span>Create</span>
+              <ArrowRight size={16} />
             </button>
             {product.price > 0 && !ownsProduct && (
               <button type="button" className="m-outline-pill" style={{ width: '100%', marginBottom: 14 }} onClick={() => setProOpen(true)}>
@@ -757,7 +932,15 @@ export const MohitProductPage: React.FC = () => {
           </div>
           <div className="m-tpl-grid">
             {related.map((p) => (
-              <Link key={p.slug} to={templatePath(p.slug)} className="m-card">
+              <Link
+                key={p.slug}
+                to={templatePath(p.slug)}
+                className="m-card"
+                onClick={() => {
+                  triggerNavigationPulse();
+                  window.scrollTo({ top: 0, behavior: 'auto' });
+                }}
+              >
                 <div className="m-card-thumb" style={{ background: p.gradient }}>
                   <span className="m-card-emoji">{p.emoji}</span>
                 </div>
@@ -775,8 +958,8 @@ export const MohitProductPage: React.FC = () => {
         <MohitFooter />
       </div>
 
-      {/* Sticky Bottom Bar for Mobile */}
-      <div className="m-mobile-sticky-bar">
+      {/* Sticky Bottom Bar for Mobile — slides up only after scrolling past pricing */}
+      <div className={`m-mobile-sticky-bar ${showStickyCta ? 'is-visible' : ''}`} aria-hidden={!showStickyCta}>
         <div>
           <div className="m-sticky-price">
             <strong>{product.price === 0 ? 'Free' : `₹${product.price}`}</strong>
@@ -788,14 +971,72 @@ export const MohitProductPage: React.FC = () => {
           <Link
             to={demoPath(product.slug)}
             className="m-outline-pill m-sticky-live"
+            onClick={() => triggerNavigationPulse()}
           >
             Live
           </Link>
-          <button type="button" className="m-crimson-btn m-sticky-cta" onClick={handleUseTemplate}>
-            Personalise →
+          <button
+            type="button"
+            className="m-crimson-btn m-sticky-cta"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+            onClick={handleUseTemplate}
+          >
+            {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
+            <span>Create</span>
+            <ArrowRight size={15} />
           </button>
         </div>
       </div>
+
+      {activeShot !== null && screenshotSlides[activeShot] && (
+        <div className="m-auth-backdrop" onClick={() => setActiveShot(null)}>
+          <div className="m-auth-card" style={{ maxWidth: 340, padding: 18, textAlign: 'center', background: '#fff' }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <strong style={{ fontSize: 14 }}>{screenshotSlides[activeShot].label}</strong>
+              <button type="button" className="m-auth-close" style={{ position: 'static' }} aria-label="Close preview" onClick={() => setActiveShot(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="m-shot-phone" style={{ background: product.gradient, aspectRatio: '9 / 13', marginBottom: 14 }}>
+              <div className="m-shot-notch" aria-hidden="true" />
+              <div className="m-shot-surface" style={{ padding: 20 }}>
+                <span className="m-shot-step">{screenshotSlides[activeShot].step}</span>
+                <span style={{ fontSize: 44, margin: '8px 0' }} aria-hidden="true">{screenshotSlides[activeShot].emoji}</span>
+                <strong style={{ fontSize: 17, color: 'var(--m-ink)' }}>{screenshotSlides[activeShot].title}</strong>
+                <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                  {screenshotSlides[activeShot].detail}
+                </p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="m-outline-pill"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  setActiveShot(null);
+                  setActiveTab('demo');
+                  document.getElementById('demo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+              >
+                Try Demo
+              </button>
+              <button
+                type="button"
+                className="m-crimson-btn"
+                style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5 }}
+                onClick={() => {
+                  setActiveShot(null);
+                  handleUseTemplate();
+                }}
+              >
+                <span>Create</span>
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {product.price > 0 && (
         <ProUpgradeModal
