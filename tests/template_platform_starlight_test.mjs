@@ -58,4 +58,10 @@ assert.ok(expSrc.includes('poppedIndices.length >= 5'), 'Enforces popping all 5 
 assert.ok(expSrc.includes('onError={() => setVideoError(true)}'), 'Handles missing/failed video gracefully');
 assert.ok(cssSrc.includes('prefers-reduced-motion: reduce'), 'Supports prefers-reduced-motion');
 
+// 5. Verify Starlight routes through shared MohitProductPage & MohitCreatePage (no dark-special or custom-builder override)
+const catalogTs = fs.readFileSync(path.join(root, 'src/mohit/data/catalog.ts'), 'utf8');
+assert.ok(!/slug:\s*'birthday-starlight-keepsake'[\s\S]*?isDarkSpecial:\s*true/.test(catalogTs), 'Starlight must not use isDarkSpecial override');
+const createTs = fs.readFileSync(path.join(root, 'src/mohit/pages/MohitCreatePage.tsx'), 'utf8');
+assert.ok(!createTs.includes('registered.BuilderComponent'), 'MohitCreatePage must use shared creation flow');
+
 console.log('Template Platform & Starlight tests: PASSED');

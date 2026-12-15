@@ -1,4 +1,4 @@
-import React, { Suspense, useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -36,7 +36,6 @@ import {
 import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { getMohitProduct, useCatalog } from '../data/catalog';
-import { getRegisteredTemplate } from '../../templates/registry';
 import '../mohit.css';
 import { requestNotificationsRefresh } from '../../lib/notifications';
 import { templatePath, createPath, authPath } from '../../routes';
@@ -54,27 +53,6 @@ const HEARD_FROM = [
 ];
 
 export const MohitCreatePage: React.FC = () => {
-  const { slug } = useParams<{ slug: string }>();
-  const { products } = useCatalog();
-  const product = getMohitProduct(slug, products);
-  const registered = getRegisteredTemplate(product.slug) ?? getRegisteredTemplate(product.templateKey);
-
-  if (registered) {
-    return (
-      <Suspense fallback={<PageSkeleton />}>
-        <registered.BuilderComponent
-          manifest={registered.manifest}
-          productSlug={product.slug}
-          priceInr={product.price}
-        />
-      </Suspense>
-    );
-  }
-
-  return <LegacyMohitCreatePage />;
-};
-
-const LegacyMohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
   const { products } = useCatalog();

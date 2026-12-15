@@ -372,9 +372,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'review_count' => 0,
             'likes' => 0,
             'badge' => 'Admin Price Pending',
-            'is_dark_special' => true,
+            'is_dark_special' => false,
             'coming_soon' => true,
-            'gradient' => 'linear-gradient(135deg, #1E1432 0%, #581845 100%)',
+            'gradient' => 'linear-gradient(135deg, #FFF4E6 0%, #FFD8A8 100%)',
             'accent' => '#F472B6',
             'emoji' => '✨',
             'highlights' => [

@@ -4,7 +4,7 @@
 - **Typed Manifest (`src/templates/types.ts`):** Defines `TemplateManifest`, `TemplateStepDef`, `TemplateSceneDef`, `TemplateAssetSpec`, and `TemplateRegistryEntry` with lazy-loaded `BuilderComponent` and `ExperienceComponent`.
 - **Registry (`src/templates/registry.ts`):** `registerTemplate()`, `getRegisteredTemplate(keyOrSlug)`, `validateTemplateManifest()` (blocks reserved route collisions).
 - **Runtime (`src/templates/runtime.tsx`):** `useTemplateDraft()` for per-template `localStorage` draft persistence, and `resolveActiveScenes()` for conditional scene skipping.
-- **Builder & Recipient Integration:** `MohitCreatePage.tsx` and `RecipientPage.tsx` delegate automatically to `getRegisteredTemplate()` via `<Suspense>` while keeping all 11 legacy templates untouched.
+- **Builder & Recipient Integration:** `MohitProductPage.tsx` and `MohitCreatePage.tsx` route all 12 templates (including `birthday-starlight-keepsake`, with `isDarkSpecial: false`) through the shared storefront product and creation flow. `src/templates/starlight/*` remains isolated in the repository for future visual redesign. `RecipientPage.tsx` renders `StarlightExperience` only when `payload.starlight` is present, falling back to `BdayGame` for standard cards.
 
 ## 2. Starlight Birthday Keepsake (`src/templates/starlight/`)
 - **ID / Slug / Key:** `birthday-starlight-keepsake-v1` / `birthday-starlight-keepsake` / `starlight`.

@@ -202,6 +202,8 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
         return <DiwaliGame {...props} />;
       case 'dinner':
         return <DinnerGame {...props} />;
+      case 'starlight':
+        return <BdayGame {...props} />;
     }
   };
 
@@ -235,7 +237,7 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
     );
   }
 
-  const registeredTemplate = !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
+  const registeredTemplate = !serverPayload?.locked && payload.starlight ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
     const sl = payload.starlight;
     return (
