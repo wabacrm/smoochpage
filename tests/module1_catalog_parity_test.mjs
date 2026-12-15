@@ -11,12 +11,12 @@ const phpOut = execSync(
   { encoding: 'utf8' }
 );
 const backendTemplates = JSON.parse(phpOut);
-assert.equal(backendTemplates.length, 11, 'Backend must expose all 11 templates');
+assert.equal(backendTemplates.length, 12, 'Backend must expose all 12 templates');
 
 // 2. Parse frontend MOHIT_PRODUCTS slugs, templateKeys, prices
 const catalogTs = fs.readFileSync(path.join(root, 'src/mohit/data/catalog.ts'), 'utf8');
 const productMatches = [...catalogTs.matchAll(/slug:\s*'([^']+)'[\s\S]*?templateKey:\s*'([^']+)'[\s\S]*?price:\s*(\d+)/g)];
-assert.equal(productMatches.length, 11, 'Frontend MOHIT_PRODUCTS must contain all 11 templates');
+assert.equal(productMatches.length, 12, 'Frontend MOHIT_PRODUCTS must contain all 12 templates');
 
 for (const [, slug, templateKey, priceStr] of productMatches) {
   const price = Number(priceStr);
