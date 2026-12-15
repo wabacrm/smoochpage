@@ -14,10 +14,20 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background: #FFFFFF;
+}
+
 html,
-body {
+body,
+#root {
   margin: 0;
   padding: 0;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
   background: var(--bg);
   color: var(--ink);
   font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -26,8 +36,17 @@ body {
 
 button,
 input,
+select,
 textarea {
   font-family: inherit;
+}
+
+@media (max-width: 768px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
 }
 
 /* -------------------------------------------------------------------------- */

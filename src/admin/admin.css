@@ -23,11 +23,12 @@
 
 .adm2-shell {
   min-height: 100vh;
+  max-width: 100%;
   background: var(--adm-bg);
   color: var(--adm-text);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   display: flex;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .adm2-shell *,
@@ -705,5 +706,17 @@
   }
   .adm2-topbar {
     padding: 10px 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .adm2-shell .adm2-input,
+  .adm2-shell .adm2-select,
+  .adm2-shell .adm2-textarea,
+  .adm2-shell .adm2-search-input,
+  .adm2-shell input,
+  .adm2-shell textarea,
+  .adm2-shell select {
+    font-size: 16px;
   }
 }
