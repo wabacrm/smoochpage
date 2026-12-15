@@ -15,6 +15,6 @@
 ## 2. Browser QA & Live Environment Status
 | Check | Result | Notes |
 | --- | --- | --- |
-| Local preview `/admin` (`1280x800` & `375x812`) | PARTIAL | Verified auth gate DOM, zero console errors, zero horizontal overflow; caught invisible `.adm2-btn-primary` on `.adm2-gate` (missing CSS vars), fixed in `src/admin/admin.css` and rebuilt `dist/`. Post-fix browser re-verify hit `RESOURCE_EXHAUSTED (429)`. |
-| Signed-in live Admin 2.0 dashboard | BLOCKED | No live Firebase admin ID token or production MariaDB write access in local sandbox (read-only/local policy). |
-| Isolated MariaDB 12.3.4 execution | BLOCKED | Local `mariadb` / `mysqld` unavailable in sandbox (`libabsl_base` missing); queries written in portable SQL. |
+| Local preview `/admin` auth gate (`1280x800` & `375x812`) | PASS | Verified auth gate DOM, indigo `#4f46e5` `Sign In as Admin` button contrast, zero console errors, zero HTTP errors, and zero horizontal overflow (`1280<=1280`, `375<=375`). |
+| Signed-in live Admin 2.0 dashboard | BLOCKED | No live Firebase admin ID token or production DB write access in local sandbox. |
+| Isolated MariaDB 12.3.4 execution | BLOCKED | Local `mariadb` / `docker` absent and Homebrew `mysqld` fails to load `libabsl_base.2508.0.0.dylib`; queries written in portable SQL and verified on SQLite PDO. |
