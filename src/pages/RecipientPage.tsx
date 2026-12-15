@@ -32,6 +32,7 @@ import {
 } from '../utils/codec';
 import { downloadKeepsakePng } from '../utils/snapshot';
 import { sound } from '../utils/sound';
+import { ROUTES } from '../routes';
 
 type ScreenStep = 'envelope' | 'game' | 'letter' | 'ending';
 
@@ -224,7 +225,7 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
               ? 'We could not find that page. Explore our interactive gift templates instead.'
               : 'This card link may have been removed or mistyped. Please check the link with the sender.'}
           </p>
-          <Link to="/mohit" className="btn primary full">
+          <Link to={ROUTES.home} className="btn primary full">
             Explore SmoochPage →
           </Link>
         </main>

@@ -12,6 +12,7 @@ import {
   type ProLicense,
 } from '../utils/payment';
 import { sound } from '../utils/sound';
+import { authPath } from '../routes';
 
 interface ProUpgradeModalProps {
   open: boolean;
@@ -147,7 +148,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     if (loading) return;
     if (!user) {
       onClose();
-      navigate(`/mohit/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+      navigate(authPath({ next: window.location.pathname + window.location.search }));
       return;
     }
 

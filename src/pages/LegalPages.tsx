@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
+import { ROUTES } from '../routes';
 
 const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
   title,
@@ -75,7 +76,7 @@ export const PricingPage: React.FC = () => {
             <li>Interactive mini-games, wax-seal reveal &amp; instant share link</li>
             <li>Published links stay accessible permanently</li>
           </ul>
-          <Link to="/mohit/templates" className="btn soft full link-btn">
+          <Link to={ROUTES.templates} className="btn soft full link-btn">
             Explore Free Templates
           </Link>
         </div>
@@ -90,7 +91,7 @@ export const PricingPage: React.FC = () => {
             <li>Includes LoveFlix, Sweet Proposal, For My Princess, Memory Book &amp; more</li>
             <li>Published recipient cards remain live forever</li>
           </ul>
-          <Link to="/mohit/templates" className="btn primary full link-btn">
+          <Link to={ROUTES.templates} className="btn primary full link-btn">
             Browse All 11 Templates ✨
           </Link>
         </div>

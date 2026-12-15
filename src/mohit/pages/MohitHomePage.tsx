@@ -7,6 +7,7 @@ import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { useCatalog } from '../data/catalog';
 import '../mohit.css';
+import { ROUTES, templatesCategoryPath, templatePath } from '../../routes';
 
 const HERO_SLIDES = [
   {
@@ -14,7 +15,7 @@ const HERO_SLIDES = [
     title: 'Birthday ',
     italic: 'Surprises',
     sub: 'Create a beautiful, personalized digital gift in minutes.',
-    to: '/mohit/templates?category=birthday',
+    to: templatesCategoryPath('birthday'),
     bg: 'linear-gradient(135deg, #FFF0F5 0%, #FFD6E5 100%)',
     color: '#1A0A0F',
     emoji: '🎂',
@@ -24,7 +25,7 @@ const HERO_SLIDES = [
     title: 'Festive & ',
     italic: 'Celebrations',
     sub: 'Craft interactive Diwali diyas, bestie boxes & cards for your special day.',
-    to: '/mohit/templates?category=festive',
+    to: templatesCategoryPath('festive'),
     bg: 'linear-gradient(135deg, #F5F0FF 0%, #E3D7FF 100%)',
     color: '#1A0A0F',
     emoji: '🪔',
@@ -34,7 +35,7 @@ const HERO_SLIDES = [
     title: 'Your Story, ',
     italic: 'Your Surprise',
     sub: 'Turn your cherished memories and photos into a digital forever.',
-    to: '/mohit/templates?category=romance',
+    to: templatesCategoryPath('romance'),
     bg: 'linear-gradient(135deg, #2D0B16 0%, #6A1B33 100%)',
     color: '#FFFFFF',
     emoji: '💌',
@@ -126,7 +127,7 @@ export const MohitHomePage: React.FC = () => {
           <h2 className="m-sec-title">Explore</h2>
         </div>
         <div className="m-explore-grid">
-          <Link to="/mohit/templates?category=birthday" className="m-bento-card pink">
+          <Link to={templatesCategoryPath('birthday')} className="m-bento-card pink">
             <div>
               <h3 className="m-bento-title">Birthdays</h3>
               <p className="m-bento-sub">Make their day extra special</p>
@@ -137,7 +138,7 @@ export const MohitHomePage: React.FC = () => {
             <div className="m-bento-emoji">🎂</div>
           </Link>
 
-          <Link to="/mohit/templates?category=romance" className="m-bento-card lavender">
+          <Link to={templatesCategoryPath('romance')} className="m-bento-card lavender">
             <div>
               <h3 className="m-bento-title">Love &amp; Keepsakes</h3>
               <p className="m-bento-sub">Beautiful surprises for every moment</p>
@@ -152,7 +153,7 @@ export const MohitHomePage: React.FC = () => {
         {/* 3. Pick a Template */}
         <div className="m-sec-head">
           <h2 className="m-sec-title">Pick a Template</h2>
-          <Link to="/mohit/templates" className="m-view-all">
+          <Link to={ROUTES.templates} className="m-view-all">
             View all &gt;
           </Link>
         </div>
@@ -168,7 +169,7 @@ export const MohitHomePage: React.FC = () => {
 
         <div className="m-tpl-grid">
           {products.map((p) => (
-            <Link key={p.slug} to={`/mohit/templates/${p.slug}`} className="m-card">
+            <Link key={p.slug} to={templatePath(p.slug)} className="m-card">
               <div
                 className={`m-card-thumb ${p.isDarkSpecial ? 'dark-special' : ''}`}
                 style={{ background: p.gradient }}

@@ -5,6 +5,7 @@ import { ApiError, apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { MohitFooter } from '../components/MohitFooter';
 import '../mohit.css';
+import { ROUTES, analyticsPath, authPath } from '../../routes';
 
 interface DbCardStats {
   id: string;
@@ -87,7 +88,7 @@ export const MohitAnalyticsPage: React.FC = () => {
       <div className="mohit-container" style={{ maxWidth: 540 }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <Link to="/mohit/account" className="m-demo-back">
+          <Link to={ROUTES.account} className="m-demo-back">
             <ArrowLeft size={16} />
             <span>Profile</span>
           </Link>
@@ -111,7 +112,7 @@ export const MohitAnalyticsPage: React.FC = () => {
               <button
                 type="button"
                 className="m-crimson-btn"
-                onClick={() => navigate(`/mohit/auth?next=${encodeURIComponent(`/mohit/analytics/${id || ''}`)}`)}
+                onClick={() => navigate(authPath({ next: analyticsPath(id || '') }))}
               >
                 Sign in to View Analytics →
               </button>

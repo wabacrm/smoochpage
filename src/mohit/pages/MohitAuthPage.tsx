@@ -5,12 +5,13 @@ import { loginWithGoogle, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../components/MohitAuthModal';
 import { safeInternalPath } from '../../utils/url';
 import '../mohit.css';
+import { ROUTES } from '../../routes';
 
 export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'auth' }) => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const nextUrl = safeInternalPath(params.get('next'), '/mohit/templates');
-  const backUrl = safeInternalPath(params.get('back'), '/mohit');
+  const nextUrl = safeInternalPath(params.get('next'), ROUTES.templates);
+  const backUrl = safeInternalPath(params.get('back'), ROUTES.home);
 
   const { user, loading: authLoading } = useAuth();
   const [emailModalOpen, setEmailModalOpen] = useState(false);

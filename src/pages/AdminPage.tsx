@@ -29,6 +29,7 @@ import { SiteFooter } from '../components/SiteFooter';
 import { ApiError, apiRequest } from '../lib/api';
 import { logout, useAuth } from '../lib/auth';
 import { decodePayload } from '../utils/codec';
+import { ROUTES, authPath } from '../routes';
 
 type AdminTab = 'overview' | 'users' | 'reviews' | 'controls' | 'tracking' | 'email' | 'tools';
 
@@ -380,14 +381,14 @@ export const AdminPage: React.FC = () => {
     setEmailTo(email);
     setEmailSubject(`💌 ${name}, your SmoochPage surprise is waiting!`);
     setEmailBody(
-      `Hey ${name},\n\nWe noticed you started creating a surprise on SmoochPage! Finish personalising it in 60 seconds and unlock Pro Keepsakes with code LOVE20 for 20% off:\nhttps://smoochpage.store/mohit\n\nWith love,\nSmoochPage Team`
+      `Hey ${name},\n\nWe noticed you started creating a surprise on SmoochPage! Finish personalising it in 60 seconds and unlock Pro Keepsakes with code LOVE20 for 20% off:\nhttps://smoochpage.store/\n\nWith love,\nSmoochPage Team`
     );
     setActiveTab('email');
   };
 
   const openWhatsAppReminder = (phone: string, name: string) => {
     const clean = phone.replace(/[^0-9]/g, '');
-    const text = `Hey ${name}! 💌 Your SmoochPage surprise draft is waiting. Use code LOVE20 for 20% off Pro Keepsakes today: https://smoochpage.store/mohit`;
+    const text = `Hey ${name}! 💌 Your SmoochPage surprise draft is waiting. Use code LOVE20 for 20% off Pro Keepsakes today: https://smoochpage.store/`;
     window.open(`https://wa.me/${clean}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   };
 
@@ -448,7 +449,7 @@ export const AdminPage: React.FC = () => {
             <button
               type="button"
               className="btn primary full"
-              onClick={() => navigate('/mohit/auth?next=/admin&back=/')}
+              onClick={() => navigate(authPath({ next: ROUTES.admin, back: ROUTES.home }))}
             >
               Sign in with Firebase Admin →
             </button>
@@ -932,7 +933,7 @@ export const AdminPage: React.FC = () => {
                     onClick={() => {
                       setEmailSubject('✨ Finish your SmoochPage surprise! (20% off inside)');
                       setEmailBody(
-                        'Hey there!\n\nYour SmoochPage surprise draft is waiting. Complete it in 60 seconds and use code LOVE20 for 20% off:\nhttps://smoochpage.store/mohit\n\nWith love,\nSmoochPage Team'
+                        'Hey there!\n\nYour SmoochPage surprise draft is waiting. Complete it in 60 seconds and use code LOVE20 for 20% off:\nhttps://smoochpage.store/\n\nWith love,\nSmoochPage Team'
                       );
                     }}
                   >
@@ -944,7 +945,7 @@ export const AdminPage: React.FC = () => {
                     onClick={() => {
                       setEmailSubject('🧾 Your SmoochPage Pro Pass Receipt');
                       setEmailBody(
-                        'Hi there!\n\nThank you for upgrading to SmoochPage Pro! Your Keepsake Pro features are now unlocked.\n\nhttps://smoochpage.store/mohit'
+                        'Hi there!\n\nThank you for upgrading to SmoochPage Pro! Your Keepsake Pro features are now unlocked.\n\nhttps://smoochpage.store/'
                       );
                     }}
                   >

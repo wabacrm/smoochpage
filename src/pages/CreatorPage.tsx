@@ -48,6 +48,7 @@ import { extractPaletteFromImage } from '../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../utils/payment';
 import { sound } from '../utils/sound';
 import { safeInternalPath } from '../utils/url';
+import { ROUTES, authPath } from '../routes';
 
 const HISTORY_STORAGE_KEY = 'ptrexx_card_history_v1';
 
@@ -62,7 +63,7 @@ const CATEGORIES: { key: TemplateCategory; label: Record<LanguageMode, string> }
 export const CreatorPage: React.FC = () => {
   const [lang, setLang] = useState<LanguageMode>('hinglish');
   const rawBackPath = new URLSearchParams(window.location.search).get('back');
-  const backPath = rawBackPath ? safeInternalPath(rawBackPath, '/mohit') : null;
+  const backPath = rawBackPath ? safeInternalPath(rawBackPath, ROUTES.home) : null;
   const { products } = useCatalog();
   const [selectedKey, setSelectedKey] = useState<TemplateKey>(() => {
     const param = new URLSearchParams(window.location.search).get('template') as TemplateKey | null;
@@ -447,7 +448,7 @@ export const CreatorPage: React.FC = () => {
               }
               if (ownsActive || entitlements.is_pro) {
                 return (
-                  <Link to="/mohit/account" className="icon-pill-btn pro-active-pill" title="My Account">
+                  <Link to={ROUTES.account} className="icon-pill-btn pro-active-pill" title="My Account">
                     <Sparkles size={14} />
                     <span>{ownsActive ? 'Owned ✓' : 'PRO ✓'}</span>
                   </Link>
@@ -885,7 +886,7 @@ export const CreatorPage: React.FC = () => {
                 {validationError}{' '}
                 {/sign in/i.test(validationError) && (
                   <Link
-                    to={`/mohit/auth?next=${encodeURIComponent(window.location.pathname + window.location.search)}&back=${encodeURIComponent(window.location.pathname)}`}
+                    to={authPath({ next: window.location.pathname + window.location.search, back: window.location.pathname })}
                     style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline' }}
                   >
                     Sign in →

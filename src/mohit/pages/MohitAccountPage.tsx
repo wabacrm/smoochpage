@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, CreditCard, Home, LogOut, QrCode, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
@@ -14,6 +14,7 @@ import {
 } from '../../utils/payment';
 import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
+import { ROUTES, analyticsPath, authPath } from '../../routes';
 
 type ProfileTab = 'gifts' | 'payments' | 'wishlist' | 'refer' | 'settings';
 
@@ -39,11 +40,32 @@ export const MohitAccountPage: React.FC = () => {
   const [history, setHistory] = useState<GiftItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [accountLoading, setAccountLoading] = useState(false);
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [savingName, setSavingName] = useState(false);
   const [nameStatus, setNameStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const [referralCopied, setReferralCopied] = useState(false);
-  const [tab, setTab] = useState<ProfileTab>('gifts');
+  const [searchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const focusOrderId = searchParams.get('order');
+  const [tab, setTab] = useState<ProfileTab>(() =>
+    requestedTab && ['gifts', 'payments', 'wishlist', 'refer', 'settings'].includes(requestedTab)
+      ? (requestedTab as ProfileTab)
+      : focusOrderId
+        ? 'payments'
+        : 'gifts'
+  );
+  // Follow deep links (?tab= / ?order=) even when already on /account (e.g. from the notification menu).
+  const linkKey = `${requestedTab ?? ''}|${focusOrderId ?? ''}`;
+  const [lastLinkKey, setLastLinkKey] = useState(linkKey);
+  if (linkKey !== lastLinkKey) {
+    setLastLinkKey(linkKey);
+    if (requestedTab && ['gifts', 'payments', 'wishlist', 'refer', 'settings'].includes(requestedTab)) {
+      setTab(requestedTab as ProfileTab);
+    } else if (focusOrderId) {
+      setTab('payments');
+    }
+  }
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name || '');
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -81,6 +103,7 @@ export const MohitAccountPage: React.FC = () => {
         setHistory([]);
       }
       setOrders(Array.isArray(d.orders) ? d.orders : []);
+      setOrdersLoaded(true);
     } catch (err) {
       setAccountError(err instanceof Error ? err.message : 'Unable to load account history.');
     } finally {
@@ -129,10 +152,10 @@ export const MohitAccountPage: React.FC = () => {
       <div className="mohit-container" style={{ maxWidth: 560 }}>
         {/* Top Bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-          <Link to="/mohit" className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12.5, background: '#fff' }}>
+          <Link to={ROUTES.home} className="m-outline-pill" style={{ height: 34, padding: '0 12px', fontSize: 12.5, background: '#fff' }}>
             <Home size={14} style={{ marginRight: 5 }} /> Home
           </Link>
-          <Link to="/mohit/templates" className="m-crimson-btn" style={{ flex: 'none', height: 34, padding: '0 14px', fontSize: 12.5 }}>
+          <Link to={ROUTES.templates} className="m-crimson-btn" style={{ flex: 'none', height: 34, padding: '0 14px', fontSize: 12.5 }}>
             + New gift
           </Link>
         </div>
@@ -146,7 +169,7 @@ export const MohitAccountPage: React.FC = () => {
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
             <h1 className="m-editorial-h2">Account verification issue</h1>
             <p className="m-panel-lead" style={{ color: '#DC2626' }}>{authError}</p>
-            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate('/mohit/auth?next=/mohit/account')}>
+            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate(authPath({ next: ROUTES.account }))}>
               Sign in again →
             </button>
           </div>
@@ -154,7 +177,7 @@ export const MohitAccountPage: React.FC = () => {
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
             <h1 className="m-editorial-h2">Sign in to view your gifts</h1>
             <p className="m-panel-lead">Manage your live gifts, payment history, analytics, and Pro passes.</p>
-            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate('/mohit/auth?next=/mohit/account')}>
+            <button type="button" className="m-crimson-btn" style={{ width: '100%' }} onClick={() => navigate(authPath({ next: ROUTES.account }))}>
               Sign in / Create Account →
             </button>
           </div>
@@ -312,7 +335,7 @@ export const MohitAccountPage: React.FC = () => {
                 ) : history.length === 0 ? (
                   <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
                     <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>No live gifts yet.</p>
-                    <Link to="/mohit/templates" className="m-crimson-btn" style={{ padding: '0 22px' }}>
+                    <Link to={ROUTES.templates} className="m-crimson-btn" style={{ padding: '0 22px' }}>
                       Create Your First Gift
                     </Link>
                   </div>
@@ -370,7 +393,7 @@ export const MohitAccountPage: React.FC = () => {
                         >
                           <QrCode size={12} style={{ marginRight: 4 }} /> QR
                         </button>
-                        <Link to={`/mohit/analytics/${item.id}`} className="m-outline-pill" style={{ height: 32, padding: '0 12px', fontSize: 12 }}>
+                        <Link to={analyticsPath(item.id)} className="m-outline-pill" style={{ height: 32, padding: '0 12px', fontSize: 12 }}>
                           Analytics
                         </Link>
                       </div>
@@ -383,6 +406,11 @@ export const MohitAccountPage: React.FC = () => {
             {/* Tab 2: Payment & Order History */}
             {tab === 'payments' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {focusOrderId && ordersLoaded && !orders.some((o) => o.order_id === focusOrderId) && (
+                  <div className="m-context-notice" role="status">
+                    This order is not available in your account. It may belong to a different sign-in, or it may have been removed.
+                  </div>
+                )}
                 {orders.length === 0 ? (
                   <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
                     <CreditCard size={28} color="#9E858E" style={{ marginBottom: 8 }} />
@@ -403,7 +431,12 @@ export const MohitAccountPage: React.FC = () => {
                       year: 'numeric',
                     });
                     return (
-                      <div key={o.order_id} className="m-gift-card-box" style={{ padding: 16 }}>
+                      <div
+                        key={o.order_id}
+                        id={`order-${o.order_id}`}
+                        className={`m-gift-card-box${o.order_id === focusOrderId ? ' m-order-highlight' : ''}`}
+                        style={{ padding: 16 }}
+                      >
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                           <strong style={{ fontSize: 15 }}>{planName}</strong>
                           <strong style={{ fontFamily: 'DM Sans, sans-serif', fontSize: 18, color: '#C8385A' }}>
@@ -455,7 +488,7 @@ export const MohitAccountPage: React.FC = () => {
             {tab === 'wishlist' && (
               <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>
                 <p style={{ color: 'var(--m-mute)', margin: '0 0 12px' }}>Save your favorite templates while browsing.</p>
-                <Link to="/mohit/templates" className="m-outline-pill">Explore Templates</Link>
+                <Link to={ROUTES.templates} className="m-outline-pill">Explore Templates</Link>
               </div>
             )}
 
@@ -470,7 +503,7 @@ export const MohitAccountPage: React.FC = () => {
                   className="m-crimson-btn"
                   onClick={async () => {
                     try {
-                      await navigator.clipboard.writeText('https://smoochpage.store/mohit');
+                      await navigator.clipboard.writeText('https://smoochpage.store/');
                       setReferralCopied(true);
                       window.setTimeout(() => setReferralCopied(false), 1800);
                     } catch {

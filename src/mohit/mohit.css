@@ -2553,3 +2553,133 @@
   border-radius: 50%;
   background: #22C55E;
 }
+
+/* ---------------------------------------------------------------------------
+   Notification centre (server-backed feed, real timestamps)
+   --------------------------------------------------------------------------- */
+.m-notif-item.unread {
+  background: #FFF7F9;
+}
+
+.m-notif-head button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.m-notif-empty {
+  padding: 14px;
+  font-size: 12.5px;
+  color: var(--m-mute);
+  text-align: center;
+}
+
+.m-notif-retry {
+  border: none;
+  background: none;
+  color: var(--m-accent, #8E2F43);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  padding: 0;
+  font: inherit;
+}
+
+.m-notif-all {
+  display: block;
+  padding: 11px 14px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--m-accent, #8E2F43);
+  text-decoration: none;
+}
+
+.m-notif-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.m-notif-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.m-notif-page-head h1 {
+  font-size: clamp(22px, 5vw, 30px);
+  margin: 0;
+}
+
+.m-notif-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--m-line);
+  border-radius: 18px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.m-notif-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--m-line);
+  text-decoration: none;
+  color: var(--m-ink);
+}
+
+.m-notif-row:last-child {
+  border-bottom: none;
+}
+
+.m-notif-row.unread {
+  background: #FFF7F9;
+}
+
+.m-notif-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-notif-row-main strong {
+  display: block;
+  font-size: 14px;
+}
+
+.m-notif-row-main p {
+  margin: 3px 0 4px;
+  font-size: 13px;
+  color: var(--m-mute);
+  overflow-wrap: anywhere;
+}
+
+.m-notif-row-main time {
+  font-size: 11.5px;
+  color: var(--m-soft);
+}
+
+.m-notif-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.m-order-highlight {
+  outline: 2px solid #C8385A;
+  outline-offset: 2px;
+}
+
+.m-context-notice {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #FEF3C7;
+  color: #92400E;
+  font-size: 13px;
+  margin-bottom: 12px;
+}

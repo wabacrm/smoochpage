@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/card_payload.php';
+require_once __DIR__ . '/lib/notifications.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? 'summary', 32);
@@ -52,6 +53,19 @@ if ($action === 'summary') {
         'entitlements' => $entitlements,
         'gifts' => $gifts,
         'orders' => $orders,
+    ]);
+}
+
+if ($action === 'notifications') {
+    requireHttpMethod(['GET']);
+    $user = requireFirebaseUser($pdo);
+    $before = isset($_GET['before']) ? substr((string)$_GET['before'], 0, 140) : null;
+    $limit = (int)($_GET['limit'] ?? NOTIFICATIONS_DEFAULT_LIMIT);
+    $feed = buildUserNotifications($pdo, (string)$user['id'], $before, $limit);
+    jsonSuccess([
+        'items' => $feed['items'],
+        'next_cursor' => $feed['next_cursor'],
+        'server_time' => time(),
     ]);
 }
 

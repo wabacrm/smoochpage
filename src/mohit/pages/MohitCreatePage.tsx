@@ -32,9 +32,10 @@ import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { getMohitProduct, useCatalog } from '../data/catalog';
 import '../mohit.css';
+import { requestNotificationsRefresh } from '../../lib/notifications';
+import { templatePath, createPath, authPath } from '../../routes';
 
 const HISTORY_KEY = 'ptrexx_card_history_v1';
-const NOTIF_KEY = 'mohit_notifications_v1';
 
 const HEARD_FROM = [
   'Instagram ad',
@@ -190,19 +191,11 @@ export const MohitCreatePage: React.FC = () => {
         const entry: SavedCardEntry = { id: res.id || payload.i, url, createdAt: Date.now(), payload: safePayload };
         localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
 
-        const nRaw = localStorage.getItem(NOTIF_KEY);
-        const nPrev = nRaw ? JSON.parse(nRaw) : [];
-        const notif = {
-          id: res.id || payload.i,
-          title: `Your gift for ${payload.t} is live!`,
-          time: 'Just now',
-          unread: true,
-          url,
-        };
-        localStorage.setItem(NOTIF_KEY, JSON.stringify([notif, ...nPrev].slice(0, 12)));
       } catch {
         // ignore storage quota errors
       }
+      // The published card now exists server-side: refresh the notification feed (real timestamp, deep link).
+      requestNotificationsRefresh();
     } finally {
       publishingRef.current = false;
       setPublishing(false);
@@ -267,17 +260,13 @@ export const MohitCreatePage: React.FC = () => {
             type="button"
             className="m-auth-cta"
             onClick={() =>
-              navigate(
-                `/mohit/start?next=${encodeURIComponent(`/mohit/create/${product.slug}`)}&back=${encodeURIComponent(
-                  `/mohit/templates/${product.slug}`
-                )}`
-              )
+              navigate(authPath({ mode: 'start', next: createPath(product.slug), back: templatePath(product.slug) }))
             }
           >
             Continue to Sign in →
           </button>
           <Link
-            to={`/mohit/templates/${product.slug}`}
+            to={templatePath(product.slug)}
             style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: 'var(--m-mute)', textDecoration: 'underline' }}
           >
             ← Back to {product.title}
@@ -291,7 +280,7 @@ export const MohitCreatePage: React.FC = () => {
     <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', paddingBottom: 88 }}>
       {/* Refined Top Stepper Header */}
       <header className="m-create-header">
-        <Link to={`/mohit/templates/${product.slug}`} className="m-brand-icon" style={{ textDecoration: 'none' }}>
+        <Link to={templatePath(product.slug)} className="m-brand-icon" style={{ textDecoration: 'none' }}>
           sp.
         </Link>
 

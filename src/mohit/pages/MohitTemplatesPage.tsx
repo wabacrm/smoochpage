@@ -7,6 +7,7 @@ import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_CATEGORIES, useCatalog, type MohitCategory } from '../data/catalog';
 import '../mohit.css';
+import { templatePath, demoPath } from '../../routes';
 
 export const MohitTemplatesPage: React.FC = () => {
   const ready = usePageReady(200);
@@ -136,7 +137,7 @@ export const MohitTemplatesPage: React.FC = () => {
         <div className="m-tpl-grid">
           {filtered.map((p) => (
             <div key={p.slug} className="m-card">
-              <Link to={`/mohit/templates/${p.slug}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+              <Link to={templatePath(p.slug)} style={{ textDecoration: 'none', color: 'inherit' }}>
                 <div
                   className={`m-card-thumb ${p.isDarkSpecial ? 'dark-special' : ''}`}
                   style={{ background: p.gradient }}
@@ -161,14 +162,14 @@ export const MohitTemplatesPage: React.FC = () => {
               </Link>
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 <Link
-                  to={`/mohit/templates/${p.slug}`}
+                  to={templatePath(p.slug)}
                   className="m-crimson-btn"
                   style={{ height: 32, fontSize: 11.5 }}
                 >
                   Use template
                 </Link>
                 <Link
-                  to={`/mohit/demo/${p.slug}`}
+                  to={demoPath(p.slug)}
                   className="m-outline-pill"
                   style={{ height: 32, padding: '0 10px', fontSize: 11.5 }}
                 >

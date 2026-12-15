@@ -1,6 +1,12 @@
 let initPromise: Promise<void> | null = null;
 let loadedProviders = false;
+let activeGa4Id: string | null = null;
+let historyHookInstalled = false;
+let lastGatedPath: string | null = null;
+let lastAllowed: boolean | null = null;
 
+// Routes where no third-party tracking may run (recipient cards, private account/creation flows,
+// authentication, admin and the classic studio where private photos and notes are entered).
 const PRIVATE_ROUTE_PREFIXES = [
   '/sorry',
   '/miss',
@@ -14,26 +20,29 @@ const PRIVATE_ROUTE_PREFIXES = [
   '/diwali',
   '/dinner',
   '/admin',
-  '/mohit/account',
-  '/mohit/analytics',
-  '/mohit/create',
+  '/account',
+  '/analytics',
+  '/create',
+  '/auth',
+  '/start',
+  '/notifications',
+  '/old',
+  // Legacy storefront prefix: always redirected, never tracked on its own
+  '/mohit',
 ];
 
 const PUBLIC_ROUTE_EXACT = new Set([
   '/',
+  '/templates',
   '/about',
   '/pricing',
   '/privacy-policy',
   '/terms',
   '/refund-policy',
   '/contact',
-  '/mohit',
-  '/mohit/templates',
-  '/mohit/auth',
-  '/mohit/start',
 ]);
 
-const PUBLIC_ROUTE_PREFIXES = ['/mohit/templates/', '/mohit/demo/'];
+const PUBLIC_ROUTE_PREFIXES = ['/templates/', '/demo/'];
 
 declare global {
   interface Window {
@@ -64,7 +73,8 @@ export function isValidClarityId(value: unknown): value is string {
 }
 
 export function isPrivateOrRecipientPath(pathname: string): boolean {
-  const clean = (pathname || '/').split(/[?#]/, 1)[0].toLowerCase() || '/';
+  let clean = (pathname || '/').split(/[?#]/, 1)[0].toLowerCase() || '/';
+  if (clean.length > 1) clean = clean.replace(/\/+$/, '') || '/';
   if (
     PRIVATE_ROUTE_PREFIXES.some(
       (prefix) => clean === prefix || clean.startsWith(`${prefix}/`)
@@ -129,6 +139,8 @@ export function injectMetaPixel(pixelId: string): boolean {
     window.fbq = fbq;
     window._fbq = fbq;
   }
+  // SPA route changes are gated in applyRouteTrackingGate(); never let the pixel auto-track history changes.
+  (window.fbq as unknown as { disablePushState?: boolean }).disablePushState = true;
 
   appendExternalScript('rz-meta-pixel', 'https://connect.facebook.net/en_US/fbevents.js');
   window.fbq('init', cleanId);
@@ -154,6 +166,8 @@ export function injectGA4(ga4Id: string): boolean {
     `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanId)}`
   );
   window.gtag('js', new Date());
+  activeGa4Id = cleanId;
+  setGa4Disabled(!shouldAllowTracking(window.location.pathname));
   window.gtag('config', cleanId);
   return true;
 }
@@ -176,9 +190,68 @@ export function injectClarity(clarityId: string): boolean {
   return true;
 }
 
+function setGa4Disabled(disabled: boolean): void {
+  if (!activeGa4Id) return;
+  (window as unknown as Record<string, unknown>)[`ga-disable-${activeGa4Id}`] = disabled;
+}
+
+/**
+ * Enforces the private-route rules after providers have loaded. Called on every SPA navigation
+ * (and synchronously from the history hook, before GA4 can observe the new URL):
+ *  - private route: GA4 hits disabled, Clarity recording stopped, no Meta PageView
+ *  - public route:  GA4 re-enabled, Clarity resumed, one Meta PageView per path change
+ */
+export function applyRouteTrackingGate(pathname: string): void {
+  if (typeof window === 'undefined') return;
+  const allowed = shouldAllowTracking(pathname);
+  setGa4Disabled(!allowed);
+  if (typeof window.clarity === 'function' && lastAllowed !== null && lastAllowed !== allowed) {
+    try {
+      window.clarity(allowed ? 'start' : 'stop');
+    } catch {
+      // ignore
+    }
+  }
+  lastAllowed = allowed;
+  if (allowed && loadedProviders && lastGatedPath !== null && lastGatedPath !== pathname && typeof window.fbq === 'function') {
+    try {
+      window.fbq('track', 'PageView');
+    } catch {
+      // ignore
+    }
+  }
+  lastGatedPath = pathname;
+}
+
+function installHistoryGate(): void {
+  if (historyHookInstalled || typeof window === 'undefined' || !window.history) return;
+  historyHookInstalled = true;
+  const wrap = (method: 'pushState' | 'replaceState') => {
+    const original = window.history[method].bind(window.history);
+    window.history[method] = ((data: unknown, unused: string, url?: string | URL | null) => {
+      if (url !== undefined && url !== null) {
+        try {
+          const next = new URL(String(url), window.location.href);
+          // Disable before the URL changes so GA4 history listeners never send a hit for a private page.
+          if (!shouldAllowTracking(next.pathname)) setGa4Disabled(true);
+        } catch {
+          // ignore malformed URLs; router will handle them
+        }
+      }
+      return original(data, unused, url);
+    }) as History[typeof method];
+  };
+  wrap('pushState');
+  wrap('replaceState');
+  window.addEventListener('popstate', () => applyRouteTrackingGate(window.location.pathname));
+}
+
 export function resetTrackingForTests(): void {
   initPromise = null;
   loadedProviders = false;
+  activeGa4Id = null;
+  lastGatedPath = null;
+  lastAllowed = null;
 }
 
 export async function initTracking(pathname?: string): Promise<void> {
@@ -201,6 +274,7 @@ export async function initTracking(pathname?: string): Promise<void> {
         return;
       }
       let anyLoaded = false;
+      installHistoryGate();
       if (isValidMetaPixelId(data?.meta_pixel_id)) {
         anyLoaded = injectMetaPixel(data.meta_pixel_id) || anyLoaded;
       }
@@ -211,6 +285,8 @@ export async function initTracking(pathname?: string): Promise<void> {
         anyLoaded = injectClarity(data.clarity_id) || anyLoaded;
       }
       loadedProviders = true;
+      lastGatedPath = window.location.pathname;
+      lastAllowed = true;
       void anyLoaded;
     } catch {
       // Allow retry on next navigation if transient network failure occurs

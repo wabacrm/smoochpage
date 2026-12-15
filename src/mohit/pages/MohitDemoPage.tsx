@@ -4,6 +4,7 @@ import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { getMohitProduct, useCatalog } from '../data/catalog';
 import { useAuth } from '../../lib/auth';
 import '../mohit.css';
+import { templatePath, demoPath, createPath, authPath } from '../../routes';
 
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -14,9 +15,9 @@ export const MohitDemoPage: React.FC = () => {
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
   const handleMakeYours = () => {
-    const target = `/mohit/create/${product.slug}`;
+    const target = createPath(product.slug);
     if (!user) {
-      navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(`/mohit/demo/${product.slug}`)}`);
+      navigate(authPath({ mode: 'start', next: target, back: demoPath(product.slug) }));
     } else {
       navigate(target);
     }
@@ -26,7 +27,7 @@ export const MohitDemoPage: React.FC = () => {
     <div className="mohit-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#FAF6F3' }}>
       {/* Top Demo Banner */}
       <div className="m-demo-banner">
-        <Link to={`/mohit/templates/${product.slug}`} className="m-demo-back">
+        <Link to={templatePath(product.slug)} className="m-demo-back">
           <ArrowLeft size={15} />
           <span>Back</span>
         </Link>

@@ -26,6 +26,7 @@ import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
+import { ROUTES, templatePath, demoPath, createPath, authPath } from '../../routes';
 
 export const MohitProductPage: React.FC = () => {
   const ready = usePageReady(220);
@@ -110,10 +111,10 @@ export const MohitProductPage: React.FC = () => {
   const { user } = useAuth();
 
   const handleUseTemplate = () => {
-    const backPath = `/mohit/templates/${product.slug}`;
-    const target = `/mohit/create/${product.slug}`;
+    const backPath = templatePath(product.slug);
+    const target = createPath(product.slug);
     if (!user) {
-      navigate(`/mohit/start?next=${encodeURIComponent(target)}&back=${encodeURIComponent(backPath)}`);
+      navigate(authPath({ mode: 'start', next: target, back: backPath }));
     } else {
       navigate(target);
     }
@@ -291,9 +292,9 @@ export const MohitProductPage: React.FC = () => {
 
         {/* Breadcrumb */}
         <nav className="m-breadcrumb" aria-label="Breadcrumb">
-          <Link to="/mohit">Home</Link>
+          <Link to={ROUTES.home}>Home</Link>
           <span>/</span>
-          <Link to="/mohit/templates">Templates</Link>
+          <Link to={ROUTES.templates}>Templates</Link>
           <span>/</span>
           <span>{product.title}</span>
         </nav>
@@ -425,7 +426,7 @@ export const MohitProductPage: React.FC = () => {
                 Personalise Template
               </button>
               <Link
-                to={`/mohit/demo/${product.slug}`}
+                to={demoPath(product.slug)}
                 className="m-outline-pill"
               >
                 Preview Live <ExternalLink size={14} style={{ marginLeft: 6 }} />
@@ -549,7 +550,7 @@ export const MohitProductPage: React.FC = () => {
               <div className="m-sec-head">
                 <h2 className="m-editorial-h2" style={{ margin: 0 }}>Interactive Phone Preview</h2>
                 <Link
-                  to={`/mohit/demo/${product.slug}`}
+                  to={demoPath(product.slug)}
                   className="m-view-all"
                 >
                   Open full screen ↗
@@ -752,11 +753,11 @@ export const MohitProductPage: React.FC = () => {
         <section id="related" style={{ marginTop: 28 }}>
           <div className="m-sec-head">
             <h2 className="m-editorial-h2" style={{ margin: 0 }}>You might also like</h2>
-            <Link to="/mohit/templates" className="m-view-all">View all &gt;</Link>
+            <Link to={ROUTES.templates} className="m-view-all">View all &gt;</Link>
           </div>
           <div className="m-tpl-grid">
             {related.map((p) => (
-              <Link key={p.slug} to={`/mohit/templates/${p.slug}`} className="m-card">
+              <Link key={p.slug} to={templatePath(p.slug)} className="m-card">
                 <div className="m-card-thumb" style={{ background: p.gradient }}>
                   <span className="m-card-emoji">{p.emoji}</span>
                 </div>
@@ -785,7 +786,7 @@ export const MohitProductPage: React.FC = () => {
         </div>
         <div className="m-sticky-actions">
           <Link
-            to={`/mohit/demo/${product.slug}`}
+            to={demoPath(product.slug)}
             className="m-outline-pill m-sticky-live"
           >
             Live

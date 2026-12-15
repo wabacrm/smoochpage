@@ -7,6 +7,7 @@ require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/coupons.php';
+require_once __DIR__ . '/lib/catalog.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -308,7 +309,8 @@ if ($action === 'save_template') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(16384);
     $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($body['slug'] ?? '')));
-    $tplKey = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['template_key'] ?? '')));
+    $rawTplKey = (string)($body['template_key'] ?? '');
+    $tplKey = normalizeTemplateKey($rawTplKey);
     $title = sanitizeStringInput($body['title'] ?? '', 120);
     $category = sanitizeStringInput($body['category'] ?? 'couple', 64);
     $priceInr = max(0, min(100000, (int)($body['price_inr'] ?? 49)));
@@ -318,6 +320,9 @@ if ($action === 'save_template') {
 
     if ($slug === '' || $tplKey === '' || $title === '') {
         jsonError(400, 'Template slug, key, and title are required', 'invalid_template');
+    }
+    if (isReservedTemplateKey($rawTplKey) || isReservedTemplateKey($tplKey)) {
+        jsonError(400, 'This template key is reserved for a site page. Choose a different key.', 'reserved_template_key');
     }
 
     $now = time();

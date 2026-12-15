@@ -7,6 +7,36 @@ declare(strict_types=1);
  * and provides single-source-of-truth pricing & Pro entitlement resolution.
  */
 
+/**
+ * Root path segments owned by the application. A template key must never resolve to one of these,
+ * otherwise recipient links (/{templateKey}/#c=…) would collide with application routes.
+ * Keep in sync with RESERVED_ROOT_SEGMENTS in src/routes.ts.
+ */
+const RESERVED_TEMPLATE_KEYS = [
+    'templates', 'demo', 'create', 'auth', 'start', 'account', 'analytics', 'notifications',
+    'old', 'mohit', 'admin', 'api', 'assets',
+    'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
+];
+
+/** Normalises a template key exactly as the admin API stores it (lowercase a–z, 0–9 only). */
+function normalizeTemplateKey(string $raw): string {
+    return (string)preg_replace('/[^a-z0-9]/', '', strtolower(trim($raw)));
+}
+
+/** True when the (raw or normalised) key collides with a reserved application route. */
+function isReservedTemplateKey(string $raw): bool {
+    $key = normalizeTemplateKey($raw);
+    if ($key === '') {
+        return false;
+    }
+    foreach (RESERVED_TEMPLATE_KEYS as $reserved) {
+        if ($key === normalizeTemplateKey($reserved)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function getCanonicalTemplateCatalogDefaults(): array {
     return [
         [
