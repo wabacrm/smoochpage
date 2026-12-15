@@ -9,10 +9,15 @@
 - **Idempotency:** Uses `CREATE TABLE IF NOT EXISTS` (6 tables: `email_templates`, `email_automation_rules`, `email_preferences`, `email_suppressions`, `email_campaigns`, `email_queue`) and `INSERT IGNORE INTO` (10 default templates, 10 default rules).
 - **Timestamps:** `INT UNSIGNED` Unix timestamps (`UNIX_TIMESTAMP()`), matching `users`, `orders`, `subscriptions`, and `email_logs`.
 
-## 2. Prerequisites for `u633762037_test`
-1. Inspect `u633762037_test` first (`SHOW TABLES;`).
-2. `phase-2-email-automation-migration.sql` creates standalone tables with no DDL foreign keys, so it can run on an empty DB. **However**, `STAGING-VERIFICATION.sql` and runtime PHP queries (`email_engine.php`, `email-admin.php`) join against `users`, `orders`, `subscriptions`, `template_entitlements`, `email_logs`, and `admin_audit_logs`.
-3. If `u633762037_test` is empty, import `project-audit/SMOOCHPAGE_FINAL_DATABASE.sql` and `project-audit/module-1-database-migration.sql` into `u633762037_test` first (never from/onto `u633762037_db` writes).
+## 2. Verified SQL Safety & Dependency Order (`u633762037_test`)
+- **`project-audit/SMOOCHPAGE_FINAL_DATABASE.sql` (330 lines):** **Schema-only** (`CREATE TABLE IF NOT EXISTS` for 15 base tables). Zero `INSERT`, `UPDATE`, `DELETE`, customer records, payment rows, credentials, or tokens. Safe for staging.
+- **`project-audit/module-1-database-migration.sql` (357 lines):** **Requires `SMOOCHPAGE_FINAL_DATABASE.sql` first** (`ALTER TABLE` on `templates`, `orders`, `cards`; FKs to `users` and `orders`). Uses `ADD COLUMN IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS`, and `INSERT IGNORE` (11 templates + 3 subscription plans). Non-destructive.
+- **`project-audit/phase-2-email-automation-migration.sql` (185 lines):** Uses `CREATE TABLE IF NOT EXISTS` (6 `email_*` tables) and `INSERT IGNORE` (10 templates + 10 rules). Non-destructive.
+- **Exact Import Order (on empty `u633762037_test`):**
+  1. `project-audit/SMOOCHPAGE_FINAL_DATABASE.sql`
+  2. `project-audit/module-1-database-migration.sql`
+  3. `project-audit/phase-2-email-automation-migration.sql`
+  4. `project-audit/email-automation/STAGING-VERIFICATION.sql` (phpMyAdmin SQL tab; uses `START TRANSACTION ... ROLLBACK` for clean test writes).
 
 ## 3. Option A — phpMyAdmin Staging Procedure (Recommended)
 1. Open Hostinger **phpMyAdmin** and select **`u633762037_test`** in the left sidebar (confirm header shows `Database: u633762037_test`).
