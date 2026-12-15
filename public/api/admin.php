@@ -7,6 +7,7 @@ require_once __DIR__ . '/lib/mailer.php';
 require_once __DIR__ . '/lib/audit.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/coupons.php';
+require_once __DIR__ . '/lib/catalog.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -77,12 +78,13 @@ if ($action === 'validate_coupon') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(8192);
     $code = normalizeCouponCode(sanitizeStringInput($body['code'] ?? '', 32));
+    $orderAmountInr = isset($body['amount_inr']) && is_numeric($body['amount_inr']) ? (int)$body['amount_inr'] : null;
     if ($code === '') {
         jsonError(400, 'Coupon code is required', 'invalid_coupon');
     }
 
     $cStmt = $pdo->prepare(
-        'SELECT code, discount_type, discount_value, max_uses, used_count, expires_at, is_active FROM coupons WHERE code = ? LIMIT 1'
+        'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active FROM coupons WHERE code = ? LIMIT 1'
     );
     $cStmt->execute([$code]);
     $cRow = $cStmt->fetch();
@@ -96,19 +98,32 @@ if ($action === 'validate_coupon') {
         if ($cRow['max_uses'] !== null && (int)$cRow['used_count'] >= (int)$cRow['max_uses']) {
             jsonError(404, 'Coupon usage limit reached', 'coupon_exhausted');
         }
+        $minOrderInr = (int)($cRow['min_order_inr'] ?? 0);
+        if ($orderAmountInr !== null && $orderAmountInr > 0 && $minOrderInr > $orderAmountInr) {
+            jsonError(400, "Minimum order amount for {$cRow['code']} is ₹{$minOrderInr}", 'coupon_min_not_met');
+        }
         jsonSuccess([
             'valid' => true,
             'coupon' => [
                 'code' => $cRow['code'],
                 'type' => $cRow['discount_type'],
                 'value' => (int)$cRow['discount_value'],
+                'min_order_inr' => $minOrderInr,
             ],
         ]);
     }
 
     foreach ($settings['coupons'] as $c) {
-        if (strtoupper((string)($c['code'] ?? '')) === $code) {
-            jsonSuccess(['valid' => true, 'coupon' => $c]);
+        if (normalizeCouponCode((string)($c['code'] ?? '')) === $code) {
+            jsonSuccess([
+                'valid' => true,
+                'coupon' => [
+                    'code' => $code,
+                    'type' => ($c['type'] ?? '') === 'flat' ? 'flat' : 'percent',
+                    'value' => (int)($c['value'] ?? 0),
+                    'min_order_inr' => 0,
+                ],
+            ]);
         }
     }
     jsonError(404, 'Invalid coupon code', 'invalid_coupon');
@@ -254,6 +269,9 @@ if ($action === 'save_settings') {
             'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['ga4_id'] ?? ''))),
             'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['clarity_id'] ?? ''))),
             'coupons' => $syncedCoupons,
+            'allow_coupon_subscription_stacking' => array_key_exists('allow_coupon_subscription_stacking', $body)
+                ? (bool)$body['allow_coupon_subscription_stacking']
+                : (bool)($settings['allow_coupon_subscription_stacking'] ?? false),
         ];
 
         $jsonPayload = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -291,7 +309,8 @@ if ($action === 'save_template') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(16384);
     $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($body['slug'] ?? '')));
-    $tplKey = preg_replace('/[^a-z0-9]/', '', strtolower((string)($body['template_key'] ?? '')));
+    $rawTplKey = (string)($body['template_key'] ?? '');
+    $tplKey = normalizeTemplateKey($rawTplKey);
     $title = sanitizeStringInput($body['title'] ?? '', 120);
     $category = sanitizeStringInput($body['category'] ?? 'couple', 64);
     $priceInr = max(0, min(100000, (int)($body['price_inr'] ?? 49)));
@@ -301,6 +320,9 @@ if ($action === 'save_template') {
 
     if ($slug === '' || $tplKey === '' || $title === '') {
         jsonError(400, 'Template slug, key, and title are required', 'invalid_template');
+    }
+    if (isReservedTemplateKey($rawTplKey) || isReservedTemplateKey($tplKey)) {
+        jsonError(400, 'This template key is reserved for a site page. Choose a different key.', 'reserved_template_key');
     }
 
     $now = time();

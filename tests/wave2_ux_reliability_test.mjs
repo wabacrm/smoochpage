@@ -15,9 +15,11 @@ test('Wave 2: mobile viewport allows zoom and robots.txt protects all 11 recipie
   const robots = read('public/robots.txt');
   for (const r of [
     '/admin',
-    '/mohit/account',
-    '/mohit/analytics',
-    '/mohit/create',
+    '/account',
+    '/analytics',
+    '/create',
+    '/auth',
+    '/start',
     '/sorry',
     '/miss',
     '/thanks',

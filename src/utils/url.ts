@@ -1,3 +1,5 @@
+import { legacyMohitToRoot } from '../routes';
+
 const INTERNAL_ORIGIN = 'https://smoochpage.local';
 
 /**
@@ -18,7 +20,7 @@ function hasControlOrBackslash(value: string): boolean {
 
 export function safeInternalPath(
   raw: string | null | undefined,
-  fallback = '/mohit'
+  fallback = '/'
 ): string {
   if (typeof raw !== 'string') return fallback;
 
@@ -50,7 +52,9 @@ export function safeInternalPath(
     ) {
       return fallback;
     }
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    // Legacy storefront prefix: /mohit/... → root equivalent (e.g. next=/mohit/create/x → /create/x)
+    const pathname = legacyMohitToRoot(parsed.pathname) ?? parsed.pathname;
+    return `${pathname}${parsed.search}${parsed.hash}`;
   } catch {
     return fallback;
   }

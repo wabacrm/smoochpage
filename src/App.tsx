@@ -1,13 +1,48 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { legacyMohitToRoot } from './routes';
 import { PageSkeleton } from './components/PageSkeleton';
 import { initAuthListener } from './lib/auth';
-import { initTracking } from './utils/analytics';
+import { applyRouteTrackingGate, initTracking, isPrivateOrRecipientPath } from './utils/analytics';
 
 const TrackingGate: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(() => {
+    applyRouteTrackingGate(pathname);
     void initTracking(pathname);
+  }, [pathname]);
+  return null;
+};
+
+const SITE_ORIGIN = 'https://smoochpage.store';
+
+function upsertHeadTag(selector: string, create: () => HTMLElement): HTMLElement {
+  let el = document.head.querySelector(selector) as HTMLElement | null;
+  if (!el) {
+    el = create();
+    document.head.appendChild(el);
+  }
+  return el;
+}
+
+/** Keeps the canonical URL and robots directive in step with the current route. */
+const RouteHead: React.FC = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const isPrivate = isPrivateOrRecipientPath(pathname);
+    const robots = upsertHeadTag('meta[name="robots"]', () => {
+      const m = document.createElement('meta');
+      m.setAttribute('name', 'robots');
+      return m;
+    });
+    robots.setAttribute('content', isPrivate ? 'noindex, nofollow' : 'index, follow');
+    const canonical = upsertHeadTag('link[rel="canonical"]', () => {
+      const l = document.createElement('link');
+      l.setAttribute('rel', 'canonical');
+      return l;
+    });
+    const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
+    canonical.setAttribute('href', `${SITE_ORIGIN}${isPrivate ? '/' : cleanPath}`);
   }, [pathname]);
   return null;
 };
@@ -29,6 +64,17 @@ const MohitDemoPage = lazy(() => import('./mohit/pages/MohitDemoPage').then((m) 
 const MohitHomePage = lazy(() => import('./mohit/pages/MohitHomePage').then((m) => ({ default: m.MohitHomePage })));
 const MohitProductPage = lazy(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
 const MohitTemplatesPage = lazy(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
+const MohitNotificationsPage = lazy(() => import('./mohit/pages/MohitNotificationsPage').then((m) => ({ default: m.MohitNotificationsPage })));
+
+/**
+ * Client-side fallback for legacy /mohit/* URLs (the server issues a 301 via .htaccess first).
+ * Preserves the remaining path, query string and hash.
+ */
+const LegacyMohitRedirect: React.FC = () => {
+  const { pathname, search, hash } = useLocation();
+  const target = legacyMohitToRoot(pathname) ?? '/';
+  return <Navigate to={`${target}${search}${hash}`} replace />;
+};
 
 export const App: React.FC = () => {
   useEffect(() => {
@@ -38,9 +84,24 @@ export const App: React.FC = () => {
   return (
     <BrowserRouter>
       <TrackingGate />
+      <RouteHead />
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
-          <Route path="/" element={<CreatorPage />} />
+          {/* Storefront (primary experience) at the domain root */}
+          <Route path="/" element={<MohitHomePage />} />
+          <Route path="/templates" element={<MohitTemplatesPage />} />
+          <Route path="/templates/:slug" element={<MohitProductPage />} />
+          <Route path="/demo/:slug" element={<MohitDemoPage />} />
+          <Route path="/create/:slug" element={<MohitCreatePage />} />
+          <Route path="/auth" element={<MohitAuthPage mode="auth" />} />
+          <Route path="/start" element={<MohitAuthPage mode="start" />} />
+          <Route path="/account" element={<MohitAccountPage />} />
+          <Route path="/analytics/:id" element={<MohitAnalyticsPage />} />
+          <Route path="/notifications" element={<MohitNotificationsPage />} />
+          {/* Classic studio, preserved at /old/ */}
+          <Route path="/old" element={<CreatorPage />} />
+          <Route path="/old/*" element={<CreatorPage />} />
+          {/* Shared business, legal and admin pages */}
           <Route path="/about" element={<AboutPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
@@ -48,15 +109,10 @@ export const App: React.FC = () => {
           <Route path="/refund-policy" element={<RefundPolicyPage />} />
           <Route path="/contact" element={<ContactPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="/mohit" element={<MohitHomePage />} />
-          <Route path="/mohit/templates" element={<MohitTemplatesPage />} />
-          <Route path="/mohit/templates/:slug" element={<MohitProductPage />} />
-          <Route path="/mohit/demo/:slug" element={<MohitDemoPage />} />
-          <Route path="/mohit/create/:slug" element={<MohitCreatePage />} />
-          <Route path="/mohit/auth" element={<MohitAuthPage mode="auth" />} />
-          <Route path="/mohit/start" element={<MohitAuthPage mode="start" />} />
-          <Route path="/mohit/account" element={<MohitAccountPage />} />
-          <Route path="/mohit/analytics/:id" element={<MohitAnalyticsPage />} />
+          {/* Legacy storefront prefix (permanent compatibility) */}
+          <Route path="/mohit" element={<LegacyMohitRedirect />} />
+          <Route path="/mohit/*" element={<LegacyMohitRedirect />} />
+          {/* Recipient links (unchanged URL format) */}
           <Route path="/sorry/*" element={<RecipientPage forcedTemplate="sorry" />} />
           <Route path="/miss/*" element={<RecipientPage forcedTemplate="miss" />} />
           <Route path="/thanks/*" element={<RecipientPage forcedTemplate="thanks" />} />

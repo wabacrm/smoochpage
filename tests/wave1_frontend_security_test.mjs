@@ -80,7 +80,7 @@ const codec = await import('../src/utils/codec.ts');
 const { MOHIT_PRODUCTS } = await import('../src/mohit/data/catalog.ts');
 
 // Helper mock DOM for analytics injection tests
-function installMockDom(hostname = 'smoochpage.store', pathname = '/mohit') {
+function installMockDom(hostname = 'smoochpage.store', pathname = '/') {
   const elements = new Map();
   const appended = [];
   const doc = {
@@ -130,9 +130,16 @@ function installMockDom(hostname = 'smoochpage.store', pathname = '/mohit') {
 
 // FE-001: safeInternalPath redirect validation
 test('FE-001: safeInternalPath allows safe relative paths and rejects malicious redirects', () => {
-  assert.equal(safeInternalPath('/mohit/create/birthday-special?a=1#h'), '/mohit/create/birthday-special?a=1#h');
-  assert.equal(safeInternalPath('/mohit/account'), '/mohit/account');
+  assert.equal(safeInternalPath('/create/birthday-special?a=1#h'), '/create/birthday-special?a=1#h');
+  assert.equal(safeInternalPath('/account'), '/account');
+  assert.equal(safeInternalPath('/old/'), '/old/');
   assert.equal(safeInternalPath('/'), '/');
+  // Default fallback is now the storefront root
+  assert.equal(safeInternalPath(null), '/');
+  // Legacy /mohit/... destinations (old emails, open tabs) are normalised to root paths
+  assert.equal(safeInternalPath('/mohit/create/birthday-special?a=1#h'), '/create/birthday-special?a=1#h');
+  assert.equal(safeInternalPath('/mohit/account'), '/account');
+  assert.equal(safeInternalPath('/mohit'), '/');
 
   const hostile = [
     null,
@@ -214,6 +221,15 @@ test('FE-002/FE-017: tracking blocks private/recipient paths, honors DNT/GPC, an
     '/dinner',
     '/bday/#c=abc12345',
     '/admin',
+    '/account',
+    '/analytics',
+    '/analytics/abc12345',
+    '/create/loveflix',
+    '/auth',
+    '/start',
+    '/notifications',
+    '/old',
+    '/old/',
     '/mohit/account',
     '/mohit/analytics',
     '/mohit/create/loveflix',
@@ -224,14 +240,16 @@ test('FE-002/FE-017: tracking blocks private/recipient paths, honors DNT/GPC, an
     assert.equal(shouldAllowTracking(p, { doNotTrack: '0', globalPrivacyControl: false }), false);
   }
 
-  assert.equal(isPrivateOrRecipientPath('/mohit'), false);
-  assert.equal(isPrivateOrRecipientPath('/mohit/templates'), false);
-  assert.equal(isPrivateOrRecipientPath('/mohit/templates/loveflix'), false);
-  assert.equal(shouldAllowTracking('/mohit', { doNotTrack: '1', globalPrivacyControl: false }), false);
-  assert.equal(shouldAllowTracking('/mohit', { doNotTrack: '0', globalPrivacyControl: true }), false);
-  assert.equal(shouldAllowTracking('/mohit', { doNotTrack: '0', globalPrivacyControl: false }), true);
+  assert.equal(isPrivateOrRecipientPath('/'), false);
+  assert.equal(isPrivateOrRecipientPath('/templates'), false);
+  assert.equal(isPrivateOrRecipientPath('/templates/'), false);
+  assert.equal(isPrivateOrRecipientPath('/templates/loveflix'), false);
+  assert.equal(isPrivateOrRecipientPath('/demo/loveflix'), false);
+  assert.equal(shouldAllowTracking('/', { doNotTrack: '1', globalPrivacyControl: false }), false);
+  assert.equal(shouldAllowTracking('/', { doNotTrack: '0', globalPrivacyControl: true }), false);
+  assert.equal(shouldAllowTracking('/', { doNotTrack: '0', globalPrivacyControl: false }), true);
 
-  const dom = installMockDom('smoochpage.store', '/mohit');
+  const dom = installMockDom('smoochpage.store', '/');
   const origFetch = globalThis.fetch;
   try {
     resetTrackingForTests();
@@ -257,11 +275,11 @@ test('FE-002/FE-017: tracking blocks private/recipient paths, honors DNT/GPC, an
     assert.equal(fetchCalls, 0);
 
     // First public attempt fails with 503 -> must clear promise and allow retry
-    await initTracking('/mohit');
+    await initTracking('/');
     assert.equal(fetchCalls, 1);
     assert.equal(dom.appended.length, 0);
 
-    await initTracking('/mohit');
+    await initTracking('/');
     assert.equal(fetchCalls, 2);
     assert.equal(dom.appended.length, 3);
   } finally {
@@ -331,7 +349,7 @@ test('FE-003/FE-017: buildSmartShareUrl is removed, encodePayload strips pc/ue, 
 });
 
 test('FE-003: saveCardAndBuildShareUrl returns honest errors instead of silent #m= fallback', async () => {
-  const dom = installMockDom('smoochpage.store', '/mohit/create/loveflix');
+  const dom = installMockDom('smoochpage.store', '/create/loveflix');
   const origFetch = globalThis.fetch;
   globalThis.__wave1AuthState = {
     currentUser: { async getIdToken() { return 'fake-token'; } },

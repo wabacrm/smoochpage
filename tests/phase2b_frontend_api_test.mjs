@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ApiError, apiRequest } from '../src/lib/api.ts';
+import './support/ts-resolve.mjs';
+
+const { ApiError, apiRequest } = await import('../src/lib/api.ts');
 
 test('unauthenticated apiRequest with auth:true throws ApiError 401', async () => {
   await assert.rejects(

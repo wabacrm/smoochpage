@@ -19,6 +19,8 @@ import {
 import { useCatalog } from '../data/catalog';
 import { logout, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from './MohitAuthModal';
+import { formatAbsoluteTime, formatRelativeTime, resolveNotificationLink, useNotifications } from '../../lib/notifications';
+import { ROUTES, templatesCategoryPath, templatePath } from '../../routes';
 
 export const MohitNavbar: React.FC = () => {
   const navigate = useNavigate();
@@ -27,17 +29,10 @@ export const MohitNavbar: React.FC = () => {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [notifications, setNotifications] = useState<{ id: string; title: string; time: string; unread: boolean; url?: string }[]>(() => {
-    try {
-      const raw = localStorage.getItem('mohit_notifications_v1');
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
-    }
-  });
   const [query, setQuery] = useState('');
   const notifWrapRef = useRef<HTMLDivElement | null>(null);
   const { user, loading: authLoading } = useAuth();
+  const notif = useNotifications(user?.id, 10);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -96,16 +91,16 @@ export const MohitNavbar: React.FC = () => {
           </button>
 
           {/* Brand (Centered on mobile, Left on desktop) */}
-          <Link to="/mohit" className="m-brand">
+          <Link to={ROUTES.home} className="m-brand">
             <span className="m-brand-icon">sp.</span>
             <span className="m-brand-word">smoochpage</span>
           </Link>
 
           {/* Desktop Center Tabs */}
           <nav className="m-desktop-tabs" aria-label="Primary navigation">
-            <Link to="/mohit/templates">Templates</Link>
-            <Link to="/mohit/templates?category=birthday">Birthdays</Link>
-            <Link to="/mohit/templates?category=romance">Love</Link>
+            <Link to={ROUTES.templates}>Templates</Link>
+            <Link to={templatesCategoryPath('birthday')}>Birthdays</Link>
+            <Link to={templatesCategoryPath('romance')}>Love</Link>
             <Link to="/pricing">Pricing</Link>
             <Link to="/contact">Help</Link>
           </nav>
@@ -134,56 +129,65 @@ export const MohitNavbar: React.FC = () => {
                   onClick={() => setNotifOpen((v) => !v)}
                 >
                   <Bell size={16} />
-                  {notifications.filter((n) => n.unread).length > 0 && (
-                    <span className="m-notif-badge">
-                      {notifications.filter((n) => n.unread).length}
+                  {notif.unreadCount > 0 && (
+                    <span className="m-notif-badge" aria-label={`${notif.unreadCount} unread`}>
+                      {notif.unreadCount > 9 ? '9+' : notif.unreadCount}
                     </span>
                   )}
                 </button>
 
                 {notifOpen && (
-                  <div className="m-notif-dropdown">
+                  <div className="m-notif-dropdown" role="dialog" aria-label="Notifications">
                     <div className="m-notif-head">
                       <strong>Notifications</strong>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const read = notifications.map((n) => ({ ...n, unread: false }));
-                          setNotifications(read);
-                          localStorage.setItem('mohit_notifications_v1', JSON.stringify(read));
-                        }}
-                      >
+                      <button type="button" onClick={notif.markAllRead} disabled={notif.unreadCount === 0}>
                         Mark all read
                       </button>
                     </div>
-                    {notifications.length === 0 ? (
-                      <div style={{ padding: 14, fontSize: 12.5, color: 'var(--m-mute)', textAlign: 'center' }}>
-                        No notifications yet
+                    {notif.loading && notif.items.length === 0 ? (
+                      <div className="m-notif-empty">Loading…</div>
+                    ) : notif.error && notif.items.length === 0 ? (
+                      <div className="m-notif-empty">
+                        {notif.error}{' '}
+                        <button type="button" className="m-notif-retry" onClick={() => void notif.refresh()}>
+                          Retry
+                        </button>
                       </div>
+                    ) : notif.items.length === 0 ? (
+                      <div className="m-notif-empty">No notifications yet</div>
                     ) : (
-                      notifications.slice(0, 4).map((n) => (
-                        <Link
-                          key={n.id}
-                          to={n.url?.startsWith('/') ? n.url : '/mohit/account'}
-                          className="m-notif-item"
-                          onClick={() => setNotifOpen(false)}
-                        >
-                          <span className="m-notif-globe">
-                            <Globe size={14} />
-                          </span>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <strong>{n.title}</strong>
-                            <span>{n.time}</span>
-                          </div>
-                          {n.unread && <span className="m-notif-dot" />}
-                        </Link>
-                      ))
+                      notif.items.slice(0, 5).map((n) => {
+                        const unread = notif.isUnread(n);
+                        return (
+                          <Link
+                            key={n.id}
+                            to={resolveNotificationLink(n.link)}
+                            className={`m-notif-item${unread ? ' unread' : ''}`}
+                            onClick={() => {
+                              notif.markRead(n.id);
+                              setNotifOpen(false);
+                            }}
+                          >
+                            <span className="m-notif-globe">
+                              <Globe size={14} />
+                            </span>
+                            <div style={{ flex: 1, minWidth: 0 }}>
+                              <strong>{n.title}</strong>
+                              <span title={formatAbsoluteTime(n.ts)}>{formatRelativeTime(n.ts, notif.now())}</span>
+                            </div>
+                            {unread && <span className="m-notif-dot" aria-label="Unread" />}
+                          </Link>
+                        );
+                      })
                     )}
+                    <Link to={ROUTES.notifications} className="m-notif-all" onClick={() => setNotifOpen(false)}>
+                      View all notifications
+                    </Link>
                   </div>
                 )}
 
                 <Link
-                  to="/mohit/account"
+                  to={ROUTES.account}
                   className="m-profile-avatar-btn"
                   title={`${user.name} — My Account`}
                   aria-label="My Profile"
@@ -213,7 +217,7 @@ export const MohitNavbar: React.FC = () => {
         <div className="m-drawer-backdrop" onClick={() => setDrawerOpen(false)}>
           <aside className="m-drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="m-drawer-head">
-              <Link to="/mohit" className="m-brand" onClick={() => setDrawerOpen(false)}>
+              <Link to={ROUTES.home} className="m-brand" onClick={() => setDrawerOpen(false)}>
                 <span className="m-brand-icon">sp.</span>
                 <span className="m-brand-word">smoochpage</span>
               </Link>
@@ -229,7 +233,7 @@ export const MohitNavbar: React.FC = () => {
 
             {user ? (
               <Link
-                to="/mohit/account"
+                to={ROUTES.account}
                 className="m-drawer-profile-card"
                 onClick={() => setDrawerOpen(false)}
               >
@@ -263,7 +267,7 @@ export const MohitNavbar: React.FC = () => {
             )}
 
             <div className="m-drawer-nav-list">
-              <Link to="/mohit/templates" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+              <Link to={ROUTES.templates} className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
                 <span className="m-drawer-ico pink"><LayoutGrid size={17} /></span>
                 <div>
                   <strong>All templates</strong>
@@ -272,7 +276,7 @@ export const MohitNavbar: React.FC = () => {
                 <ChevronRight size={15} color="#A1A1AA" />
               </Link>
 
-              <Link to="/mohit/templates?category=birthday" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+              <Link to={templatesCategoryPath('birthday')} className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
                 <span className="m-drawer-ico amber"><Cake size={17} /></span>
                 <div>
                   <strong>Birthdays</strong>
@@ -281,7 +285,7 @@ export const MohitNavbar: React.FC = () => {
                 <ChevronRight size={15} color="#A1A1AA" />
               </Link>
 
-              <Link to="/mohit/templates?category=romance" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+              <Link to={templatesCategoryPath('romance')} className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
                 <span className="m-drawer-ico violet"><Heart size={17} /></span>
                 <div>
                   <strong>Love &amp; Proposals</strong>
@@ -334,7 +338,7 @@ export const MohitNavbar: React.FC = () => {
                 e.preventDefault();
                 if (results[0]) {
                   closeSearch();
-                  navigate(`/mohit/templates/${results[0].slug}`);
+                  navigate(templatePath(results[0].slug));
                 }
               }}
             >
@@ -368,7 +372,7 @@ export const MohitNavbar: React.FC = () => {
                     type="button"
                     onClick={() => {
                       closeSearch();
-                      navigate(`/mohit/templates/${item.slug}`);
+                      navigate(templatePath(item.slug));
                     }}
                     style={{
                       display: 'flex',

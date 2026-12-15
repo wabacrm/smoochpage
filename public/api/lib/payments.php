@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/catalog.php';
+require_once __DIR__ . '/coupons.php';
 
 class PaymentException extends RuntimeException {
     public int $httpStatus;
@@ -263,7 +264,7 @@ function resolveOrderPricing(
 
     $couponDiscountPaise = 0;
     $appliedCoupon = null;
-    $cleanCoupon = strtoupper(trim($couponCode));
+    $cleanCoupon = normalizeCouponCode($couponCode);
 
     if ($cleanCoupon !== '') {
         $couponRow = null;
@@ -304,7 +305,7 @@ function resolveOrderPricing(
             $sRow = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch();
             $sData = ($sRow && !empty($sRow['setting_value'])) ? (json_decode((string)$sRow['setting_value'], true) ?: []) : [];
             foreach (($sData['coupons'] ?? []) as $c) {
-                if (strtoupper((string)($c['code'] ?? '')) === $cleanCoupon) {
+                if (normalizeCouponCode((string)($c['code'] ?? '')) === $cleanCoupon) {
                     $type = (string)($c['type'] ?? 'percent');
                     $val = (int)($c['value'] ?? 0);
                     $couponDiscountPaise = $type === 'percent'

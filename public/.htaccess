@@ -1,10 +1,32 @@
+# No directory listings anywhere (already enforced for /api/; Hostinger honours this override)
+Options -Indexes
+
+# Deploy bookkeeping written by the FTP deploy action: never serve it
+<Files ".ftp-deploy-sync-state.json">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</Files>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
+  # Belt and braces for the deploy state file (also covered by the <Files> block above)
+  RewriteRule ^\.ftp-deploy-sync-state\.json$ - [F,L]
+
   # Force HTTPS on Hostinger
   RewriteCond %{HTTPS} !=on
   RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Legacy storefront prefix: the storefront now lives at the domain root.
+  # /mohit -> /, /mohit/anything -> /anything (query string is kept automatically).
+  RewriteRule ^mohit/?$ / [R=301,L]
+  RewriteRule ^mohit/(.*)$ /$1 [R=301,L]
 
   # Serve existing files and directories directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]

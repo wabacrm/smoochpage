@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { ApiError, apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { MohitFooter } from '../components/MohitFooter';
-import type { SavedCardEntry } from '../../types/card';
 import '../mohit.css';
+import { ROUTES, analyticsPath, authPath } from '../../routes';
 
 interface DbCardStats {
   id: string;
@@ -29,16 +29,6 @@ export const MohitAnalyticsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
-
-  const entry = useMemo<SavedCardEntry | null>(() => {
-    try {
-      const raw = localStorage.getItem('ptrexx_card_history_v1');
-      const list: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
-      return list.find((item) => item.id === id) ?? list[0] ?? null;
-    } catch {
-      return null;
-    }
-  }, [id]);
 
   const [dbStats, setDbStats] = useState<DbCardStats | null>(null);
   const [sessions, setSessions] = useState<DbSession[]>([]);
@@ -90,20 +80,15 @@ export const MohitAnalyticsPage: React.FC = () => {
         month: 'short',
         year: 'numeric',
       })
-    : entry
-    ? new Date(entry.createdAt).toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      })
-    : '13 Dec 2026';
+    : '—';
+  const liveGiftUrl = dbStats ? `${window.location.origin}/${dbStats.template_key}/#c=${dbStats.id}` : null;
 
   return (
     <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh' }}>
       <div className="mohit-container" style={{ maxWidth: 540 }}>
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-          <Link to="/mohit/account" className="m-demo-back">
+          <Link to={ROUTES.account} className="m-demo-back">
             <ArrowLeft size={16} />
             <span>Profile</span>
           </Link>
@@ -127,7 +112,7 @@ export const MohitAnalyticsPage: React.FC = () => {
               <button
                 type="button"
                 className="m-crimson-btn"
-                onClick={() => navigate(`/mohit/auth?next=${encodeURIComponent(`/mohit/analytics/${id || ''}`)}`)}
+                onClick={() => navigate(authPath({ next: analyticsPath(id || '') }))}
               >
                 Sign in to View Analytics →
               </button>
@@ -145,21 +130,19 @@ export const MohitAnalyticsPage: React.FC = () => {
               <h1 className="m-editorial-h2" style={{ margin: 0, fontSize: 22 }}>
                 {dbStats
                   ? `${dbStats.to_name}'s ${dbStats.template_key.toUpperCase()}`
-                  : entry
-                  ? `${entry.payload.t}'s ${entry.payload.k.toUpperCase()}`
                   : 'Gift Analytics'}
               </h1>
-              <span style={{ background: '#DCFCE7', color: '#15803D', fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 9999 }}>
-                • Active
+              <span style={{ background: dbStats ? '#DCFCE7' : '#F1F5F9', color: dbStats ? '#15803D' : '#475569', fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 9999 }}>
+                {dbStats ? '• Active' : 'Private'}
               </span>
             </div>
-            <p style={{ fontSize: 12.5, color: '#B45309', margin: '4px 0 14px' }}>
-              Synced with database
+            <p style={{ fontSize: 12.5, color: dbStats ? '#166534' : 'var(--m-mute)', margin: '4px 0 14px' }}>
+              {dbStats ? 'Synced with your account · Published permanently' : 'Authorized owner access required'}
             </p>
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              {entry && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              {liveGiftUrl && (
                 <a
-                  href={entry.url}
+                  href={liveGiftUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="m-text-action"
@@ -168,13 +151,6 @@ export const MohitAnalyticsPage: React.FC = () => {
                   Open live site <ExternalLink size={13} />
                 </a>
               )}
-              <Link
-                to="/pricing"
-                className="m-outline-pill"
-                style={{ height: 32, padding: '0 12px', fontSize: 12, background: '#FFF7ED', borderColor: '#FED7AA', color: '#C2410C' }}
-              >
-                Renew →
-              </Link>
             </div>
           </div>
         </div>
