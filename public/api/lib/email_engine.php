@@ -408,9 +408,13 @@ function emailEngineScanSubscriptionLifecycle(PDO $pdo, ?int $now = null): array
              FROM subscriptions s
              INNER JOIN users u ON u.id = s.user_id
              WHERE s.status = 'active' AND s.cycle_end > ? AND s.cycle_end <= ?
+               AND NOT EXISTS (
+                 SELECT 1 FROM subscriptions s2
+                 WHERE s2.user_id = s.user_id AND s2.status = 'active' AND s2.cycle_end > ?
+               )
              LIMIT 50"
         );
-        $expiringStmt->execute([$now, $windowEnd]);
+        $expiringStmt->execute([$now, $windowEnd, $windowEnd]);
         foreach ($expiringStmt->fetchAll() as $sub) {
             $d = emailEngineDispatchEvent($pdo, 'subscription.expiring', $sub['id'] . ':' . $sub['cycle_end'], [
                 'user_id' => $sub['user_id'],
@@ -435,9 +439,14 @@ function emailEngineScanSubscriptionLifecycle(PDO $pdo, ?int $now = null): array
         );
         $expiredStmt->execute([$now]);
         foreach ($expiredStmt->fetchAll() as $sub) {
-            $upd = $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'active'");
-            $upd->execute([$now, $sub['id']]);
+            $upd = $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'active' AND cycle_end <= ?");
+            $upd->execute([$now, $sub['id'], $now]);
             if ($upd->rowCount() === 1) {
+                $renewChk = $pdo->prepare("SELECT 1 FROM subscriptions WHERE user_id = ? AND status = 'active' AND cycle_end > ? LIMIT 1");
+                $renewChk->execute([$sub['user_id'], $now]);
+                if ($renewChk->fetchColumn()) {
+                    continue;
+                }
                 $d = emailEngineDispatchEvent($pdo, 'subscription.expired', $sub['id'] . ':' . $sub['cycle_end'], [
                     'user_id' => $sub['user_id'],
                     'email' => $sub['email'],
@@ -533,6 +542,15 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
                     (string)($ordInfo['plan'] ?? ''),
                 ]);
                 $convertedElsewhere = ((int)$paidElsewhere->fetchColumn()) > 0;
+                if (!$convertedElsewhere && !empty($ordInfo['template_slug'])) {
+                    try {
+                        $entStmt = $pdo->prepare("SELECT COUNT(*) FROM template_entitlements WHERE user_id = ? AND template_slug = ? AND status = 'active'");
+                        $entStmt->execute([$ordInfo['user_id'], $ordInfo['template_slug']]);
+                        $convertedElsewhere = ((int)$entStmt->fetchColumn()) > 0;
+                    } catch (Throwable $e) {
+                        // Ignore if template_entitlements table is absent in minimal fixtures
+                    }
+                }
             }
 
             if ($ordStatus !== 'created' || $isStale || $convertedElsewhere) {

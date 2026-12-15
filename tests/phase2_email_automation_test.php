@@ -39,7 +39,7 @@ function createEmailTestDb(): PDO {
         CREATE TABLE email_queue (id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE, rule_id TEXT, campaign_id TEXT, event_name TEXT NOT NULL, event_id TEXT, user_id TEXT, recipient_email TEXT NOT NULL, template_key TEXT NOT NULL, category TEXT NOT NULL, subject TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT "pending", attempts INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 3, scheduled_at INTEGER NOT NULL, next_retry_at INTEGER, last_attempt_at INTEGER, sent_at INTEGER, error_category TEXT, last_error TEXT, worker_token TEXT, lease_expires_at INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
     ');
 
-    $now = 1765790000;
+    $now = time();
     $tpls = [
         ['welcome_user', 'Welcome', 'transactional', 'Welcome {{customer_name}}', '<p>Hi {{customer_name}}</p>', 'Hi {{customer_name}}'],
         ['card_published', 'Card Published', 'transactional', 'Card {{card_title}} live', '<p>Link: {{card_url}}</p>', 'Link: {{card_url}}'],
@@ -89,7 +89,7 @@ assertOk(!str_contains($rendered['subject'], "\r") && !str_contains($rendered['s
 assertOk(str_contains($rendered['html'], '&lt;script&gt;alert(1)&lt;/script&gt;'), 'HTML body escapes template variables');
 
 $pdo = createEmailTestDb();
-$now = 1765790000;
+$now = time();
 $pdo->prepare('INSERT INTO users (id, name, email, role, created_at) VALUES (?, ?, ?, ?, ?)')->execute(['usr_1', 'Meera', 'meera@example.com', 'customer', $now]);
 
 // 3. Registration defaults marketing_enabled = 0 and queues transactional welcome email
@@ -190,10 +190,11 @@ $abCancel = emailEngineProcessQueue($pdo, 10, $okTransport, time() + 4000);
 assertEq($abCancel['cancelled'], 1, 'abandoned cart cancelled at send time when user paid via another order');
 
 // 13. Subscription expiring & expired lifecycle scan
+$pdo->prepare('INSERT INTO users (id, name, email, role, created_at) VALUES (?, ?, ?, ?, ?)')->execute(['usr_exp', 'Kiran', 'kiran@example.com', 'customer', $now]);
 $pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
     ->execute(['sub_expiring', 'usr_1', 'creator_pro', 'order_paid_b', 'active', $now - 28 * 86400, $now + 2 * 86400, $now - 28 * 86400, $now]);
 $pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    ->execute(['sub_expired', 'usr_1', 'creator_starter', 'order_paid_b', 'active', $now - 31 * 86400, $now - 60, $now - 31 * 86400, $now]);
+    ->execute(['sub_expired', 'usr_exp', 'creator_starter', 'order_paid_b', 'active', $now - 31 * 86400, $now - 60, $now - 31 * 86400, $now]);
 $subScan = emailEngineScanSubscriptionLifecycle($pdo, $now);
 assertEq($subScan['expiring'], 1, 'subscription expiring within 3 days queues reminder');
 assertEq($subScan['expired'], 1, 'expired subscription transitions and queues notice');
@@ -217,6 +218,38 @@ emailEngineEnqueue($pdo, [
 emailEngineProcessQueue($pdo, 20, $okTransport, time() + 10);
 $campStatus = $pdo->query("SELECT status FROM email_campaigns WHERE id = 'cmp_1'")->fetchColumn();
 assertEq($campStatus, 'sent', 'campaign transitions to sent once all jobs finish');
+
+// 15. Duplicate subscription sweep is idempotent; renewed user is not alerted
+$subScan2 = emailEngineScanSubscriptionLifecycle($pdo, $now);
+assertEq($subScan2['expiring'], 0, 'duplicate subscription sweep does not re-queue expiring');
+assertEq($subScan2['expired'], 0, 'duplicate subscription sweep does not re-queue expired');
+
+$pdo->prepare('INSERT INTO users (id, name, email, role, created_at) VALUES (?, ?, ?, ?, ?)')->execute(['usr_ren', 'Rohan', 'rohan@example.com', 'customer', $now]);
+$pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['sub_old', 'usr_ren', 'creator_pro', 'order_paid_b', 'active', $now - 28 * 86400, $now + 86400, $now - 28 * 86400, $now]);
+$pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['sub_new', 'usr_ren', 'creator_pro', 'order_paid_b', 'active', $now, $now + 30 * 86400, $now, $now]);
+$subRenewScan = emailEngineScanSubscriptionLifecycle($pdo, $now);
+assertEq($subRenewScan['expiring'], 0, 'renewed user with active future cycle is not sent expiring reminder');
+
+// 16. Concurrent worker lease: active lease is skipped, expired lease is recovered
+emailEngineEnqueue($pdo, [
+    'idempotency_key' => 'lease_test_1',
+    'event_name' => 'user.registered',
+    'event_id' => 'lease_1',
+    'user_id' => 'usr_ren',
+    'recipient_email' => 'rohan@example.com',
+    'template_key' => 'welcome_user',
+    'category' => 'transactional',
+    'subject' => 'Welcome',
+]);
+$pdo->prepare("UPDATE email_queue SET status = 'processing', worker_token = 'other_worker', lease_expires_at = ? WHERE idempotency_key = 'lease_test_1'")
+    ->execute([$now + 60]);
+$leaseSkip = emailEngineProcessQueue($pdo, 10, $okTransport, $now);
+assertEq($leaseSkip['claimed'], 0, 'active processing lease is not claimed by second worker');
+
+$leaseRecover = emailEngineProcessQueue($pdo, 10, $okTransport, $now + 120);
+assertEq($leaseRecover['sent'], 1, 'expired processing lease is recovered and sent');
 
 echo "Phase 2 Email Automation tests: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

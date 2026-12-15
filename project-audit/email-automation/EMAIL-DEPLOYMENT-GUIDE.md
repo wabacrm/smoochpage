@@ -1,9 +1,12 @@
 # SmoochPage Phase 2.1 — Deployment & Rollback Guide
 
-## 1. Pre-Deployment Database Backup (Mandatory)
-Export a full SQL backup of `u633762037_db` in Hostinger phpMyAdmin before importing any migration.
+## 1. Rollout Order Rationale (Migration-Before-Code)
+Execute the **additive DB migration before deploying code**: `phase-2-email-automation-migration.sql` uses `CREATE TABLE IF NOT EXISTS` and `INSERT IGNORE`, so existing production code is unaffected, and the newly deployed PHP endpoints immediately find all 6 `email_*` tables ready on first request. Activate the Hostinger cron **only after** code deployment, migration verification, and an explicit `[TEST]` email pass.
 
-## 2. Database Migration
+## 2. Pre-Deployment Database Backup (Mandatory)
+Export a full SQL backup of `u633762037_db` in Hostinger phpMyAdmin and verify the `.sql` file is non-empty before importing any migration.
+
+## 3. Database Migration
 Import `project-audit/phase-2-email-automation-migration.sql` via phpMyAdmin into `u633762037_db` (additive `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE` seeds; preserves `email_logs` and all existing data).
 
 ### Verification Queries

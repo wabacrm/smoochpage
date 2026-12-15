@@ -1,8 +1,9 @@
 # SmoochPage Phase 2.1 — Final Release-Readiness Report
 
 ## 1. Release-Readiness Classification
-**Deployment Ready with explicitly identified operational conditions:**
-- All application code, security controls, lifecycle event hooks, abandoned-cart hardening, subscription expiry/expiring sweeps, Admin Email Center UI/API, and automated tests (`29/29` Phase 2 PHP + full PHP/JS/TS/build regression) are `PASS`.
+**DEPLOYMENT READY WITH OPERATIONAL CONDITIONS:**
+- All application code, security controls, lifecycle event hooks, abandoned-cart hardening, subscription expiry/expiring sweeps (with renewal & concurrent `cycle_end <= now` guards), Admin Email Center UI/API, and automated tests (`34/34` Phase 2 PHP + `30/30` Admin 2.0 PHP + payment/security regressions) are `PASS`.
+- See [PHASE-2.1-RELEASE-GATE.md](./PHASE-2.1-RELEASE-GATE.md) for the item-by-item evidence matrix.
 - **Operational conditions before live traffic:**
   1. Import `project-audit/phase-2-email-automation-migration.sql` into Hostinger MariaDB `u633762037_db` (`BLOCKED` locally: no local MariaDB daemon).
   2. Configure the Hostinger cron job (`process-email-queue.php`) after deployment and verify one `[TEST]` template send + signed-in `/admin` Email & Automation smoke test (`BLOCKED` locally: no live Firebase admin token/Hostinger cron access).
