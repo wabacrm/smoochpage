@@ -48,6 +48,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 18px;
 }
 
@@ -74,7 +76,9 @@ textarea {
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
 }
 
 .lang-toggle {
@@ -801,6 +805,8 @@ textarea {
 .modal-card {
   width: 100%;
   max-width: 380px;
+  max-height: 90vh;
+  overflow-y: auto;
   background: var(--card);
   border-radius: 24px;
   padding: 20px;
@@ -3335,6 +3341,7 @@ textarea {
 
 .diya-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
 }
@@ -3374,4 +3381,82 @@ textarea {
 @keyframes skelShimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Wave 2: Mobile Responsiveness, Accessibility & Reduced Motion              */
+/* -------------------------------------------------------------------------- */
+.studio-shell {
+  overflow-x: clip;
+}
+
+.admin-list-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.admin-list-row > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .wrap {
+    padding: 14px 12px 40px;
+  }
+
+  .top-bar {
+    gap: 8px;
+  }
+
+  .brand-pill,
+  .icon-pill-btn {
+    white-space: nowrap;
+  }
+
+  .cat-pills {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .cat-pill {
+    white-space: nowrap;
+  }
+
+  .diag-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .timer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .gift-row {
+    grid-template-columns: 1fr;
+  }
+
+  .how-it-works-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .diya-btn {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
+.studio-shell :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-shell *,
+  .studio-shell *::before,
+  .studio-shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -7,11 +7,19 @@ Allow: /terms
 Allow: /refund-policy
 Allow: /contact
 Disallow: /admin
+Disallow: /mohit/account
+Disallow: /mohit/analytics
+Disallow: /mohit/create
 Disallow: /sorry
 Disallow: /miss
 Disallow: /thanks
 Disallow: /bday
 Disallow: /love
 Disallow: /cheer
+Disallow: /loveos
+Disallow: /bestie
+Disallow: /membook
+Disallow: /diwali
+Disallow: /dinner
 
 Sitemap: https://smoochpage.store/sitemap.xml

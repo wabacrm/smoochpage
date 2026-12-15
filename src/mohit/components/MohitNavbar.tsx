@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Search,
+  Tag,
   User,
   X,
 } from 'lucide-react';
@@ -35,6 +36,7 @@ export const MohitNavbar: React.FC = () => {
     }
   });
   const [query, setQuery] = useState('');
+  const notifWrapRef = useRef<HTMLDivElement | null>(null);
   const { user, loading: authLoading } = useAuth();
 
   useEffect(() => {
@@ -45,11 +47,26 @@ export const MohitNavbar: React.FC = () => {
       } else if (e.key === 'Escape') {
         setSearchOpen(false);
         setDrawerOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      if (notifOpen && notifWrapRef.current && !notifWrapRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
       }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
+    document.addEventListener('mousedown', onPointerDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onPointerDown);
+    };
+  }, [notifOpen]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setQuery('');
+  };
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -109,7 +126,7 @@ export const MohitNavbar: React.FC = () => {
             </button>
 
             {user ? (
-              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, position: 'relative' }}>
+              <div ref={notifWrapRef} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, position: 'relative' }}>
                 <button
                   type="button"
                   className="m-notif-btn"
@@ -145,21 +162,21 @@ export const MohitNavbar: React.FC = () => {
                       </div>
                     ) : (
                       notifications.slice(0, 4).map((n) => (
-                        <a
+                        <Link
                           key={n.id}
-                          href={n.url || '/mohit/account'}
+                          to={n.url?.startsWith('/') ? n.url : '/mohit/account'}
                           className="m-notif-item"
                           onClick={() => setNotifOpen(false)}
                         >
                           <span className="m-notif-globe">
                             <Globe size={14} />
                           </span>
-                          <div style={{ flex: 1 }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
                             <strong>{n.title}</strong>
                             <span>{n.time}</span>
                           </div>
                           {n.unread && <span className="m-notif-dot" />}
-                        </a>
+                        </Link>
                       ))
                     )}
                   </div>
@@ -272,6 +289,15 @@ export const MohitNavbar: React.FC = () => {
                 </div>
                 <ChevronRight size={15} color="#A1A1AA" />
               </Link>
+
+              <Link to="/pricing" className="m-drawer-item" onClick={() => setDrawerOpen(false)}>
+                <span className="m-drawer-ico pink"><Tag size={17} /></span>
+                <div>
+                  <strong>Pricing</strong>
+                  <span>Free &amp; paid templates</span>
+                </div>
+                <ChevronRight size={15} color="#A1A1AA" />
+              </Link>
             </div>
 
             <div className="m-drawer-footer-links">
@@ -293,7 +319,7 @@ export const MohitNavbar: React.FC = () => {
 
       {/* Cmd+K Search Modal */}
       {searchOpen && (
-        <div className="m-auth-backdrop" onClick={() => setSearchOpen(false)}>
+        <div className="m-auth-backdrop" onClick={closeSearch}>
           <div
             className="m-auth-card"
             role="dialog"
@@ -302,31 +328,46 @@ export const MohitNavbar: React.FC = () => {
             style={{ maxWidth: 520 }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.08)', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <form
+              style={{ padding: '14px 16px', borderBottom: '1px solid rgba(0,0,0,0.08)', display: 'flex', alignItems: 'center', gap: 10 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (results[0]) {
+                  closeSearch();
+                  navigate(`/mohit/templates/${results[0].slug}`);
+                }
+              }}
+            >
               <Search size={16} color="#6B555D" />
               <input
                 autoFocus
                 type="text"
+                aria-label="Search templates"
                 placeholder="Search birthdays, LOVEFLIX, proposals, Diwali…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                style={{ flex: 1, border: 'none', background: 'transparent', outline: 'none', fontSize: 14 }}
+                style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: 14 }}
               />
-              <button type="button" className="modal-close" aria-label="Close" onClick={() => setSearchOpen(false)}>
+              <button type="button" className="modal-close" aria-label="Close" onClick={closeSearch}>
                 <X size={15} />
               </button>
-            </div>
+            </form>
             <div style={{ padding: 14, maxHeight: 340, overflowY: 'auto' }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#9E858E', textTransform: 'uppercase', marginBottom: 8 }}>
                 {query.trim() ? `${results.length} ${results.length === 1 ? 'result' : 'results'}` : 'Trending'}
               </div>
+              {results.length === 0 ? (
+                <div style={{ padding: '24px 12px', textAlign: 'center', fontSize: 13, color: '#6B555D' }}>
+                  No templates matched “{query.trim()}”. Try birthday, sorry, proposal, or Diwali.
+                </div>
+              ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {results.map((item) => (
                   <button
                     key={item.slug}
                     type="button"
                     onClick={() => {
-                      setSearchOpen(false);
+                      closeSearch();
                       navigate(`/mohit/templates/${item.slug}`);
                     }}
                     style={{
@@ -366,6 +407,7 @@ export const MohitNavbar: React.FC = () => {
                   </button>
                 ))}
               </div>
+              )}
             </div>
             <div style={{ padding: '10px 16px', background: '#F4F4F5', fontSize: 11, color: '#71717A', display: 'flex', justifyContent: 'space-between' }}>
               <span>esc to close</span>
