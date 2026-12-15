@@ -21,6 +21,13 @@ export interface ApiRequestOptions {
 
 export async function getFreshIdToken(forceRefresh = false): Promise<string | null> {
   const auth = getFirebaseAuth();
+  if (auth && typeof (auth as { authStateReady?: () => Promise<void> }).authStateReady === 'function') {
+    try {
+      await (auth as { authStateReady: () => Promise<void> }).authStateReady();
+    } catch {
+      // proceed with currentUser
+    }
+  }
   const user = auth?.currentUser;
   if (!user) {
     return null;
@@ -44,18 +51,31 @@ export async function apiRequest<T = Record<string, unknown>>(
 
   const executeFetch = async (bearerToken: string | null): Promise<Response> => {
     const reqHeaders: Record<string, string> = { ...headers };
-    if (body !== undefined && !reqHeaders['Content-Type']) {
+    const hasContentType = Object.keys(reqHeaders).some((k) => k.toLowerCase() === 'content-type');
+    if (body !== undefined && !hasContentType) {
       reqHeaders['Content-Type'] = 'application/json';
     }
     if (bearerToken) {
       reqHeaders['Authorization'] = `Bearer ${bearerToken}`;
     }
 
-    return fetch(url, {
-      method,
-      headers: reqHeaders,
-      body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+    try {
+      return await fetch(url, {
+        method,
+        headers: reqHeaders,
+        body: body !== undefined ? (typeof body === 'string' ? body : JSON.stringify(body)) : undefined,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ApiError(0, 'Request timed out. Please check your connection and try again.', 'timeout');
+      }
+      throw err;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
   };
 
   let res = await executeFetch(token);

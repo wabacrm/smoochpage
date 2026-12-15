@@ -18,12 +18,21 @@ export const SorryGame: React.FC<GameProps> = ({ toName, fromName, persona, lang
   const [stage, setStage] = useState<'mood' | 'cards' | 'chai'>('mood');
   const [flipped, setFlipped] = useState<number[]>([]);
   const [chaiLifted, setChaiLifted] = useState(false);
+  const chaiTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (chaiTimeoutRef.current !== null) {
+        window.clearTimeout(chaiTimeoutRef.current);
+      }
+    };
+  }, []);
 
   const treats = [
-    { icon: '🍫', label: lang === 'hinglish' ? 'Dairy Milk Silk' : 'Favorite Chocolate', msg: '-25% gussa!' },
-    { icon: '🥟', label: lang === 'hinglish' ? 'Teekhe Golgappe' : 'Crispy Treats', msg: '-25% gussa!' },
-    { icon: '💐', label: lang === 'hinglish' ? 'Pyaara sa rose' : 'Fresh flowers', msg: '-25% gussa!' },
-    { icon: '🍦', label: lang === 'hinglish' ? 'Double Scoop' : 'Ice Cream Date', msg: '0% gussa! 🤍' },
+    { icon: '🍫', label: lang === 'hinglish' ? 'Dairy Milk Silk' : 'Favorite Chocolate', msg: lang === 'hinglish' ? '-25% gussa!' : '-25% anger!' },
+    { icon: '🥟', label: lang === 'hinglish' ? 'Teekhe Golgappe' : 'Crispy Treats', msg: lang === 'hinglish' ? '-25% gussa!' : '-25% anger!' },
+    { icon: '💐', label: lang === 'hinglish' ? 'Pyaara sa rose' : 'Fresh flowers', msg: lang === 'hinglish' ? '-25% gussa!' : '-25% anger!' },
+    { icon: '🍦', label: lang === 'hinglish' ? 'Double Scoop' : 'Ice Cream Date', msg: lang === 'hinglish' ? '0% gussa! 🤍' : '0% anger! 🤍' },
   ];
 
   const anger = Math.max(0, 100 - flipped.length * 25);
@@ -88,6 +97,7 @@ export const SorryGame: React.FC<GameProps> = ({ toName, fromName, persona, lang
               <button
                 key={idx}
                 type="button"
+                aria-pressed={isFlipped}
                 className={`flip-card ${isFlipped ? 'flipped' : ''}`}
                 onClick={() => {
                   if (isFlipped) return;
@@ -137,16 +147,17 @@ export const SorryGame: React.FC<GameProps> = ({ toName, fromName, persona, lang
         {lang === 'hinglish' ? `${toName}, neeche kuch chhupa hai…` : `${toName}, something is hiding underneath…`}
       </p>
 
-      <div
+      <button
+        type="button"
         className={`chai-table ${chaiLifted ? 'lifted' : ''}`}
+        aria-label={lang === 'hinglish' ? 'Chai ka cup uthao' : 'Lift the cup to peek inside'}
+        style={{ width: '100%', background: 'transparent', border: 'none' }}
         onClick={() => {
           if (chaiLifted) return;
           sound.playWaxBreak();
           setChaiLifted(true);
-          window.setTimeout(onComplete, 700);
+          chaiTimeoutRef.current = window.setTimeout(onComplete, 700);
         }}
-        role="button"
-        tabIndex={0}
       >
         <div className="hidden-psst">psst… 💌</div>
         <div className="chai-cup">
@@ -154,7 +165,7 @@ export const SorryGame: React.FC<GameProps> = ({ toName, fromName, persona, lang
           <div className="cup-rim" />
           <div className="cup-body">☕</div>
         </div>
-      </div>
+      </button>
       <p className="tap-hint">{lang === 'hinglish' ? '👆 Cup pe tap karo' : '👆 Tap the cup'}</p>
     </div>
   );
@@ -187,6 +198,12 @@ export const MissGame: React.FC<GameProps> = ({ toName, fromName, persona, lang,
   };
 
   useEffect(() => {
+    return () => {
+      stopHold();
+    };
+  }, []);
+
+  useEffect(() => {
     if (progress >= 100) {
       stopHold();
       sound.playCelebration();
@@ -213,14 +230,14 @@ export const MissGame: React.FC<GameProps> = ({ toName, fromName, persona, lang,
       <div className="distance-track">
         <div
           className="dist-avatar left"
-          style={{ transform: `translateX(${progress * 0.72}px)` }}
+          style={{ transform: `translateX(${progress * 0.44}px)` }}
         >
           <PersonaAvatar persona={persona} mood="love" size={56} />
         </div>
         <div className="dist-line" />
         <div
           className="dist-avatar right"
-          style={{ transform: `translateX(-${progress * 0.72}px)` }}
+          style={{ transform: `translateX(-${progress * 0.44}px)` }}
         >
           <PersonaAvatar persona={persona === 'b' ? 'g' : 'b'} mood="happy" size={56} />
         </div>
@@ -229,12 +246,21 @@ export const MissGame: React.FC<GameProps> = ({ toName, fromName, persona, lang,
       <button
         type="button"
         className="hold-heart-btn"
-        onMouseDown={startHold}
-        onMouseUp={stopHold}
-        onMouseLeave={stopHold}
-        onTouchStart={startHold}
-        onTouchEnd={stopHold}
-        onClick={() => setProgress((p) => Math.min(100, p + 15))}
+        aria-label={lang === 'hinglish' ? 'Heart dabake paas aao' : 'Press and hold or tap to pull closer'}
+        style={{ touchAction: 'none' }}
+        onPointerDown={() => {
+          setProgress((p) => Math.min(100, p + 12));
+          startHold();
+        }}
+        onPointerUp={stopHold}
+        onPointerLeave={stopHold}
+        onPointerCancel={stopHold}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setProgress((p) => Math.min(100, p + 15));
+          }
+        }}
       >
         <span>💜</span>
         <small>{progress}%</small>
@@ -279,6 +305,7 @@ export const ThanksGame: React.FC<GameProps> = ({ fromName, lang, onComplete }) 
             <button
               key={idx}
               type="button"
+              aria-pressed={isOpen}
               className={`gift-box-btn ${isOpen ? 'opened' : ''} ${isOpen && idx === winningBox ? 'winner' : ''}`}
               onClick={() => {
                 if (isOpen) return;
@@ -287,7 +314,7 @@ export const ThanksGame: React.FC<GameProps> = ({ fromName, lang, onComplete }) 
               }}
             >
               <span className="gift-emoji">{isOpen ? (idx === winningBox ? '🌟' : '🌸') : '🎁'}</span>
-              <small>{isOpen ? boxCompliments[idx] : `Box #${idx + 1}`}</small>
+              <small>{isOpen ? boxCompliments[idx] : `${lang === 'hinglish' ? 'Box' : 'Box'} #${idx + 1}`}</small>
             </button>
           );
         })}
@@ -347,7 +374,8 @@ export const BdayGame: React.FC<GameProps> = ({ toName, lang, onComplete }) => {
               type="button"
               className="candle-btn"
               onClick={() => blowCandle(idx)}
-              aria-label={`Candle ${idx + 1}`}
+              aria-pressed={!isLit}
+              aria-label={`Candle ${idx + 1} ${isLit ? 'lit' : 'blown out'}`}
             >
               <span className={`flame ${isLit ? 'lit' : 'out'}`}>{isLit ? '🔥' : '💨'}</span>
               <div className="candle-stick" />
@@ -361,7 +389,7 @@ export const BdayGame: React.FC<GameProps> = ({ toName, lang, onComplete }) => {
         type="button"
         className="btn soft full"
         onClick={() => {
-          sound.playCelebration();
+          if (allOut) return;
           setLit([false, false, false]);
         }}
       >
@@ -404,6 +432,8 @@ export const LoveGame: React.FC<GameProps> = ({ lang, onComplete }) => {
           <button
             key={idx}
             type="button"
+            aria-pressed={isOn}
+            aria-label={`Star ${idx + 1} ${isOn ? 'lit' : 'unlit'}`}
             className={`star-node ${isOn ? 'lit' : ''}`}
             onClick={() => tapStar(idx)}
           >
@@ -444,6 +474,8 @@ export const CheerGame: React.FC<GameProps> = ({ lang, onComplete }) => {
           <button
             key={idx}
             type="button"
+            aria-pressed={isPopped}
+            aria-label={`Cloud ${idx + 1} ${isPopped ? 'cleared' : 'rainy'}`}
             className={`cloud-btn ${isPopped ? 'popped' : ''}`}
             onClick={() => {
               if (isPopped) return;

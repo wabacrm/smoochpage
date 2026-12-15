@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Lock } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Eye, EyeOff, Lock } from 'lucide-react';
 import type { LanguageMode } from '../types/card';
 import { sound } from '../utils/sound';
 
@@ -33,13 +33,23 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
 
   const [breaking, setBreaking] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [unlocked, setUnlocked] = useState(!requiresLock);
+  const openTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setUnlocked(!(Boolean(isLocked && onVerifyPasscode) || Boolean(passcode)));
   }, [isLocked, onVerifyPasscode, passcode]);
+
+  useEffect(() => {
+    return () => {
+      if (openTimerRef.current !== null) {
+        window.clearTimeout(openTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,7 +108,7 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
     if (!unlocked || breaking) return;
     sound.playWaxBreak();
     setBreaking(true);
-    window.setTimeout(() => {
+    openTimerRef.current = window.setTimeout(() => {
       onOpen();
     }, 650);
   };
@@ -124,18 +134,42 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
               {lang === 'hinglish' ? 'Hint:' : 'Hint:'} <em>{passcodeHint}</em>
             </p>
           )}
-          <input
-            type="text"
-            className={`pin-input ${pinError ? 'error' : ''}`}
-            placeholder={lang === 'hinglish' ? 'Passcode likho...' : 'Enter secret passcode...'}
-            value={pinInput}
-            disabled={verifying}
-            onChange={(e) => {
-              setPinInput(e.target.value);
-              setPinError(null);
-            }}
-          />
-          {pinError && <p className="pin-err-msg">{pinError}</p>}
+          <div style={{ position: 'relative', width: '100%' }}>
+            <input
+              type={showPin ? 'text' : 'password'}
+              autoComplete="off"
+              aria-label={lang === 'hinglish' ? 'Secret passcode' : 'Secret passcode'}
+              className={`pin-input ${pinError ? 'error' : ''}`}
+              style={{ paddingRight: 40 }}
+              placeholder={lang === 'hinglish' ? 'Passcode likho...' : 'Enter secret passcode...'}
+              value={pinInput}
+              disabled={verifying}
+              onChange={(e) => {
+                setPinInput(e.target.value);
+                setPinError(null);
+              }}
+            />
+            <button
+              type="button"
+              aria-label={showPin ? 'Hide passcode' : 'Show passcode'}
+              onClick={() => setShowPin((v) => !v)}
+              style={{
+                position: 'absolute',
+                right: 10,
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                color: 'var(--mute)',
+                padding: 4,
+                display: 'inline-flex',
+              }}
+            >
+              {showPin ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
+          {pinError && <p className="pin-err-msg" role="alert">{pinError}</p>}
           <button type="submit" className="btn primary full" disabled={verifying}>
             {verifying
               ? lang === 'hinglish'
@@ -153,7 +187,10 @@ export const WaxSealEnvelope: React.FC<WaxSealEnvelopeProps> = ({
           role="button"
           tabIndex={0}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') handleBreakSeal();
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              handleBreakSeal();
+            }
           }}
         >
           <div className="env-flap" />

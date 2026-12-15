@@ -12,8 +12,7 @@ export const MohitTemplatesPage: React.FC = () => {
   const ready = usePageReady(200);
   const { products, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
   const [params, setParams] = useSearchParams();
-  const initialCat = (params.get('category') as MohitCategory) || 'all';
-  const [category, setCategory] = useState<MohitCategory>(initialCat);
+  const category = ((params.get('category') as MohitCategory) || 'all');
   const [query, setQuery] = useState('');
 
   const filtered = useMemo(() => {
@@ -31,13 +30,13 @@ export const MohitTemplatesPage: React.FC = () => {
   if (!ready) return <PageSkeleton variant="catalog" />;
 
   const handleSelectCat = (cat: MohitCategory) => {
-    setCategory(cat);
+    const next = new URLSearchParams(params);
     if (cat === 'all') {
-      params.delete('category');
+      next.delete('category');
     } else {
-      params.set('category', cat);
+      next.set('category', cat);
     }
-    setParams(params, { replace: true });
+    setParams(next, { replace: true });
   };
 
   return (
@@ -117,6 +116,23 @@ export const MohitTemplatesPage: React.FC = () => {
           </span>
         </div>
 
+        {filtered.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '44px 16px', color: 'var(--m-mute)' }}>
+            <p style={{ margin: '0 0 12px', fontSize: 15 }}>
+              No templates matched {query.trim() ? `“${query.trim()}”` : 'this category'}.
+            </p>
+            <button
+              type="button"
+              className="m-outline-pill"
+              onClick={() => {
+                setQuery('');
+                handleSelectCat('all');
+              }}
+            >
+              Show all templates
+            </button>
+          </div>
+        ) : (
         <div className="m-tpl-grid">
           {filtered.map((p) => (
             <div key={p.slug} className="m-card">
@@ -160,6 +176,7 @@ export const MohitTemplatesPage: React.FC = () => {
             </div>
           ))}
         </div>
+        )}
 
         {/* 4-Item Value Strip */}
         <div className="m-value-strip">
