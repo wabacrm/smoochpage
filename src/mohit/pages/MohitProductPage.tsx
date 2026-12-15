@@ -311,7 +311,7 @@ export const MohitProductPage: React.FC = () => {
     return { stars, pct };
   });
 
-  if (product.isDarkSpecial) {
+  if (product.isDarkSpecial && product.templateKey === 'loveos') {
     return (
       <div className="mohit-root loveflix-dark">
         <div className="mohit-container m-has-sticky-bar">
