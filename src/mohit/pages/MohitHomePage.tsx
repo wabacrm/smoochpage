@@ -178,11 +178,13 @@ export const MohitHomePage: React.FC = () => {
               </div>
               <div className="m-card-cat">{p.categoryLabel}</div>
               <h3 className="m-card-title">{p.title}</h3>
-              <div className="m-card-rating">
-                <Star size={12} fill="#FBBF24" color="#FBBF24" />
-                <strong>{p.rating}</strong>
-                <span>({p.reviewCount})</span>
-              </div>
+              {catalogSource === 'live' && p.reviewCount > 0 && (
+                <div className="m-card-rating">
+                  <Star size={12} fill="#FBBF24" color="#FBBF24" />
+                  <strong>{p.rating}</strong>
+                  <span>({p.reviewCount})</span>
+                </div>
+              )}
               <div className="m-price-row">
                 <span className="m-price-now">{p.price === 0 ? 'Free' : `₹${p.price}`}</span>
                 <span className="m-price-mrp">₹{p.mrp}</span>

@@ -1596,6 +1596,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr 100px;
   gap: 8px;
+  align-items: center;
+}
+
+.m-rform-grid select.m-auth-input {
+  line-height: normal;
+  box-sizing: border-box;
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
 @media (max-width: 480px) {

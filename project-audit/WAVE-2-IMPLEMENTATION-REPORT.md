@@ -91,6 +91,19 @@
 20. [`tests/wave2_ux_reliability_test.mjs`](file:///Users/rexmedia/Downloads/smoochpage/tests/wave2_ux_reliability_test.mjs)
     - 5 regression tests covering viewport zoom + `robots.txt`, navbar breakpoints + `/pricing` mobile link, fake social proof/forms removal, 11-template reliability/a11y baseline, and checkout/API timeout guards.
 
+### Follow-Up Fixes From Browser Verification
+21. [`src/mohit/data/catalog.ts`](file:///Users/rexmedia/Downloads/smoochpage/src/mohit/data/catalog.ts)
+    - Updated `normalizeServerTemplate()` so missing server rating, review count, and likes fields default to `0` instead of falling back to hardcoded `localMatch` numbers.
+22. [`src/mohit/pages/MohitProductPage.tsx`](file:///Users/rexmedia/Downloads/smoochpage/src/mohit/pages/MohitProductPage.tsx)
+    - Removed hardcoded `product.rating` / `product.reviewCount + liveReviews.length` / `product.likes` fallbacks from the hero rating row, jump-nav `Reviews` tab, and sticky desktop buy card; displays only verified `liveReviews` counts or honest empty-state labels (`"No approved reviews yet · Write the first"`, `"Reviews"`, `"Interactive · Private link"`).
+    - Added bottom-of-page detection (`atBottom`) to the scroll-spy handler so clicking the final `Templates` jump tab keeps its single active underline.
+23. [`src/mohit/pages/MohitHomePage.tsx`](file:///Users/rexmedia/Downloads/smoochpage/src/mohit/pages/MohitHomePage.tsx) & [`src/mohit/pages/MohitTemplatesPage.tsx`](file:///Users/rexmedia/Downloads/smoochpage/src/mohit/pages/MohitTemplatesPage.tsx)
+    - Guarded card rating rows with `catalogSource === 'live' && p.reviewCount > 0` so offline fallback numbers never render as fake ratings.
+24. [`src/mohit/mohit.css`](file:///Users/rexmedia/Downloads/smoochpage/src/mohit/mohit.css)
+    - Added `align-items: center` on `.m-rform-grid` and explicit `line-height: normal` / zero vertical padding on `.m-rform-grid select.m-auth-input` (outer boxes now align identically at `centerY=536`).
+25. [`tests/wave2_ux_reliability_test.mjs`](file:///Users/rexmedia/Downloads/smoochpage/tests/wave2_ux_reliability_test.mjs)
+    - Added assertions guarding against `localMatch?.reviewCount`/`rating`/`likes`, `product.reviewCount + liveReviews.length`, and `product.likes`, plus verifying `catalogSource === 'live' && p.reviewCount > 0` and `atBottom` scroll-spy handling.
+
 ---
 
 ## 2. Explicit Scope Guardrails Confirmed

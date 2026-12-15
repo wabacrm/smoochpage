@@ -85,6 +85,12 @@ export const MohitProductPage: React.FC = () => {
       { id: 'related', tab: 'related' },
     ];
     const onScroll = () => {
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (atBottom) {
+        setActiveTab('related');
+        return;
+      }
       const offset = 110;
       let current: 'overview' | 'demo' | 'reviews' | 'related' = 'overview';
       for (const s of sections) {
@@ -354,16 +360,29 @@ export const MohitProductPage: React.FC = () => {
             )}
 
             <div className="m-rating-inline">
-              <div className="m-stars-row">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <Star key={s} size={13} fill="#F59E0B" color="#F59E0B" />
-                ))}
-              </div>
-              <strong>{product.rating}</strong>
-              <span className="m-muted-dot">·</span>
-              <a href="#reviews" className="m-review-jump">
-                {product.reviewCount + liveReviews.length} reviews
-              </a>
+              {totalDisplayed > 0 ? (
+                <>
+                  <div className="m-stars-row">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        size={13}
+                        fill={s <= Math.round(averageRating) ? '#F59E0B' : 'none'}
+                        color="#F59E0B"
+                      />
+                    ))}
+                  </div>
+                  <strong>{averageRating}</strong>
+                  <span className="m-muted-dot">·</span>
+                  <a href="#reviews" className="m-review-jump">
+                    {totalDisplayed} verified {totalDisplayed === 1 ? 'review' : 'reviews'}
+                  </a>
+                </>
+              ) : (
+                <a href="#reviews" className="m-review-jump">
+                  {reviewsLoading ? 'Loading reviews…' : 'No approved reviews yet · Write the first'}
+                </a>
+              )}
             </div>
 
             <p className="m-prod-tagline">{product.tagline}</p>
@@ -441,7 +460,7 @@ export const MohitProductPage: React.FC = () => {
             [
               { id: 'overview', href: '#details', label: 'Overview' },
               { id: 'demo', href: '#demo', label: 'Demo' },
-              { id: 'reviews', href: '#reviews', label: `Reviews (${product.reviewCount + liveReviews.length})` },
+              { id: 'reviews', href: '#reviews', label: totalDisplayed > 0 ? `Reviews (${totalDisplayed})` : 'Reviews' },
               { id: 'related', href: '#related', label: 'Templates' },
             ] as const
           ).map((t) => (
@@ -711,9 +730,15 @@ export const MohitProductPage: React.FC = () => {
               </div>
             )}
             <div className="m-buy-stats">
-              <span>{product.likes + (liked ? 1 : 0)} saves</span>
-              <span>·</span>
-              <span>{product.rating}★ rating</span>
+              {totalDisplayed > 0 ? (
+                <>
+                  <span>{averageRating}★ verified rating</span>
+                  <span>·</span>
+                  <span>{totalDisplayed} {totalDisplayed === 1 ? 'review' : 'reviews'}</span>
+                </>
+              ) : (
+                <span>Interactive · Private link</span>
+              )}
             </div>
             <ul className="m-clean-ul compact">
               <li><Check size={13} /> <span>Instant private link &amp; QR code</span></li>

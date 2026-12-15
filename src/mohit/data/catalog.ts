@@ -500,12 +500,9 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
           ? Math.round(((mrp - price) / mrp) * 100)
           : 0,
     isPro,
-    rating: typeof dto.rating === 'number' && dto.rating > 0 ? dto.rating : (localMatch?.rating ?? 4.8),
-    reviewCount:
-      typeof dto.review_count === 'number' && dto.review_count > 0
-        ? dto.review_count
-        : (localMatch?.reviewCount ?? 0),
-    likes: typeof dto.likes === 'number' && dto.likes > 0 ? dto.likes : (localMatch?.likes ?? 0),
+    rating: typeof dto.rating === 'number' && dto.rating > 0 ? dto.rating : 0,
+    reviewCount: typeof dto.review_count === 'number' && dto.review_count > 0 ? dto.review_count : 0,
+    likes: typeof dto.likes === 'number' && dto.likes > 0 ? dto.likes : 0,
     badge:
       dto.badge !== undefined
         ? (dto.badge ?? undefined)

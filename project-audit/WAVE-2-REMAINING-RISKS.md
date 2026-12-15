@@ -1,12 +1,15 @@
 # SmoochPage — Wave 2 Remaining Risks & Deferred Items
 
 - **Branch:** `fix/wave-2-customer-experience-mobile`
-- **Auto-Deploy Warning:** GitHub Actions workflow **`449419471` (`Deploy SmoochPage to Hostinger`) is currently `active`**. Merging the Wave 2 PR into `main` will immediately trigger a production deployment to `https://smoochpage.store`. **Do NOT merge until browser verification and owner review are complete.**
+- **Auto-Deploy Warning:** GitHub Actions workflow **`449419471` (`Deploy SmoochPage to Hostinger`) is currently `active`**. Merging the Wave 2 PR into `main` will immediately trigger a production deployment to `https://smoochpage.store`. **Do NOT merge without explicit owner approval.**
 
 ---
 
-## 1. Wave 2 Immediate Verification Gap
-- **Mobile & Responsive Browser Verification (BLOCKED):** Browser subagent `3eb17c6a-d453-441d-abd2-11834f40582f` (`Model: "flash"`) hit `RESOURCE_EXHAUSTED (code 429)` on `http://127.0.0.1:4174/` and returned no `BROWSER_HOST_FACTS`. Until retried and host-verified, `320×640`, `375×812`, `768×1024`, and `1280×800` visual overflow and layout fixes (`/`, `/mohit`, `/mohit/templates/for-my-princess`, `/nonexistent/test-404`, `/contact`) remain **code-verified + unit-tested only**.
+## 1. Wave 2 Minor Cosmetic Notes (Non-Blocking)
+- **Responsive browser verification is now COMPLETE (host-verified on `http://127.0.0.1:4174` across `320px`, `375px`, `768px`, and `1280px`).** Two minor cosmetic items remain:
+  - In the inline `"Write a review"` form, the native `<select>` inner label `5 ★` appears slightly top-aligned inside its `42px` box (outer input boxes align cleanly at `centerY=536`).
+  - In `ProUpgradeModal` at `1280×800` (2-column row), the placeholder `"Email for receipt (optional)"` clips its trailing `)`; mobile `375×812` displays the full string.
+- **Static-preview limitation:** Local preview ran without a PHP backend, so signed-in E2E flows (`MohitCreatePage` upload/publish, `MohitProductPage` real review submission, `MohitAccountPage`, `MohitAnalyticsPage`, `AdminPage`) and live MySQL responses remain post-deploy / staging verification items.
 
 ## 2. Carried-Over Wave 1 Pre-Production / Operator Checks
 - **`FE-006` (Live MariaDB 12.3.4 coupon sync):** Not yet executed against an isolated secondary Hostinger MariaDB database (local Homebrew `mysql 9.5.0_3` is broken on missing `libabsl_base.2508.0.0.dylib`; no Docker/Podman/MariaDB locally).

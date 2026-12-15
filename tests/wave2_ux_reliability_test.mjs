@@ -51,15 +51,25 @@ test('Wave 2: fake social proof, static rating bars, and fake ContactPage/Review
   const home = read('src/mohit/pages/MohitHomePage.tsx');
   assert.equal(home.includes('SOCIAL_PROOFS'), false);
   assert.equal(home.includes('m-proof-toast'), false);
+  assert.equal(home.includes("catalogSource === 'live' && p.reviewCount > 0"), true);
+
+  const templates = read('src/mohit/pages/MohitTemplatesPage.tsx');
+  assert.equal(templates.includes("catalogSource === 'live' && p.reviewCount > 0"), true);
 
   const catalog = read('src/mohit/data/catalog.ts');
   assert.match(catalog, /reviews:\s*\[\],/);
+  assert.equal(catalog.includes('localMatch?.reviewCount'), false);
+  assert.equal(catalog.includes('localMatch?.rating'), false);
+  assert.equal(catalog.includes('localMatch?.likes'), false);
 
   const product = read('src/mohit/pages/MohitProductPage.tsx');
   assert.equal(product.includes('pct: 88'), false);
   assert.equal(product.includes('Review saved — it will appear once approved.'), false);
+  assert.equal(product.includes('product.reviewCount + liveReviews.length'), false);
+  assert.equal(product.includes('product.likes + (liked ? 1 : 0)'), false);
   assert.equal(product.includes('<option value={1}>1 ★</option>'), true);
   assert.equal(product.includes('revSubmitting'), true);
+  assert.equal(product.includes('atBottom'), true);
 
   const legal = read('src/pages/LegalPages.tsx');
   assert.equal(legal.includes('Message Received!'), false);
