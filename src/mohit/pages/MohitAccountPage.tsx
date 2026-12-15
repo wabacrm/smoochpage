@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Check, Copy, CreditCard, Home, LogOut, QrCode, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest } from '../../lib/api';
 import { logout, updateLocalUserProfile, useAuth } from '../../lib/auth';
 import {
@@ -36,6 +38,7 @@ interface GiftItem extends SavedCardEntry {
 
 export const MohitAccountPage: React.FC = () => {
   const navigate = useNavigate();
+  const ready = usePageReady(180);
   const { user, loading: authLoading, error: authError } = useAuth();
   const [history, setHistory] = useState<GiftItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -147,6 +150,8 @@ export const MohitAccountPage: React.FC = () => {
   const totalOpens = history.reduce((sum, g) => sum + (g.opens || 0), 0);
   const totalSessions = history.reduce((sum, g) => sum + (g.visits || 0), 0);
 
+  if (!ready) return <PageSkeleton variant="account" />;
+
   return (
     <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh' }}>
       <div className="mohit-container" style={{ maxWidth: 560 }}>
@@ -161,9 +166,10 @@ export const MohitAccountPage: React.FC = () => {
         </div>
 
         {authLoading ? (
-          <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
-            <h1 className="m-editorial-h2">Loading your account...</h1>
-            <p className="m-panel-lead">Verifying your session with SmoochPage.</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="m-skeleton" style={{ height: 180, borderRadius: 22 }} />
+            <div className="m-skeleton" style={{ height: 42, borderRadius: 12 }} />
+            <div className="m-skeleton" style={{ height: 120, borderRadius: 20 }} />
           </div>
         ) : authError && !user ? (
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
@@ -329,8 +335,9 @@ export const MohitAccountPage: React.FC = () => {
             {tab === 'gifts' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 {accountLoading && history.length === 0 ? (
-                  <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28, color: 'var(--m-mute)' }}>
-                    Loading your live gifts…
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <div className="m-skeleton" style={{ height: 132, borderRadius: 20 }} />
+                    <div className="m-skeleton" style={{ height: 132, borderRadius: 20 }} />
                   </div>
                 ) : history.length === 0 ? (
                   <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 28 }}>

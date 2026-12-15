@@ -2,6 +2,8 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, CreditCard, Eye, Heart, Home, RotateCcw, Sparkles, XCircle } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import { usePageReady } from '../../hooks/usePageReady';
 import { useAuth } from '../../lib/auth';
 import {
   formatAbsoluteTime,
@@ -35,8 +37,11 @@ function iconFor(type: string): React.ReactNode {
 /** Full notification centre: every event with its real time, read state and a link to its context. */
 export const MohitNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
+  const ready = usePageReady(160);
   const { user, loading: authLoading } = useAuth();
   const notif = useNotifications(user?.id, 20);
+
+  if (!ready) return <PageSkeleton variant="generic" />;
 
   const open = (n: AppNotification) => {
     notif.markRead(n.id);
@@ -55,8 +60,10 @@ export const MohitNotificationsPage: React.FC = () => {
         </div>
 
         {authLoading ? (
-          <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>
-            <p className="m-panel-lead">Loading…</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="m-skeleton" style={{ height: 80, borderRadius: 16 }} />
+            <div className="m-skeleton" style={{ height: 80, borderRadius: 16 }} />
+            <div className="m-skeleton" style={{ height: 80, borderRadius: 16 }} />
           </div>
         ) : !user ? (
           <div className="m-gift-card-box" style={{ textAlign: 'center', padding: 32 }}>

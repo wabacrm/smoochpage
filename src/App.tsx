@@ -2,6 +2,7 @@ import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { legacyMohitToRoot } from './routes';
 import { PageSkeleton } from './components/PageSkeleton';
+import { RouteProgressBar } from './components/RouteProgressBar';
 import { initAuthListener } from './lib/auth';
 import { applyRouteTrackingGate, initTracking, isPrivateOrRecipientPath } from './utils/analytics';
 
@@ -83,6 +84,7 @@ export const App: React.FC = () => {
 
   return (
     <BrowserRouter>
+      <RouteProgressBar />
       <TrackingGate />
       <RouteHead />
       <Suspense fallback={<PageSkeleton />}>
