@@ -106,7 +106,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const handleApplyCoupon = async (e?: React.FormEvent) => {
     e?.preventDefault();
     if (loading || couponBusy) return;
-    const code = couponInput.trim().toUpperCase();
+    const code = couponInput.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
     if (!code) {
       setCouponMsg({ text: 'Enter a promo code first.', ok: false });
       return;
@@ -117,7 +117,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       const res = await fetch('/api/admin.php?action=validate_coupon', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
+        body: JSON.stringify({ code, amount_inr: basePrice }),
       });
       const data = await res.json().catch(() => null);
       if (res.ok && data?.valid && data?.coupon) {
@@ -320,7 +320,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 />
                 <input
                   type="email"
-                  placeholder="Email for receipt (optional)"
+                  placeholder="Receipt email (optional)"
                   aria-label="Email for receipt"
                   value={email}
                   disabled={loading}
@@ -335,7 +335,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   aria-label="Promo code"
                   value={couponInput}
                   disabled={loading || couponBusy}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
                 />
                 <button
                   type="submit"

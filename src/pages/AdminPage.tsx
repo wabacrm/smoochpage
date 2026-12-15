@@ -149,6 +149,8 @@ export const AdminPage: React.FC = () => {
   const [loadingStats, setLoadingStats] = useState(false);
   const [inspectUrl, setInspectUrl] = useState('');
   const [saveToast, setSaveToast] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
 
   // Coupon form
   const [newCouponCode, setNewCouponCode] = useState('');
@@ -288,54 +290,89 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleDeleteCard = async (id: string) => {
+    if (busyAction || !window.confirm(`Deactivate card "${id}"? Its link will stop loading for recipients.`)) {
+      return;
+    }
+    setActionError(null);
+    setBusyAction(`card:${id}`);
     try {
       await apiRequest('/api/admin.php?action=delete_card', {
         method: 'POST',
         auth: true,
         body: { id },
       });
-      void fetchAllAdminData();
-    } catch {
-      // ignore
+      setSaveToast(`Card ${id} deactivated ✓`);
+      window.setTimeout(() => setSaveToast(''), 2500);
+      await fetchAllAdminData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : `Failed to deactivate card ${id}.`);
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleToggleUserPro = async (id: string) => {
+    if (busyAction) return;
+    setActionError(null);
+    setBusyAction(`pro:${id}`);
     try {
       await apiRequest('/api/users.php?action=toggle_pro', {
         method: 'POST',
         auth: true,
         body: { id },
       });
-      void fetchAllAdminData();
-    } catch {
-      // ignore
+      setSaveToast('Updated user Pro status ✓');
+      window.setTimeout(() => setSaveToast(''), 2500);
+      await fetchAllAdminData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to update user Pro status.');
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleDeleteUser = async (id: string) => {
+    if (busyAction || !window.confirm(`Delete user "${id}" from MySQL? This cannot be undone.`)) {
+      return;
+    }
+    setActionError(null);
+    setBusyAction(`user:${id}`);
     try {
       await apiRequest('/api/users.php?action=delete', {
         method: 'POST',
         auth: true,
         body: { id },
       });
-      void fetchAllAdminData();
-    } catch {
-      // ignore
+      setSaveToast('User deleted ✓');
+      window.setTimeout(() => setSaveToast(''), 2500);
+      await fetchAllAdminData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to delete user.');
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleModerateReview = async (id: string, status: 'approved' | 'rejected' | 'delete') => {
+    if (busyAction) return;
+    if (status === 'delete' && !window.confirm('Permanently delete this review?')) {
+      return;
+    }
+    setActionError(null);
+    setBusyAction(`rev:${id}`);
     try {
       await apiRequest('/api/reviews.php?action=moderate', {
         method: 'POST',
         auth: true,
         body: { id, status },
       });
-      void fetchAllAdminData();
-    } catch {
-      // ignore
+      setSaveToast(`Review ${status === 'delete' ? 'deleted' : status} ✓`);
+      window.setTimeout(() => setSaveToast(''), 2500);
+      await fetchAllAdminData();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Failed to moderate review.');
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -446,6 +483,29 @@ export const AdminPage: React.FC = () => {
                 <LogOut size={13} /> Sign out
               </button>
             </div>
+
+            {actionError && (
+              <div
+                role="alert"
+                style={{
+                  background: '#FEF2F2',
+                  border: '1px solid #FCA5A5',
+                  color: '#991B1B',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  fontSize: 13,
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 10,
+                }}
+              >
+                <span>{actionError}</span>
+                <button type="button" className="icon-pill-btn" onClick={() => setActionError(null)}>
+                  Dismiss
+                </button>
+              </div>
+            )}
 
             {/* Admin Tab Bar */}
             <div className="admin-tabs">
@@ -728,7 +788,7 @@ export const AdminPage: React.FC = () => {
                         type="text"
                         placeholder="CODE (e.g. LOVE20)"
                         value={newCouponCode}
-                        onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                        onChange={(e) => setNewCouponCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
                       />
                       <select
                         className="date-input"
@@ -748,12 +808,21 @@ export const AdminPage: React.FC = () => {
                         type="button"
                         className="mini-add-btn"
                         onClick={() => {
-                          if (!newCouponCode.trim()) return;
+                          const normalized = newCouponCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+                          if (!normalized) {
+                            setCouponError('Enter a valid coupon code (letters, numbers, _ or -).');
+                            return;
+                          }
+                          if (config.coupons.some((c) => c.code.toUpperCase() === normalized)) {
+                            setCouponError(`Coupon "${normalized}" already exists.`);
+                            return;
+                          }
+                          setCouponError(null);
                           setConfig((prev) => ({
                             ...prev,
                             coupons: [
                               ...prev.coupons,
-                              { code: newCouponCode.trim(), type: newCouponType, value: Number(newCouponVal) || 10 },
+                              { code: normalized, type: newCouponType, value: Number(newCouponVal) || 10 },
                             ],
                           }));
                           setNewCouponCode('');

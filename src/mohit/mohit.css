@@ -1592,6 +1592,13 @@
   margin-bottom: 18px;
 }
 
+.m-review-form .m-crimson-btn {
+  flex: none;
+  width: 100%;
+  height: 40px;
+  min-height: 40px;
+}
+
 .m-rform-grid {
   display: grid;
   grid-template-columns: 1fr 1fr 100px;
@@ -1600,10 +1607,11 @@
 }
 
 .m-rform-grid select.m-auth-input {
-  line-height: normal;
+  height: 42px;
+  line-height: 40px;
   box-sizing: border-box;
-  padding-top: 0;
-  padding-bottom: 0;
+  padding: 0 10px;
+  background-color: #fff;
 }
 
 @media (max-width: 480px) {

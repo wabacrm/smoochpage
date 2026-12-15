@@ -160,6 +160,17 @@ export const CreatorPage: React.FC = () => {
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type.toLowerCase())) {
+      setValidationError(lang === 'hinglish' ? 'Sirf JPG, PNG ya WebP photo choose karo.' : 'Please select a JPG, PNG, or WebP photo.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setValidationError(lang === 'hinglish' ? 'Photo 8 MB se chhoti honi chahiye.' : 'Photo must be under 8 MB.');
+      e.target.value = '';
+      return;
+    }
+    setValidationError(null);
     setPhotoLoading(true);
     try {
       const dataUrl = await compressImageToDataUrl(file, 210, 0.56);
@@ -172,6 +183,7 @@ export const CreatorPage: React.FC = () => {
       setValidationError(lang === 'hinglish' ? 'Photo load nahi ho payi, dusri try karo.' : 'Could not process image.');
     } finally {
       setPhotoLoading(false);
+      e.target.value = '';
     }
   };
 
@@ -656,7 +668,7 @@ export const CreatorPage: React.FC = () => {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 hidden
                 onChange={handlePhotoUpload}
               />

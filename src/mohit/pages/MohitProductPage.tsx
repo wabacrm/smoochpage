@@ -661,7 +661,7 @@ export const MohitProductPage: React.FC = () => {
                     type="submit"
                     className="m-crimson-btn"
                     disabled={revSubmitting}
-                    style={{ height: 38, fontSize: 13 }}
+                    style={{ flex: 'none', width: '100%', height: 40, minHeight: 40, fontSize: 13 }}
                   >
                     {revSubmitting ? 'Submitting…' : 'Submit Review'}
                   </button>

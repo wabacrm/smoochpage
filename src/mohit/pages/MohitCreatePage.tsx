@@ -121,8 +121,9 @@ export const MohitCreatePage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError(null);
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Please select a valid image file (JPG, PNG, or WebP).');
+    const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!ALLOWED_TYPES.includes(file.type.toLowerCase())) {
+      setUploadError('Please select a valid JPG, PNG, or WebP photo.');
       e.target.value = '';
       return;
     }
@@ -165,7 +166,7 @@ export const MohitCreatePage: React.FC = () => {
 
       if (!res.ok) {
         setPublishError(res.error);
-        if (res.code === 'no_credits') {
+        if (res.code === 'no_credits' || (res.code as string) === 'template_purchase_required') {
           setCheckoutOpen(true);
         }
         return;
@@ -369,7 +370,7 @@ export const MohitCreatePage: React.FC = () => {
                 </div>
                 <span className="m-field-help">Shown throughout the gift</span>
 
-                <input ref={fileRef} type="file" accept="image/*" hidden onChange={handlePhotoChange} />
+                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoChange} />
 
                 {uploadingPct !== null ? (
                   <div className="m-upload-square">
