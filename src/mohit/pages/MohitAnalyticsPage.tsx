@@ -96,8 +96,12 @@ export const MohitAnalyticsPage: React.FC = () => {
         </div>
 
         {(authLoading || loadingStats) && (
-          <div className="m-gift-card-box" style={{ marginBottom: 16, textAlign: 'center', fontSize: 13, color: 'var(--m-mute)' }}>
-            Loading gift analytics…
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+            <div className="m-skeleton" style={{ height: 140, borderRadius: 20 }} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div className="m-skeleton" style={{ height: 74, borderRadius: 16 }} />
+              <div className="m-skeleton" style={{ height: 74, borderRadius: 16 }} />
+            </div>
           </div>
         )}
 
