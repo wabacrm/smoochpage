@@ -1,14 +1,30 @@
-# SmoochPage Phase 2 — Deployment & Hostinger Cron Guide
+# SmoochPage Phase 2.1 — Deployment & Rollback Guide
 
-## 1. Database Migration (Manual Pre-Deploy / Deploy Step)
-Import `project-audit/phase-2-email-automation-migration.sql` via Hostinger phpMyAdmin into `u633762037_db` (additive `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE` seeds; safe to re-run, preserves `email_logs`).
+## 1. Pre-Deployment Database Backup (Mandatory)
+Export a full SQL backup of `u633762037_db` in Hostinger phpMyAdmin before importing any migration.
 
-## 2. Configuration
-- Existing SMTP secrets (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) in `config.php` / `smoochpage-config.php` continue to power `sendSmtpEmail()`.
-- Optional: set `CRON_SECRET` in server config only if triggering `/cron/process-email-queue.php` over HTTP. CLI execution does not require an HTTP secret.
+## 2. Database Migration
+Import `project-audit/phase-2-email-automation-migration.sql` via phpMyAdmin into `u633762037_db` (additive `CREATE TABLE IF NOT EXISTS` + `INSERT IGNORE` seeds; preserves `email_logs` and all existing data).
 
-## 3. Recommended Hostinger Cron Job (Do NOT schedule automatically during dev)
-- **Frequency:** Every 2–5 minutes (`*/5 * * * *`)
-- **Command:** Verify PHP binary path in Hostinger hPanel (`which php` or `/usr/bin/php`), then run:
+### Verification Queries
+```sql
+SHOW TABLES LIKE 'email_%';
+SELECT template_key, category, is_active FROM email_templates;
+SELECT rule_key, event_name, is_active, delay_seconds FROM email_automation_rules;
+```
+
+## 3. Configuration & Hostinger Cron Setup (After Deploy Only)
+- Verify existing SMTP credentials (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) in `config.php` / `smoochpage-config.php`.
+- Optional: add `CRON_SECRET` only if triggering `/cron/process-email-queue.php` via HTTP.
+- Verify PHP binary path in Hostinger hPanel (`which php`), then schedule every 5 minutes (`*/5 * * * *`):
   `php /home/<USER>/public_html/cron/process-email-queue.php >> /home/<USER>/email-cron.log 2>&1`
-- **Rollback:** Disable the cron job in hPanel; existing purchases, auth, and cards remain unaffected.
+
+## 4. Post-Deploy Smoke Test
+1. Sign in as admin on `/admin` → `Email & Automation` → confirm Overview metrics load and `Tables Ready`.
+2. Preview a template and send a `[TEST]` email to the admin address.
+3. Verify `GET /api/email-unsubscribe.php?token=test` renders confirmation form without errors.
+
+## 5. Rollback Procedure
+- **Immediate:** Disable the cron job in Hostinger hPanel; set `is_active = 0` on `email_automation_rules`. Purchases, auth, and cards remain unaffected.
+- **Schema rollback (only if reverting completely):**
+  `DROP TABLE IF EXISTS email_queue, email_campaigns, email_suppressions, email_preferences, email_automation_rules, email_templates;`

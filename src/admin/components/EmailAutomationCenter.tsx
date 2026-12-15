@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Eye, Mail, Play, RefreshCw, Send, ShieldAlert, X } from 'lucide-react';
+import { Eye, Mail, Play, Plus, RefreshCw, Send, ShieldAlert, X } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
-import type { EmailLogRow } from '../types';
+import type { EmailLogRow, PaginationMeta } from '../types';
 import { formatInr, formatTs, StatusBadge } from './AdminDrawers';
+import { PaginationBar } from './AdminSections';
 
 type SubTab = 'overview' | 'queue' | 'templates' | 'rules' | 'carts' | 'campaigns' | 'subscribers' | 'compose';
 
@@ -75,6 +76,8 @@ export const EmailAutomationCenter: React.FC<{
   const [tab, setTab] = useState<SubTab>('overview');
   const [overview, setOverview] = useState<EmailOverview | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
+  const [queuePagination, setQueuePagination] = useState<PaginationMeta>({ page: 1, limit: 20, total: 0, total_pages: 1 });
+  const [queuePage, setQueuePage] = useState(1);
   const [queueStatus, setQueueStatus] = useState('all');
   const [queueSearch, setQueueSearch] = useState('');
   const [templates, setTemplates] = useState<EmailTemplateItem[]>([]);
@@ -118,9 +121,10 @@ export const EmailAutomationCenter: React.FC<{
     setError(null);
     try {
       if (tab === 'queue') {
-        const qs = new URLSearchParams({ action: 'queue', status: queueStatus, q: queueSearch });
-        const res = await apiRequest<{ items: QueueItem[] }>(`/api/email-admin.php?${qs}`, { auth: true });
+        const qs = new URLSearchParams({ action: 'queue', page: String(queuePage), status: queueStatus, q: queueSearch });
+        const res = await apiRequest<{ items: QueueItem[]; pagination: PaginationMeta }>(`/api/email-admin.php?${qs}`, { auth: true });
         setQueue(res.items);
+        if (res.pagination) setQueuePagination(res.pagination);
       } else if (tab === 'templates') {
         const res = await apiRequest<{ templates: EmailTemplateItem[] }>('/api/email-admin.php?action=templates', { auth: true });
         setTemplates(res.templates);
@@ -146,7 +150,7 @@ export const EmailAutomationCenter: React.FC<{
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Unable to load email automation data');
     }
-  }, [tab, overview, queueStatus, queueSearch]);
+  }, [tab, overview, queuePage, queueStatus, queueSearch]);
 
   useEffect(() => {
     void loadOverview();
@@ -274,8 +278,8 @@ export const EmailAutomationCenter: React.FC<{
             <h3 className="adm2-panel-title">Email Queue</h3>
           </div>
           <div className="adm2-toolbar">
-            <input className="adm2-input" placeholder="Search recipient, template, event…" value={queueSearch} onChange={(e) => setQueueSearch(e.target.value)} />
-            <select className="adm2-select" value={queueStatus} onChange={(e) => setQueueStatus(e.target.value)}>
+            <input className="adm2-input" placeholder="Search recipient, template, event…" value={queueSearch} onChange={(e) => { setQueuePage(1); setQueueSearch(e.target.value); }} />
+            <select className="adm2-select" value={queueStatus} onChange={(e) => { setQueuePage(1); setQueueStatus(e.target.value); }}>
               <option value="all">All Statuses</option>
               <option value="pending">Pending</option>
               <option value="processing">Processing</option>
@@ -318,9 +322,13 @@ export const EmailAutomationCenter: React.FC<{
                               type="button"
                               className="adm2-btn adm2-btn-sm"
                               onClick={async () => {
-                                await apiRequest('/api/email-admin.php?action=retry_queue_job', { method: 'POST', body: { id: q.id }, auth: true });
-                                onToast('Queued job for retry');
-                                void loadTabData();
+                                try {
+                                  await apiRequest('/api/email-admin.php?action=retry_queue_job', { method: 'POST', body: { id: q.id }, auth: true });
+                                  onToast('Queued job for retry');
+                                  void loadTabData();
+                                } catch (e) {
+                                  setError(e instanceof Error ? e.message : 'Retry failed');
+                                }
                               }}
                             >
                               Retry
@@ -331,9 +339,13 @@ export const EmailAutomationCenter: React.FC<{
                               type="button"
                               className="adm2-btn adm2-btn-sm adm2-btn-danger"
                               onClick={async () => {
-                                await apiRequest('/api/email-admin.php?action=cancel_queue_job', { method: 'POST', body: { id: q.id }, auth: true });
-                                onToast('Cancelled queued job');
-                                void loadTabData();
+                                try {
+                                  await apiRequest('/api/email-admin.php?action=cancel_queue_job', { method: 'POST', body: { id: q.id }, auth: true });
+                                  onToast('Cancelled queued job');
+                                  void loadTabData();
+                                } catch (e) {
+                                  setError(e instanceof Error ? e.message : 'Cancel failed');
+                                }
                               }}
                             >
                               Cancel
@@ -347,6 +359,7 @@ export const EmailAutomationCenter: React.FC<{
               </table>
             </div>
           )}
+          <PaginationBar pagination={queuePagination} onPageChange={setQueuePage} />
         </div>
       )}
 
@@ -357,6 +370,25 @@ export const EmailAutomationCenter: React.FC<{
               <h3 className="adm2-panel-title">Email Templates</h3>
               <p className="adm2-panel-sub">Safe variable substitution (`{'{{customer_name}}'}`), live preview, and explicit-recipient test send</p>
             </div>
+            <button
+              type="button"
+              className="adm2-btn adm2-btn-primary adm2-btn-sm"
+              onClick={() =>
+                setEditingTpl({
+                  template_key: '',
+                  name: '',
+                  category: 'marketing',
+                  subject: '',
+                  html_body: '<p>Hi {{customer_name}},</p>',
+                  text_body: 'Hi {{customer_name}},',
+                  is_active: true,
+                  version: 1,
+                  updated_at: Math.floor(Date.now() / 1000),
+                })
+              }
+            >
+              <Plus size={14} /> New Template
+            </button>
           </div>
           <div className="adm2-table-wrap">
             <table className="adm2-table">
@@ -683,8 +715,47 @@ export const EmailAutomationCenter: React.FC<{
         <div className="adm2-backdrop adm2-backdrop-center" role="dialog" aria-modal="true" onClick={() => setEditingTpl(null)}>
           <div className="adm2-modal" style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Edit Email Template: {editingTpl.template_key}</h3>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                {editingTpl.template_key ? `Edit Email Template: ${editingTpl.template_key}` : 'New Email Template'}
+              </h3>
               <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => setEditingTpl(null)}><X size={15} /></button>
+            </div>
+            <div className="adm2-form-grid">
+              <div className="adm2-field">
+                <label>Template Key</label>
+                <input
+                  className="adm2-input adm2-mono"
+                  value={editingTpl.template_key}
+                  placeholder="promo_valentine"
+                  onChange={(e) => setEditingTpl({ ...editingTpl, template_key: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '') })}
+                />
+              </div>
+              <div className="adm2-field">
+                <label>Display Name</label>
+                <input
+                  className="adm2-input"
+                  value={editingTpl.name}
+                  placeholder="Valentine Promo"
+                  onChange={(e) => setEditingTpl({ ...editingTpl, name: e.target.value })}
+                />
+              </div>
+              <div className="adm2-field">
+                <label>Category</label>
+                <select
+                  className="adm2-select"
+                  value={editingTpl.category}
+                  onChange={(e) => setEditingTpl({ ...editingTpl, category: e.target.value as 'transactional' | 'marketing' })}
+                >
+                  <option value="transactional">Transactional</option>
+                  <option value="marketing">Marketing</option>
+                </select>
+              </div>
+              <div className="adm2-field" style={{ display: 'flex', alignItems: 'flex-end' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, margin: 0 }}>
+                  <input type="checkbox" checked={editingTpl.is_active} onChange={(e) => setEditingTpl({ ...editingTpl, is_active: e.target.checked })} />
+                  Active Template
+                </label>
+              </div>
             </div>
             <div className="adm2-field">
               <label>Subject</label>
@@ -692,7 +763,7 @@ export const EmailAutomationCenter: React.FC<{
             </div>
             <div className="adm2-field">
               <label>HTML Body</label>
-              <textarea className="adm2-textarea adm2-mono" rows={6} value={editingTpl.html_body} onChange={(e) => setEditingTpl({ ...editingTpl, html_body: e.target.value })} />
+              <textarea className="adm2-textarea adm2-mono" rows={5} value={editingTpl.html_body} onChange={(e) => setEditingTpl({ ...editingTpl, html_body: e.target.value })} />
             </div>
             <div className="adm2-field">
               <label>Plain-Text Fallback</label>
@@ -703,14 +774,18 @@ export const EmailAutomationCenter: React.FC<{
               <button
                 type="button"
                 className="adm2-btn adm2-btn-sm"
-                disabled={!testEmailTo.trim()}
+                disabled={!testEmailTo.trim() || !editingTpl.template_key}
                 onClick={async () => {
-                  await apiRequest('/api/email-admin.php?action=send_test_template', {
-                    method: 'POST',
-                    body: { to: testEmailTo.trim(), template_key: editingTpl.template_key },
-                    auth: true,
-                  });
-                  onToast(`Test email sent to ${testEmailTo.trim()}`);
+                  try {
+                    await apiRequest('/api/email-admin.php?action=send_test_template', {
+                      method: 'POST',
+                      body: { to: testEmailTo.trim(), template_key: editingTpl.template_key },
+                      auth: true,
+                    });
+                    onToast(`Test email sent to ${testEmailTo.trim()}`);
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : 'Test send failed');
+                  }
                 }}
               >
                 <Send size={13} /> Send Test
@@ -719,12 +794,16 @@ export const EmailAutomationCenter: React.FC<{
                 type="button"
                 className="adm2-btn adm2-btn-sm"
                 onClick={async () => {
-                  const prev = await apiRequest<{ subject: string; html: string }>('/api/email-admin.php?action=preview_template', {
-                    method: 'POST',
-                    body: editingTpl,
-                    auth: true,
-                  });
-                  setPreviewHtml(prev);
+                  try {
+                    const prev = await apiRequest<{ subject: string; html: string }>('/api/email-admin.php?action=preview_template', {
+                      method: 'POST',
+                      body: editingTpl,
+                      auth: true,
+                    });
+                    setPreviewHtml(prev);
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : 'Preview failed');
+                  }
                 }}
               >
                 <Eye size={13} /> Preview
@@ -732,11 +811,16 @@ export const EmailAutomationCenter: React.FC<{
               <button
                 type="button"
                 className="adm2-btn adm2-btn-primary adm2-btn-sm"
+                disabled={!editingTpl.template_key || !editingTpl.name.trim() || !editingTpl.subject.trim()}
                 onClick={async () => {
-                  await apiRequest('/api/email-admin.php?action=save_template', { method: 'POST', body: editingTpl, auth: true });
-                  setEditingTpl(null);
-                  onToast('Saved email template');
-                  void loadTabData();
+                  try {
+                    await apiRequest('/api/email-admin.php?action=save_template', { method: 'POST', body: editingTpl, auth: true });
+                    setEditingTpl(null);
+                    onToast('Saved email template');
+                    void loadTabData();
+                  } catch (e) {
+                    setError(e instanceof Error ? e.message : 'Save failed');
+                  }
                 }}
               >
                 Save Template

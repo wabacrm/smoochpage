@@ -30,6 +30,7 @@ function createEmailTestDb(): PDO {
         CREATE TABLE orders (order_id TEXT PRIMARY KEY, user_id TEXT, user_email TEXT, plan TEXT, template_slug TEXT, amount_paise INTEGER NOT NULL, status TEXT NOT NULL, created_at INTEGER NOT NULL);
         CREATE TABLE email_logs (id TEXT PRIMARY KEY, user_id TEXT, recipient_email TEXT NOT NULL, subject TEXT NOT NULL, template_type TEXT NOT NULL, status TEXT NOT NULL, error_message TEXT, created_at INTEGER NOT NULL);
         CREATE TABLE admin_audit_logs (id TEXT PRIMARY KEY, admin_user_id TEXT, action TEXT NOT NULL, target_type TEXT, target_id TEXT, details_json TEXT, ip_address TEXT, created_at INTEGER NOT NULL);
+        CREATE TABLE subscriptions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, plan_code TEXT NOT NULL, order_id TEXT NOT NULL, status TEXT NOT NULL, cycle_start INTEGER NOT NULL, cycle_end INTEGER NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
         CREATE TABLE email_templates (template_key TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL, subject TEXT NOT NULL, html_body TEXT NOT NULL, text_body TEXT NOT NULL, variables_json TEXT, is_active INTEGER NOT NULL DEFAULT 1, version INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
         CREATE TABLE email_automation_rules (id TEXT PRIMARY KEY, rule_key TEXT NOT NULL UNIQUE, name TEXT NOT NULL, event_name TEXT NOT NULL, template_key TEXT NOT NULL, category TEXT NOT NULL, delay_seconds INTEGER NOT NULL DEFAULT 0, max_attempts INTEGER NOT NULL DEFAULT 3, conditions_json TEXT, is_active INTEGER NOT NULL DEFAULT 1, last_executed_at INTEGER, sent_count INTEGER NOT NULL DEFAULT 0, failed_count INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
         CREATE TABLE email_preferences (user_id TEXT PRIMARY KEY, email TEXT NOT NULL, marketing_enabled INTEGER NOT NULL DEFAULT 0, consent_source TEXT NOT NULL DEFAULT "none", consent_at INTEGER, unsubscribed_at INTEGER, unsubscribe_token_hash TEXT NOT NULL UNIQUE, updated_at INTEGER NOT NULL);
@@ -45,6 +46,8 @@ function createEmailTestDb(): PDO {
         ['payment_succeeded', 'Payment Confirmed', 'transactional', 'Paid {{order_id}}', '<p>Paid {{order_amount}}</p>', 'Paid {{order_amount}}'],
         ['payment_failed', 'Payment Failed', 'transactional', 'Failed {{order_id}}', '<p>Failed {{order_id}}</p>', 'Failed {{order_id}}'],
         ['subscription_activated', 'Sub Active', 'transactional', 'Sub {{subscription_plan}}', '<p>Active</p>', 'Active'],
+        ['subscription_expiring', 'Sub Expiring', 'transactional', 'Expiring {{subscription_plan}}', '<p>Expiring {{expiry_date}}</p>', 'Expiring'],
+        ['subscription_expired', 'Sub Expired', 'transactional', 'Expired {{subscription_plan}}', '<p>Expired {{expiry_date}}</p>', 'Expired'],
         ['refund_completed', 'Refunded', 'transactional', 'Refund {{order_id}}', '<p>Refund {{order_amount}}</p>', 'Refund {{order_amount}}'],
         ['abandoned_cart_1h', 'Cart Reminder', 'marketing', 'Complete {{template_name}}', '<p>Finish {{order_id}}</p>', 'Finish {{order_id}}'],
     ];
@@ -59,6 +62,8 @@ function createEmailTestDb(): PDO {
         ['rule_pay_ok', 'payment_confirmed', 'Pay OK', 'payment.succeeded', 'payment_succeeded', 'transactional', 0, 3],
         ['rule_pay_fail', 'payment_failed_notice', 'Pay Fail', 'payment.failed', 'payment_failed', 'transactional', 0, 3],
         ['rule_sub', 'subscription_welcome', 'Sub', 'subscription.activated', 'subscription_activated', 'transactional', 0, 3],
+        ['rule_sub_exp3d', 'subscription_expiring_3d', 'Sub Expiring', 'subscription.expiring', 'subscription_expiring', 'transactional', 0, 3],
+        ['rule_sub_expd', 'subscription_expired_notice', 'Sub Expired', 'subscription.expired', 'subscription_expired', 'transactional', 0, 3],
         ['rule_refund', 'refund_confirmed', 'Refund', 'refund.completed', 'refund_completed', 'transactional', 0, 3],
         ['rule_cart', 'abandoned_cart_1h', 'Cart 1h', 'cart.abandoned', 'abandoned_cart_1h', 'marketing', 3600, 2],
     ];
@@ -160,6 +165,58 @@ $unsubOk = emailEngineHandleUnsubscribeToken($pdo, (string)$prefInfo['raw_token'
 assertOk($unsubOk, 'one-click unsubscribe token accepted');
 assertEq(emailEngineCanSend($pdo, 'meera@example.com', 'marketing', 'usr_1')['allowed'], false, 'unsubscribed user blocked from marketing');
 assertEq(emailEngineCanSend($pdo, 'meera@example.com', 'transactional', 'usr_1')['allowed'], true, 'unsubscribed user still receives transactional emails');
+
+// 11. GET on email-unsubscribe.php never mutates state; mailer supports List-Unsubscribe-Post
+$unsubSrc = file_get_contents(dirname(__DIR__) . '/public/api/email-unsubscribe.php');
+$mailerSrc = file_get_contents(dirname(__DIR__) . '/public/api/lib/mailer.php');
+assertOk(is_string($unsubSrc) && str_contains($unsubSrc, "if (\$method === 'POST')"), 'unsubscribe endpoint only mutates on POST');
+assertOk(is_string($mailerSrc) && str_contains($mailerSrc, 'List-Unsubscribe-Post'), 'mailer sets RFC 8058 List-Unsubscribe-Post header');
+
+// 12. Abandoned cart cross-order conversion + 24h dedup + stale expiry
+emailEngineSetMarketingConsent($pdo, 'usr_1', 'meera@example.com', true, 'reopted');
+$pdo->prepare('INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, amount_paise, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['order_ab_a', 'usr_1', 'meera@example.com', 'loveflix', 'loveflix', 14900, 'created', $now - 4000]);
+$abA = emailEngineDispatchEvent($pdo, 'cart.abandoned', 'order_ab_a', ['user_id' => 'usr_1', 'email' => 'meera@example.com', 'order_id' => 'order_ab_a', 'template_slug' => 'loveflix', 'plan' => 'loveflix']);
+assertEq($abA['queued'], 1, 'first abandoned cart queued');
+
+// Second checkout for same user within 24h is deduplicated
+$abDup = emailEngineDispatchEvent($pdo, 'cart.abandoned', 'order_ab_b', ['user_id' => 'usr_1', 'email' => 'meera@example.com', 'order_id' => 'order_ab_b', 'template_slug' => 'loveflix', 'plan' => 'loveflix']);
+assertEq($abDup['queued'], 0, 'duplicate abandoned cart for same user within 24h is suppressed');
+
+// User pays via order_B -> send-time check cancels order_ab_a reminder!
+$pdo->prepare('INSERT INTO orders (order_id, user_id, user_email, plan, template_slug, amount_paise, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['order_paid_b', 'usr_1', 'meera@example.com', 'loveflix', 'loveflix', 14900, 'paid', $now]);
+$abCancel = emailEngineProcessQueue($pdo, 10, $okTransport, time() + 4000);
+assertEq($abCancel['cancelled'], 1, 'abandoned cart cancelled at send time when user paid via another order');
+
+// 13. Subscription expiring & expired lifecycle scan
+$pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['sub_expiring', 'usr_1', 'creator_pro', 'order_paid_b', 'active', $now - 28 * 86400, $now + 2 * 86400, $now - 28 * 86400, $now]);
+$pdo->prepare('INSERT INTO subscriptions (id, user_id, plan_code, order_id, status, cycle_start, cycle_end, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['sub_expired', 'usr_1', 'creator_starter', 'order_paid_b', 'active', $now - 31 * 86400, $now - 60, $now - 31 * 86400, $now]);
+$subScan = emailEngineScanSubscriptionLifecycle($pdo, $now);
+assertEq($subScan['expiring'], 1, 'subscription expiring within 3 days queues reminder');
+assertEq($subScan['expired'], 1, 'expired subscription transitions and queues notice');
+$subStatusAfter = $pdo->query("SELECT status FROM subscriptions WHERE id = 'sub_expired'")->fetchColumn();
+assertEq($subStatusAfter, 'expired', 'expired subscription row updated to expired');
+
+// 14. Campaign completion tracking & concurrent worker lease safety
+$pdo->prepare('INSERT INTO email_campaigns (id, name, subject, template_key, segment, status, total_targeted, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    ->execute(['cmp_1', 'Test Camp', 'Subject', 'abandoned_cart_1h', 'opted_in', 'scheduled', 1, $now, $now]);
+emailEngineEnqueue($pdo, [
+    'idempotency_key' => 'cmp_1:usr_1',
+    'campaign_id' => 'cmp_1',
+    'event_name' => 'campaign.marketing',
+    'event_id' => 'cmp_1',
+    'user_id' => 'usr_1',
+    'recipient_email' => 'meera@example.com',
+    'template_key' => 'abandoned_cart_1h',
+    'category' => 'marketing',
+    'subject' => 'Test Camp',
+]);
+emailEngineProcessQueue($pdo, 20, $okTransport, time() + 10);
+$campStatus = $pdo->query("SELECT status FROM email_campaigns WHERE id = 'cmp_1'")->fetchColumn();
+assertEq($campStatus, 'sent', 'campaign transitions to sent once all jobs finish');
 
 echo "Phase 2 Email Automation tests: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

@@ -1,14 +1,15 @@
-# SmoochPage Phase 2 — Final Implementation Report
+# SmoochPage Phase 2.1 — Final Release-Readiness Report
 
-## 1. Summary
-Implemented the event-driven SMTP Email Automation Engine, lifecycle event hooks, abandoned-checkout recovery, one-click unsubscribe, Hostinger CLI cron worker, and Admin Panel 2.0 Email & Automation Center on branch `feat/admin-panel-2`.
+## 1. Release-Readiness Classification
+**Deployment Ready with explicitly identified operational conditions:**
+- All application code, security controls, lifecycle event hooks, abandoned-cart hardening, subscription expiry/expiring sweeps, Admin Email Center UI/API, and automated tests (`29/29` Phase 2 PHP + full PHP/JS/TS/build regression) are `PASS`.
+- **Operational conditions before live traffic:**
+  1. Import `project-audit/phase-2-email-automation-migration.sql` into Hostinger MariaDB `u633762037_db` (`BLOCKED` locally: no local MariaDB daemon).
+  2. Configure the Hostinger cron job (`process-email-queue.php`) after deployment and verify one `[TEST]` template send + signed-in `/admin` Email & Automation smoke test (`BLOCKED` locally: no live Firebase admin token/Hostinger cron access).
 
-## 2. Feature Acceptance Status
-- **Existing SMTP Preservation (`mailer.php`):** `PASS`
-- **Core Automation Engine, Queue & Retries (`email_engine.php`):** `PASS` (verified via 20 automated PHP tests with controlled transport)
-- **Lifecycle Event Hooks (`auth-sync`, `card`, `payments`, `razorpay-webhook`):** `PASS`
-- **Transactional vs Marketing Separation, Consent & Unsubscribe (`email-unsubscribe.php`):** `PASS`
-- **Abandoned-Cart Automation & Conversion Cancellation:** `PASS`
-- **Admin Email Automation Center (`EmailAutomationCenter.tsx` + `email-admin.php`):** `PARTIAL` (UI/API structure, build, and auth checks passed; signed-in live browser click-through `BLOCKED` locally)
-- **Hostinger Cron Worker (`process-email-queue.php`):** `PARTIAL` (PHP lint + auth checks passed; live Hostinger cron execution `BLOCKED` until deployed)
-- **MariaDB 12.3.4 Live Execution:** `BLOCKED` locally (`libabsl_base` missing for `mysqld`; migration SQL ready for phpMyAdmin)
+## 2. Phase 2.1 Hardening Summary
+- Fixed `public/api/email-unsubscribe.php` so `GET` never mutates state (prevents scanner auto-unsubscribe) and `POST` handles form + RFC 8058 `List-Unsubscribe-Post`.
+- Added `List-Unsubscribe` + `List-Unsubscribe-Post` headers in `public/api/lib/mailer.php`.
+- Hardened abandoned-cart automation (`email_engine.php` + `payments.php`): 24h per-user dedup, cross-order conversion cancellation, and 7-day stale cart expiry.
+- Added `subscription.expiring` (<= 3 days), `subscription.expired` sweep, `order.created` (inactive by default), and campaign completion tracking (`status = 'sent'`).
+- Added queue pagination, `+ New Template` creation, and full error surfacing to `EmailAutomationCenter.tsx`.
