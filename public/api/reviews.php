@@ -39,6 +39,18 @@ if ($action === 'submit') {
         jsonError(400, 'Name, template, and review text are required', 'invalid_review');
     }
 
+    require_once __DIR__ . '/lib/catalog.php';
+    $catalogResult = listPublicTemplates($pdo);
+    $validSlugs = [];
+    foreach ($catalogResult['templates'] as $tpl) {
+        if (!empty($tpl['slug'])) {
+            $validSlugs[(string)$tpl['slug']] = true;
+        }
+    }
+    if (!isset($validSlugs[$slug])) {
+        jsonError(400, 'Unknown template slug', 'invalid_template');
+    }
+
     // Simple duplicate/spam throttle per slug + name within 5 minutes
     $dupStmt = $pdo->prepare('SELECT COUNT(*) FROM reviews WHERE slug = ? AND name = ? AND created_at >= ?');
     $dupStmt->execute([$slug, $name, time() - 300]);
@@ -77,7 +89,10 @@ $admin = requireAdminUser($pdo);
 if ($action === 'all') {
     requireHttpMethod(['GET']);
     $rows = $pdo->query(
-        'SELECT id, slug, name, city, rating, text, status, created_at FROM reviews ORDER BY created_at DESC LIMIT 100'
+        "SELECT id, slug, name, city, rating, text, status, created_at
+         FROM reviews
+         ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC
+         LIMIT 200"
     )->fetchAll();
     jsonSuccess(['reviews' => $rows]);
 }
@@ -92,6 +107,12 @@ if ($action === 'moderate') {
         jsonError(400, 'Valid review ID and status are required', 'invalid_moderation');
     }
 
+    $existsStmt = $pdo->prepare('SELECT id FROM reviews WHERE id = ? LIMIT 1');
+    $existsStmt->execute([$id]);
+    if (!$existsStmt->fetch()) {
+        jsonError(404, 'Review not found', 'review_not_found');
+    }
+
     if ($status === 'delete') {
         $pdo->prepare('DELETE FROM reviews WHERE id = ?')->execute([$id]);
     } else {
@@ -99,7 +120,7 @@ if ($action === 'moderate') {
     }
 
     recordAdminAuditLog($pdo, $admin['id'], 'moderate_review', 'review', $id, ['status' => $status]);
-    jsonSuccess();
+    jsonSuccess(['id' => $id, 'status' => $status]);
 }
 
 jsonError(400, 'Unknown action', 'unknown_action');

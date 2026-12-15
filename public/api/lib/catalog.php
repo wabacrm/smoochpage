@@ -19,9 +19,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 49,
             'mrp_inr' => 229,
             'discount_pct' => 79,
-            'rating' => 4.9,
-            'review_count' => 412,
-            'likes' => 286,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Most Popular',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -48,9 +48,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 0,
             'mrp_inr' => 49,
             'discount_pct' => 100,
-            'rating' => 4.7,
-            'review_count' => 327,
-            'likes' => 194,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Free',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -77,9 +77,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 149,
             'mrp_inr' => 499,
             'discount_pct' => 70,
-            'rating' => 4.9,
-            'review_count' => 268,
-            'likes' => 341,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Bestseller',
             'is_dark_special' => true,
             'coming_soon' => false,
@@ -106,9 +106,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 69,
             'mrp_inr' => 249,
             'discount_pct' => 72,
-            'rating' => 4.8,
-            'review_count' => 189,
-            'likes' => 215,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Trending',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -135,9 +135,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 49,
             'mrp_inr' => 199,
             'discount_pct' => 75,
-            'rating' => 4.8,
-            'review_count' => 154,
-            'likes' => 162,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => null,
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -164,9 +164,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 59,
             'mrp_inr' => 249,
             'discount_pct' => 76,
-            'rating' => 4.9,
-            'review_count' => 203,
-            'likes' => 240,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => null,
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -193,9 +193,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 49,
             'mrp_inr' => 149,
             'discount_pct' => 67,
-            'rating' => 4.7,
-            'review_count' => 98,
-            'likes' => 118,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Festive',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -222,9 +222,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 0,
             'mrp_inr' => 49,
             'discount_pct' => 100,
-            'rating' => 4.8,
-            'review_count' => 145,
-            'likes' => 132,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Free',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -251,9 +251,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 25,
             'mrp_inr' => 99,
             'discount_pct' => 75,
-            'rating' => 4.8,
-            'review_count' => 176,
-            'likes' => 189,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => null,
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -280,9 +280,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 0,
             'mrp_inr' => 49,
             'discount_pct' => 100,
-            'rating' => 4.8,
-            'review_count' => 112,
-            'likes' => 104,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Free',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -309,9 +309,9 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'price_inr' => 0,
             'mrp_inr' => 49,
             'discount_pct' => 100,
-            'rating' => 4.8,
-            'review_count' => 128,
-            'likes' => 119,
+            'rating' => 0.0,
+            'review_count' => 0,
+            'likes' => 0,
             'badge' => 'Free',
             'is_dark_special' => false,
             'coming_soon' => false,
@@ -344,7 +344,7 @@ function mergeTemplateRowWithDefault(array $row, array $defaultsBySlug, array $d
         'price_inr' => (int)($row['price_inr'] ?? 49),
         'mrp_inr' => max((int)($row['price_inr'] ?? 49), 99),
         'discount_pct' => 0,
-        'rating' => 4.8,
+        'rating' => 0.0,
         'review_count' => 0,
         'likes' => 0,
         'badge' => null,
@@ -391,13 +391,9 @@ function mergeTemplateRowWithDefault(array $row, array $defaultsBySlug, array $d
         'discount_pct' => isset($row['discount_pct']) && (int)$row['discount_pct'] > 0
             ? (int)$row['discount_pct']
             : (int)$base['discount_pct'],
-        'rating' => !empty($row['rating']) ? (float)$row['rating'] : (float)$base['rating'],
-        'review_count' => isset($row['review_count']) && (int)$row['review_count'] > 0
-            ? (int)$row['review_count']
-            : (int)$base['review_count'],
-        'likes' => isset($row['likes_count']) && (int)$row['likes_count'] > 0
-            ? (int)$row['likes_count']
-            : (int)$base['likes'],
+        'rating' => 0.0,
+        'review_count' => 0,
+        'likes' => 0,
         'badge' => array_key_exists('badge', $row) && $row['badge'] !== null && $row['badge'] !== ''
             ? (string)$row['badge']
             : ($priceInr === 0 ? 'Free' : $base['badge']),
@@ -412,6 +408,56 @@ function mergeTemplateRowWithDefault(array $row, array $defaultsBySlug, array $d
         'is_active' => isset($row['is_active']) ? (bool)$row['is_active'] : (bool)$base['is_active'],
         'sort_order' => isset($row['sort_order']) ? (int)$row['sort_order'] : (int)$base['sort_order'],
     ];
+}
+
+/**
+ * Aggregates public ratings strictly from approved rows in the `reviews` table.
+ * Pending, rejected, and deleted reviews never contribute, and seeded columns
+ * on `templates` are intentionally ignored so public ratings stay trustworthy.
+ *
+ * @return array<string, array{rating: float, review_count: int}>
+ */
+function fetchApprovedReviewStats(PDO $pdo): array {
+    $stats = [];
+    try {
+        $stmt = $pdo->query(
+            "SELECT slug,
+                    COUNT(*) AS review_count,
+                    ROUND(AVG(CASE WHEN rating < 1 THEN 1 WHEN rating > 5 THEN 5 ELSE rating END), 1) AS avg_rating
+             FROM reviews
+             WHERE status = 'approved'
+             GROUP BY slug"
+        );
+        if ($stmt) {
+            foreach ($stmt->fetchAll() as $row) {
+                $slug = strtolower(trim((string)($row['slug'] ?? '')));
+                $cnt = (int)($row['review_count'] ?? 0);
+                if ($slug !== '' && $cnt > 0) {
+                    $stats[$slug] = [
+                        'rating' => (float)($row['avg_rating'] ?? 0),
+                        'review_count' => $cnt,
+                    ];
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        // Fail closed to zero reviews if reviews table is unavailable
+        return [];
+    }
+    return $stats;
+}
+
+function applyApprovedReviewStatsToTemplate(array $tpl, array $reviewStats): array {
+    $slug = strtolower((string)($tpl['slug'] ?? ''));
+    if ($slug !== '' && isset($reviewStats[$slug]) && $reviewStats[$slug]['review_count'] > 0) {
+        $tpl['rating'] = (float)$reviewStats[$slug]['rating'];
+        $tpl['review_count'] = (int)$reviewStats[$slug]['review_count'];
+    } else {
+        $tpl['rating'] = 0.0;
+        $tpl['review_count'] = 0;
+    }
+    $tpl['likes'] = 0;
+    return $tpl;
 }
 
 function listPublicTemplates(PDO $pdo): array {
@@ -457,6 +503,11 @@ function listPublicTemplates(PDO $pdo): array {
         $rows = $defaults;
     }
 
+    $reviewStats = fetchApprovedReviewStats($pdo);
+    foreach ($rows as $idx => $tpl) {
+        $rows[$idx] = applyApprovedReviewStatsToTemplate($tpl, $reviewStats);
+    }
+
     usort($rows, static fn(array $a, array $b): int => ($a['sort_order'] ?? 99) <=> ($b['sort_order'] ?? 99));
 
     return [
@@ -490,15 +541,20 @@ function resolveTemplateForCard(PDO $pdo, string $templateKey, ?string $template
         $dbRow = null;
     }
 
+    $reviewStats = fetchApprovedReviewStats($pdo);
+
     if ($dbRow) {
-        return mergeTemplateRowWithDefault($dbRow, $defaultsBySlug, $defaultsByKey);
+        return applyApprovedReviewStatsToTemplate(
+            mergeTemplateRowWithDefault($dbRow, $defaultsBySlug, $defaultsByKey),
+            $reviewStats
+        );
     }
 
     if ($templateSlug !== null && isset($defaultsBySlug[$templateSlug])) {
-        return $defaultsBySlug[$templateSlug];
+        return applyApprovedReviewStatsToTemplate($defaultsBySlug[$templateSlug], $reviewStats);
     }
     if (isset($defaultsByKey[$templateKey])) {
-        return $defaultsByKey[$templateKey];
+        return applyApprovedReviewStatsToTemplate($defaultsByKey[$templateKey], $reviewStats);
     }
 
     return [
@@ -508,5 +564,8 @@ function resolveTemplateForCard(PDO $pdo, string $templateKey, ?string $template
         'price_inr' => 49,
         'is_pro' => true,
         'is_active' => true,
+        'rating' => 0.0,
+        'review_count' => 0,
+        'likes' => 0,
     ];
 }
