@@ -14,7 +14,7 @@
 ## 2. Carried-Over Wave 1 Pre-Production / Operator Checks
 - **`FE-006` (Live MariaDB 12.3.4 coupon sync):** Not yet executed against an isolated secondary Hostinger MariaDB database (local Homebrew `mysql 9.5.0_3` is broken on missing `libabsl_base.2508.0.0.dylib`; no Docker/Podman/MariaDB locally).
 - **`FE-014` (Real Razorpay Test Mode receipt E2E):** Unit-tested locally (`3/3` lifecycle checks), not yet re-run through real Razorpay Test Mode checkout on staging/production after Wave 1/Wave 2 changes.
-- **`FE-017` (Legacy `payload['pc']` fallback):** Read-only `SELECT` count in phpMyAdmin against production `cards` is still pending; keep fallback intact until count is confirmed `0`.
+- **`FE-017` (Legacy `payload['pc']` fallback) — PASS (Owner Production Verification):** Production verification confirmed **3 active cards, 0 legacy fallback cards, and 0 manual-check cards**. (The defensive fallback remains harmless in code until separately scheduled for cleanup.)
 
 ## 3. Known Deferred Backlog (Out of Scope for Wave 2)
 - **`FE-007`:** Admin Panel 2.0 tabs and subscription checkout UI (Module 2+ scope).

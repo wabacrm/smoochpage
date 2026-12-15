@@ -80,9 +80,9 @@
 ---
 
 ## 4. Explicitly NOT Tested in Wave 2
+- **`FE-017` production verification:** **PASS** (owner-verified in production: **3 active cards, 0 legacy fallback cards, 0 manual-check cards**).
 - Signed-in interactive E2E flows against Firebase Auth + live MySQL (`MohitCreatePage` photo upload/publish, `MohitProductPage` review submission, `MohitAccountPage`, `MohitAnalyticsPage`, `AdminPage`).
 - Real Razorpay Test Mode checkout & receipt rendering (pending `FE-014` authorization).
 - Isolated MariaDB 12.3.4 coupon synchronization (`FE-006`).
-- Production `payload['pc']` legacy-card query (`FE-017`).
 - GitHub Actions CI checks (repository has no CI test workflow configured).
 - Pre-existing legacy scripts (`tests/phase2b_frontend_api_test.mjs`, `tests/phase2c_unlock_test.mjs`) were not re-run in this batch (known to fail under bare Node v24 ESM).
