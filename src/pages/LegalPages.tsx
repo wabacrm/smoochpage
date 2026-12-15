@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
 
 const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
@@ -243,12 +243,29 @@ export const ContactPage: React.FC = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
-  const [sent, setSent] = useState(false);
+  const [mailtoHref, setMailtoHref] = useState<string | null>(null);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !email.trim() || !msg.trim()) return;
-    setSent(true);
+    const subject = encodeURIComponent(`SmoochPage Support — ${name.trim()}`);
+    const body = encodeURIComponent(
+      `Name: ${name.trim()}\nReply Email: ${email.trim()}\n\n${msg.trim()}`
+    );
+    const href = `mailto:support@smoochpage.store?subject=${subject}&body=${body}`;
+    setMailtoHref(href);
+    window.location.href = href;
+  };
+
+  const handleCopyEmail = async () => {
+    try {
+      await navigator.clipboard.writeText('support@smoochpage.store');
+      setCopiedEmail(true);
+      window.setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // clipboard unavailable
+    }
   };
 
   return (
@@ -265,28 +282,51 @@ export const ContactPage: React.FC = () => {
         </div>
         <div>
           <strong>Support Email:</strong>{' '}
-          <a href="mailto:support@smoochpage.store">support@smoochpage.store</a>
+          <a href="mailto:support@smoochpage.store">support@smoochpage.store</a>{' '}
+          <button
+            type="button"
+            onClick={() => void handleCopyEmail()}
+            style={{
+              marginLeft: 6,
+              fontSize: 11.5,
+              background: 'none',
+              border: '1px solid var(--line)',
+              borderRadius: 6,
+              padding: '2px 8px',
+              cursor: 'pointer',
+            }}
+          >
+            {copiedEmail ? 'Copied ✓' : 'Copy'}
+          </button>
         </div>
         <div>
           <strong>Response Time:</strong> Within 24–48 business hours
         </div>
       </div>
 
-      {sent ? (
-        <div className="contact-success">
-          <CheckCircle2 size={28} />
-          <h3>Message Received!</h3>
+      {mailtoHref ? (
+        <div className="contact-success" role="status">
+          <Mail size={28} />
+          <h3>Ready to Send in Your Email App</h3>
           <p>
-            Thanks {name}! Please also feel free to email{' '}
-            <a href="mailto:support@smoochpage.store">support@smoochpage.store</a> for urgent billing
-            queries.
+            This form does not store inquiries on our servers. We prepared your message for{' '}
+            <strong>support@smoochpage.store</strong> — please click Send inside your email app.
           </p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 }}>
+            <a href={mailtoHref} className="btn primary">
+              Open Email App
+            </a>
+            <button type="button" className="btn soft" onClick={() => setMailtoHref(null)}>
+              Edit Message
+            </button>
+          </div>
         </div>
       ) : (
         <form className="contact-form" onSubmit={handleSubmit}>
           <input
             type="text"
             required
+            aria-label="Your Name"
             placeholder="Your Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -294,6 +334,7 @@ export const ContactPage: React.FC = () => {
           <input
             type="email"
             required
+            aria-label="Your Email"
             placeholder="Your Email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -301,14 +342,18 @@ export const ContactPage: React.FC = () => {
           <textarea
             rows={4}
             required
+            aria-label="Your Message"
             placeholder="How can we help you?"
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
           />
           <button type="submit" className="btn primary full">
             <Mail size={16} />
-            <span>Send Message</span>
+            <span>Compose Email to Support</span>
           </button>
+          <p className="legal-sub" style={{ margin: 0, textAlign: 'center', fontSize: 12 }}>
+            Opens your default email client pre-addressed to support@smoochpage.store.
+          </p>
         </form>
       )}
     </PageShell>

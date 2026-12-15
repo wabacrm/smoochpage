@@ -523,7 +523,7 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
       Array.isArray(dto.highlights) && dto.highlights.length > 0
         ? dto.highlights
         : (localMatch?.highlights ?? []),
-    reviews: localMatch?.reviews ?? [],
+    reviews: [],
   };
 }
 
