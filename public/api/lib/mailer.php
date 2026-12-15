@@ -156,17 +156,31 @@ function sendOrderConfirmationEmail(PDO $pdo, array $user, array $order): array 
 
 function sendPaymentConfirmationEmail(PDO $pdo, array $user, array $order): array {
     $paymentId = htmlspecialchars((string)($order['payment_id'] ?? ''), ENT_QUOTES, 'UTF-8');
-    $plan = htmlspecialchars((string)($order['plan'] ?? 'Pro Pass'), ENT_QUOTES, 'UTF-8');
+    $orderId = htmlspecialchars((string)($order['order_id'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $rawPlan = (string)($order['plan'] ?? '');
+    $label = (string)($order['label'] ?? '');
+    if ($label === '') {
+        $label = $rawPlan === 'template'
+            ? (!empty($order['template_slug']) ? (string)$order['template_slug'] . ' (Permanent Ownership)' : 'Template Purchase')
+            : ($rawPlan !== '' ? $rawPlan : 'SmoochPage Purchase');
+    }
+    $safeLabel = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+    $amountHtml = isset($order['amount_paise']) && (int)$order['amount_paise'] > 0
+        ? '<p>Amount Paid: <strong>₹' . number_format(((int)$order['amount_paise']) / 100, 2) . '</strong></p>'
+        : '';
+    $orderHtml = $orderId !== '' ? "<p>Order ID: <code>{$orderId}</code></p>" : '';
     $html = wrapBrandedEmailHtml(
-        'Payment Confirmed! Pro Unlocked 🎉',
-        "<p>Thank you for upgrading to <strong>{$plan}</strong>.</p>"
+        'Payment Confirmed — SmoochPage',
+        "<p>Thank you for your purchase: <strong>{$safeLabel}</strong>.</p>"
+        . $amountHtml
+        . $orderHtml
         . "<p>Payment Reference: <code>{$paymentId}</code></p>"
         . "<p style='margin:20px 0'><a href='https://smoochpage.store/mohit/account' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>View My Account ✨</a></p>"
     );
     return sendSmtpEmail($pdo, [
         'user_id' => $user['id'] ?? null,
         'to' => $user['email'] ?? '',
-        'subject' => 'Your SmoochPage Pro Pass is Active 🎉',
+        'subject' => 'Payment Confirmed — SmoochPage',
         'html' => $html,
         'template_type' => 'payment_confirmation',
     ]);

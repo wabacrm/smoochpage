@@ -34,7 +34,11 @@ function isSafeImageDataUrl(mixed $url): bool {
     if (!is_string($url) || strlen($url) > 450000) {
         return false;
     }
-    return preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+\/=]+$/', $url) === 1;
+    if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+\/=]+)$/', $url, $m) !== 1) {
+        return false;
+    }
+    $decoded = base64_decode($m[2], true);
+    return is_string($decoded) && $decoded !== '';
 }
 
 function isSafeHexColor(mixed $value): bool {

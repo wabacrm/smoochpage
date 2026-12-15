@@ -77,12 +77,13 @@ if ($action === 'validate_coupon') {
     requireHttpMethod(['POST']);
     $body = readJsonBody(8192);
     $code = normalizeCouponCode(sanitizeStringInput($body['code'] ?? '', 32));
+    $orderAmountInr = isset($body['amount_inr']) && is_numeric($body['amount_inr']) ? (int)$body['amount_inr'] : null;
     if ($code === '') {
         jsonError(400, 'Coupon code is required', 'invalid_coupon');
     }
 
     $cStmt = $pdo->prepare(
-        'SELECT code, discount_type, discount_value, max_uses, used_count, expires_at, is_active FROM coupons WHERE code = ? LIMIT 1'
+        'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active FROM coupons WHERE code = ? LIMIT 1'
     );
     $cStmt->execute([$code]);
     $cRow = $cStmt->fetch();
@@ -96,19 +97,32 @@ if ($action === 'validate_coupon') {
         if ($cRow['max_uses'] !== null && (int)$cRow['used_count'] >= (int)$cRow['max_uses']) {
             jsonError(404, 'Coupon usage limit reached', 'coupon_exhausted');
         }
+        $minOrderInr = (int)($cRow['min_order_inr'] ?? 0);
+        if ($orderAmountInr !== null && $orderAmountInr > 0 && $minOrderInr > $orderAmountInr) {
+            jsonError(400, "Minimum order amount for {$cRow['code']} is ₹{$minOrderInr}", 'coupon_min_not_met');
+        }
         jsonSuccess([
             'valid' => true,
             'coupon' => [
                 'code' => $cRow['code'],
                 'type' => $cRow['discount_type'],
                 'value' => (int)$cRow['discount_value'],
+                'min_order_inr' => $minOrderInr,
             ],
         ]);
     }
 
     foreach ($settings['coupons'] as $c) {
-        if (strtoupper((string)($c['code'] ?? '')) === $code) {
-            jsonSuccess(['valid' => true, 'coupon' => $c]);
+        if (normalizeCouponCode((string)($c['code'] ?? '')) === $code) {
+            jsonSuccess([
+                'valid' => true,
+                'coupon' => [
+                    'code' => $code,
+                    'type' => ($c['type'] ?? '') === 'flat' ? 'flat' : 'percent',
+                    'value' => (int)($c['value'] ?? 0),
+                    'min_order_inr' => 0,
+                ],
+            ]);
         }
     }
     jsonError(404, 'Invalid coupon code', 'invalid_coupon');
@@ -254,6 +268,9 @@ if ($action === 'save_settings') {
             'ga4_id' => preg_replace('/[^A-Za-z0-9-]/', '', trim((string)($body['ga4_id'] ?? ''))),
             'clarity_id' => preg_replace('/[^A-Za-z0-9]/', '', trim((string)($body['clarity_id'] ?? ''))),
             'coupons' => $syncedCoupons,
+            'allow_coupon_subscription_stacking' => array_key_exists('allow_coupon_subscription_stacking', $body)
+                ? (bool)$body['allow_coupon_subscription_stacking']
+                : (bool)($settings['allow_coupon_subscription_stacking'] ?? false),
         ];
 
         $jsonPayload = json_encode($updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
