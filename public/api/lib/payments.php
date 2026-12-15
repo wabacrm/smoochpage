@@ -717,6 +717,7 @@ function fulfillPaidOrder(
         }
 
         emailEngineCancelAbandonedCart($pdo, $orderId);
+        emailEngineCancelAbandonedCartForUser($pdo, $userId);
         $uEmail = (string)($order['user_email'] ?? '');
         $uName = 'Creator';
         $uStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? LIMIT 1');
@@ -866,11 +867,25 @@ function persistOrderWithReservation(
 
         $pdo->commit();
 
+        emailEngineDispatchEvent($pdo, 'order.created', $orderId, [
+            'user_id' => $userId,
+            'email' => $userEmail,
+            'name' => 'Creator',
+            'order_id' => $orderId,
+            'vars' => [
+                'order_id' => $orderId,
+                'order_amount' => '₹' . number_format($amountPaise / 100, 2),
+                'template_name' => (string)($resolvedSlug ?: $pricing['plan']),
+            ],
+        ]);
+
         emailEngineDispatchEvent($pdo, 'cart.abandoned', $orderId, [
             'user_id' => $userId,
             'email' => $userEmail,
             'name' => 'Creator',
             'order_id' => $orderId,
+            'template_slug' => $resolvedSlug,
+            'plan' => $pricing['plan'],
             'vars' => [
                 'order_id' => $orderId,
                 'order_amount' => '₹' . number_format($amountPaise / 100, 2),
@@ -1704,6 +1719,7 @@ function reconcileRefundedPayment(
 
         if (!$alreadyRefunded) {
             emailEngineCancelAbandonedCart($pdo, $orderId);
+        emailEngineCancelAbandonedCartForUser($pdo, $userId);
             $uStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? LIMIT 1');
             $uStmt->execute([$userId]);
             $uRow = $uStmt->fetch() ?: [];

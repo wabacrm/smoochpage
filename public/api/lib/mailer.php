@@ -91,6 +91,11 @@ function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): arra
         if ($replyTo) {
             $mail->addReplyTo((string)$replyTo);
         }
+        $listUnsub = stripHeaderInjection((string)($opts['list_unsubscribe_url'] ?? ''));
+        if ($listUnsub !== '' && str_starts_with($listUnsub, 'https://')) {
+            $mail->addCustomHeader('List-Unsubscribe', '<' . $listUnsub . '>');
+            $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
 
         $mail->isHTML(true);
         $mail->Subject = $subject;

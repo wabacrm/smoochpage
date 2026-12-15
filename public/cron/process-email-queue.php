@@ -33,12 +33,15 @@ if ($lockFp !== false && !flock($lockFp, LOCK_EX | LOCK_NB)) {
 $exitCode = 0;
 try {
     $pdo = requireDbConnection();
+    $subStats = emailEngineScanSubscriptionLifecycle($pdo);
     $batch = $isCli ? 25 : 15;
     $stats = emailEngineProcessQueue($pdo, $batch);
 
     $msg = sprintf(
-        '[%s] claimed=%d sent=%d retried=%d failed=%d suppressed=%d cancelled=%d',
+        '[%s] sub_expiring=%d sub_expired=%d claimed=%d sent=%d retried=%d failed=%d suppressed=%d cancelled=%d',
         gmdate('c'),
+        $subStats['expiring'],
+        $subStats['expired'],
         $stats['claimed'],
         $stats['sent'],
         $stats['retried'],
@@ -50,7 +53,7 @@ try {
     if ($isCli) {
         fwrite(STDOUT, $msg . PHP_EOL);
     } else {
-        jsonSuccess(['processed' => $stats]);
+        jsonSuccess(['subscription_lifecycle' => $subStats, 'processed' => $stats]);
     }
 } catch (Throwable $e) {
     logApiError('cron_email_worker_failed', $e);

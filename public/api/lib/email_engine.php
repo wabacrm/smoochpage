@@ -306,6 +306,20 @@ function emailEngineDispatchEvent(PDO $pdo, string $eventName, string $eventId, 
                 continue;
             }
 
+            // Prevent duplicate abandoned-cart reminders for the same user + item within 24h
+            if ($eventName === 'cart.abandoned' && !empty($context['user_id'])) {
+                $itemKey = (string)($context['template_slug'] ?? $context['plan'] ?? '');
+                $dupCartStmt = $pdo->prepare(
+                    "SELECT id FROM email_queue
+                     WHERE event_name = 'cart.abandoned' AND user_id = ? AND status IN ('pending', 'processing', 'sent') AND created_at >= ?
+                     LIMIT 1"
+                );
+                $dupCartStmt->execute([$context['user_id'], $now - 86400]);
+                if ($dupCartStmt->fetchColumn() && $itemKey !== '') {
+                    continue;
+                }
+            }
+
             $rendered = emailEngineRenderTemplate((string)$tpl['subject'], (string)$tpl['html_body'], (string)$tpl['text_body'], $vars);
             $res = emailEngineEnqueue($pdo, [
                 'idempotency_key' => $rule['rule_key'] . ':' . $eventId,
@@ -317,7 +331,12 @@ function emailEngineDispatchEvent(PDO $pdo, string $eventName, string $eventId, 
                 'template_key' => $tpl['template_key'],
                 'category' => $rule['category'],
                 'subject' => $rendered['subject'],
-                'payload' => ['vars' => $vars, 'order_id' => $context['order_id'] ?? null],
+                'payload' => [
+                    'vars' => $vars,
+                    'order_id' => $context['order_id'] ?? null,
+                    'template_slug' => $context['template_slug'] ?? null,
+                    'plan' => $context['plan'] ?? null,
+                ],
                 'max_attempts' => (int)$rule['max_attempts'],
                 'scheduled_at' => $now + (int)$rule['delay_seconds'],
             ]);
@@ -351,6 +370,92 @@ function emailEngineCancelAbandonedCart(PDO $pdo, string $orderId): int {
     } catch (Throwable $e) {
         return 0;
     }
+}
+
+/**
+ * Cancels all pending abandoned-cart reminders for a user when they complete a purchase.
+ */
+function emailEngineCancelAbandonedCartForUser(PDO $pdo, string $userId): int {
+    try {
+        if (!emailEngineHasTables($pdo) || $userId === '') {
+            return 0;
+        }
+        $stmt = $pdo->prepare(
+            "UPDATE email_queue SET status = 'cancelled', updated_at = ?
+             WHERE event_name = 'cart.abandoned' AND user_id = ? AND status = 'pending'"
+        );
+        $stmt->execute([time(), $userId]);
+        return $stmt->rowCount();
+    } catch (Throwable $e) {
+        return 0;
+    }
+}
+
+/**
+ * Scans subscriptions for upcoming expiry (<= 3 days) and expired cycles.
+ * Preserves all existing published cards and permanent template purchases.
+ */
+function emailEngineScanSubscriptionLifecycle(PDO $pdo, ?int $now = null): array {
+    $now = $now ?? time();
+    $res = ['expiring' => 0, 'expired' => 0];
+    try {
+        if (!emailEngineHasTables($pdo)) {
+            return $res;
+        }
+        $windowEnd = $now + (3 * 86400);
+        $expiringStmt = $pdo->prepare(
+            "SELECT s.id, s.user_id, s.plan_code, s.cycle_end, u.name, u.email
+             FROM subscriptions s
+             INNER JOIN users u ON u.id = s.user_id
+             WHERE s.status = 'active' AND s.cycle_end > ? AND s.cycle_end <= ?
+             LIMIT 50"
+        );
+        $expiringStmt->execute([$now, $windowEnd]);
+        foreach ($expiringStmt->fetchAll() as $sub) {
+            $d = emailEngineDispatchEvent($pdo, 'subscription.expiring', $sub['id'] . ':' . $sub['cycle_end'], [
+                'user_id' => $sub['user_id'],
+                'email' => $sub['email'],
+                'name' => $sub['name'],
+                'vars' => [
+                    'subscription_plan' => (string)$sub['plan_code'],
+                    'expiry_date' => gmdate('d M Y', (int)$sub['cycle_end']),
+                ],
+            ]);
+            if ($d['queued'] > 0) {
+                $res['expiring']++;
+            }
+        }
+
+        $expiredStmt = $pdo->prepare(
+            "SELECT s.id, s.user_id, s.plan_code, s.cycle_end, u.name, u.email
+             FROM subscriptions s
+             INNER JOIN users u ON u.id = s.user_id
+             WHERE s.status = 'active' AND s.cycle_end <= ?
+             LIMIT 50"
+        );
+        $expiredStmt->execute([$now]);
+        foreach ($expiredStmt->fetchAll() as $sub) {
+            $upd = $pdo->prepare("UPDATE subscriptions SET status = 'expired', updated_at = ? WHERE id = ? AND status = 'active'");
+            $upd->execute([$now, $sub['id']]);
+            if ($upd->rowCount() === 1) {
+                $d = emailEngineDispatchEvent($pdo, 'subscription.expired', $sub['id'] . ':' . $sub['cycle_end'], [
+                    'user_id' => $sub['user_id'],
+                    'email' => $sub['email'],
+                    'name' => $sub['name'],
+                    'vars' => [
+                        'subscription_plan' => (string)$sub['plan_code'],
+                        'expiry_date' => gmdate('d M Y', (int)$sub['cycle_end']),
+                    ],
+                ]);
+                if ($d['queued'] > 0) {
+                    $res['expired']++;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        logApiError('subscription_lifecycle_scan_failed', $e);
+    }
+    return $res;
 }
 
 /**
@@ -404,13 +509,33 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
             continue;
         }
 
-        // Send-time abandoned cart conversion check
+        // Send-time abandoned cart conversion, cross-order, and expiry check
         $payload = json_decode((string)$job['payload_json'], true) ?: [];
         if ($job['event_name'] === 'cart.abandoned' && !empty($payload['order_id'])) {
-            $ordStmt = $pdo->prepare('SELECT status FROM orders WHERE order_id = ? LIMIT 1');
+            $ordStmt = $pdo->prepare('SELECT status, created_at, user_id, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
             $ordStmt->execute([$payload['order_id']]);
-            $ordStatus = (string)($ordStmt->fetchColumn() ?: '');
-            if ($ordStatus !== 'created') {
+            $ordInfo = $ordStmt->fetch();
+            $ordStatus = (string)($ordInfo['status'] ?? '');
+            $ordCreatedAt = (int)($ordInfo['created_at'] ?? 0);
+            $isStale = $ordCreatedAt > 0 && ($now - $ordCreatedAt) > (7 * 86400);
+
+            $convertedElsewhere = false;
+            if (!$isStale && $ordStatus === 'created' && !empty($ordInfo['user_id'])) {
+                $paidElsewhere = $pdo->prepare(
+                    "SELECT COUNT(*) FROM orders
+                     WHERE user_id = ? AND status = 'paid' AND created_at >= ?
+                       AND (template_slug = ? OR plan = ?)"
+                );
+                $paidElsewhere->execute([
+                    $ordInfo['user_id'],
+                    $ordCreatedAt,
+                    (string)($ordInfo['template_slug'] ?? ''),
+                    (string)($ordInfo['plan'] ?? ''),
+                ]);
+                $convertedElsewhere = ((int)$paidElsewhere->fetchColumn()) > 0;
+            }
+
+            if ($ordStatus !== 'created' || $isStale || $convertedElsewhere) {
                 $pdo->prepare("UPDATE email_queue SET status = 'cancelled', worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
                     ->execute([$now, $jobId]);
                 $stats['cancelled']++;
@@ -441,13 +566,14 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
         $rendered = emailEngineRenderTemplate((string)$tpl['subject'], (string)$tpl['html_body'], (string)$tpl['text_body'], $vars);
         $html = wrapBrandedEmailHtml($rendered['subject'], $rendered['html']);
 
-        // Append one-click unsubscribe footer for marketing emails
+        // Append one-click unsubscribe footer + RFC 8058 header for marketing emails
+        $listUnsubUrl = '';
         if ($job['category'] === 'marketing' && !empty($job['user_id'])) {
             $prefInfo = emailEngineEnsurePreferences($pdo, (string)$job['user_id'], (string)$job['recipient_email'], true);
             if (!empty($prefInfo['raw_token'])) {
-                $unsubUrl = 'https://smoochpage.store/api/email-unsubscribe.php?token=' . urlencode($prefInfo['raw_token']);
-                $html .= "<p style='text-align:center;font-size:11px;color:#64748b;margin-top:14px'><a href='" . htmlspecialchars($unsubUrl, ENT_QUOTES, 'UTF-8') . "'>Unsubscribe from promotional emails</a></p>";
-                $rendered['text'] .= "\n\nUnsubscribe: {$unsubUrl}";
+                $listUnsubUrl = 'https://smoochpage.store/api/email-unsubscribe.php?token=' . urlencode($prefInfo['raw_token']);
+                $html .= "<p style='text-align:center;font-size:11px;color:#64748b;margin-top:14px'><a href='" . htmlspecialchars($listUnsubUrl, ENT_QUOTES, 'UTF-8') . "'>Unsubscribe from promotional emails</a></p>";
+                $rendered['text'] .= "\n\nUnsubscribe: {$listUnsubUrl}";
             }
         }
 
@@ -459,6 +585,7 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
             'html' => $html,
             'text' => $rendered['text'],
             'template_type' => $job['template_key'],
+            'list_unsubscribe_url' => $listUnsubUrl,
         ];
         $res = $transport !== null ? $transport($pdo, $sendOpts) : sendSmtpEmail($pdo, $sendOpts);
 
@@ -496,6 +623,15 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
                         ->execute([$now, $job['campaign_id']]);
                 }
                 $stats['failed']++;
+            }
+        }
+
+        if (!empty($job['campaign_id'])) {
+            $remStmt = $pdo->prepare("SELECT COUNT(*) FROM email_queue WHERE campaign_id = ? AND status IN ('pending', 'processing')");
+            $remStmt->execute([$job['campaign_id']]);
+            if ((int)$remStmt->fetchColumn() === 0) {
+                $pdo->prepare("UPDATE email_campaigns SET status = 'sent', updated_at = ? WHERE id = ? AND status IN ('scheduled', 'processing')")
+                    ->execute([$now, $job['campaign_id']]);
             }
         }
     }

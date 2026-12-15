@@ -161,14 +161,25 @@ INSERT IGNORE INTO `email_templates` (`template_key`, `name`, `category`, `subje
 ('abandoned_cart_1h', 'Abandoned Checkout Reminder', 'marketing', 'Complete your {{template_name}} gift on SmoochPage 💌',
  '<p>Hi {{customer_name}},</p><p>You left <strong>{{template_name}}</strong> ({{order_amount}}) in checkout. Your design is waiting whenever you are ready.</p><p style="margin:20px 0"><a href="{{site_url}}/templates" style="background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Return to SmoochPage</a></p>',
  'Hi {{customer_name}}, Complete your {{template_name}} ({{order_amount}}) checkout at {{site_url}}/templates',
- '["customer_name","template_name","order_amount","order_id","site_url"]', 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
+ '["customer_name","template_name","order_amount","order_id","site_url"]', 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('subscription_expiring', 'Subscription Expiry Reminder', 'transactional', 'Your {{subscription_plan}} membership renews/expires on {{expiry_date}}',
+ '<p>Hi {{customer_name}},</p><p>Your <strong>{{subscription_plan}}</strong> membership cycle ends on <strong>{{expiry_date}}</strong>.</p><p>Your previously purchased templates and published cards remain accessible even after a cycle ends.</p>',
+ 'Hi {{customer_name}}, Your {{subscription_plan}} membership cycle ends on {{expiry_date}}.',
+ '["customer_name","subscription_plan","expiry_date","site_url"]', 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('subscription_expired', 'Subscription Expired Notice', 'transactional', 'Your {{subscription_plan}} membership has ended',
+ '<p>Hi {{customer_name}},</p><p>Your <strong>{{subscription_plan}}</strong> membership ended on <strong>{{expiry_date}}</strong>. Any templates you purchased individually and all published cards remain permanently accessible.</p><p style="margin:20px 0"><a href="{{site_url}}/pricing" style="background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold">Renew Membership</a></p>',
+ 'Hi {{customer_name}}, Your {{subscription_plan}} membership ended on {{expiry_date}}. Renew at {{site_url}}/pricing',
+ '["customer_name","subscription_plan","expiry_date","site_url"]', 1, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
 
 -- 8. Seed Default Automation Rules
 INSERT IGNORE INTO `email_automation_rules` (`id`, `rule_key`, `name`, `event_name`, `template_key`, `category`, `delay_seconds`, `max_attempts`, `is_active`, `created_at`, `updated_at`) VALUES
 ('rule_welcome',    'welcome_on_signup',     'Welcome Email on Signup',       'user.registered',        'welcome_user',           'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_card_pub',   'card_published_notice', 'Card Published Confirmation',   'card.published',         'card_published',         'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('rule_order_mk',   'order_created_notice',  'Order Created Confirmation',    'order.created',          'order_created',          'transactional', 0,    3, 0, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_pay_ok',     'payment_confirmed',     'Payment & Purchase Receipt',    'payment.succeeded',      'payment_succeeded',      'transactional', 0,    5, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_pay_fail',   'payment_failed_notice', 'Payment Failed Notification',   'payment.failed',         'payment_failed',         'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_sub_active', 'subscription_welcome',  'Subscription Activated Notice', 'subscription.activated', 'subscription_activated', 'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('rule_sub_exp3d',  'subscription_expiring_3d','Subscription Expiry Reminder', 'subscription.expiring',  'subscription_expiring',  'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
+('rule_sub_expd',   'subscription_expired_notice','Subscription Expired Notice','subscription.expired', 'subscription_expired',   'transactional', 0,    3, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_refund',     'refund_confirmed',      'Refund Confirmation',           'refund.completed',       'refund_completed',       'transactional', 0,    5, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP()),
 ('rule_cart_1h',    'abandoned_cart_1h',     'Abandoned Checkout (1h)',       'cart.abandoned',         'abandoned_cart_1h',      'marketing',     3600, 2, 1, UNIX_TIMESTAMP(), UNIX_TIMESTAMP());
