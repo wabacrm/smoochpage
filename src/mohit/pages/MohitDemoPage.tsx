@@ -1,15 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ChevronRight, Sparkles } from 'lucide-react';
-import { getMohitProduct } from '../data/catalog';
+import { getMohitProduct, useCatalog } from '../data/catalog';
 import { useAuth } from '../../lib/auth';
 import '../mohit.css';
 
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const product = getMohitProduct(slug);
+  const { products } = useCatalog();
+  const product = getMohitProduct(slug, products);
   const { user } = useAuth();
+  const [iframeLoaded, setIframeLoaded] = useState(false);
 
   const handleMakeYours = () => {
     const target = `/mohit/create/${product.slug}`;
@@ -37,22 +39,44 @@ export const MohitDemoPage: React.FC = () => {
         </button>
       </div>
 
+      <h1
+        style={{
+          position: 'absolute',
+          width: 1,
+          height: 1,
+          overflow: 'hidden',
+          clip: 'rect(0, 0, 0, 0)',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {product.title} — Live Demo Preview
+      </h1>
+
       {/* Centered Phone Bezel */}
       <main style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '18px 14px' }}>
         <div
           className="m-device-frame"
           style={{
+            position: 'relative',
             width: '100%',
             maxWidth: 390,
             height: 'calc(100vh - 150px)',
-            minHeight: 540,
+            minHeight: 500,
             maxHeight: 740,
             background: '#fff',
           }}
         >
+          {!iframeLoaded && (
+            <div
+              className="m-skeleton"
+              aria-hidden="true"
+              style={{ position: 'absolute', inset: 0, borderRadius: 24 }}
+            />
+          )}
           <iframe
             src={`/${product.templateKey}/`}
             title={`${product.title} Demo`}
+            onLoad={() => setIframeLoaded(true)}
             style={{ width: '100%', height: '100%', border: 'none' }}
           />
         </div>

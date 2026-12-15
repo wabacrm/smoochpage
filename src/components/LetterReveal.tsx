@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguageMode, SenderPersona } from '../types/card';
 import { PersonaAvatar } from './Illustrations';
 
@@ -23,23 +23,42 @@ export const LetterReveal: React.FC<LetterRevealProps> = ({
   onContinue,
   continueLabel,
 }) => {
+  const chars = useMemo(() => Array.from(message), [message]);
   const [displayed, setDisplayed] = useState('');
   const [doneTyping, setDoneTyping] = useState(false);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setDisplayed('');
     setDoneTyping(false);
     let idx = 0;
-    const timer = window.setInterval(() => {
-      idx++;
-      setDisplayed(message.slice(0, idx));
-      if (idx >= message.length) {
-        window.clearInterval(timer);
+    timerRef.current = window.setInterval(() => {
+      idx += 1;
+      setDisplayed(chars.slice(0, idx).join(''));
+      if (idx >= chars.length) {
+        if (timerRef.current !== null) {
+          window.clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
         setDoneTyping(true);
       }
     }, 22);
-    return () => window.clearInterval(timer);
-  }, [message]);
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [chars]);
+
+  const handleSkip = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setDisplayed(message);
+    setDoneTyping(true);
+  };
 
   return (
     <div className="letter-reveal-wrap">
@@ -61,17 +80,15 @@ export const LetterReveal: React.FC<LetterRevealProps> = ({
           <div className="polaroid-frame">
             <img src={photoDataUrl} alt="Attached memory" className="polaroid-img" />
             <span className="polaroid-caption">
-              {fromName} & {toName} ✨
+              {fromName} &amp; {toName} ✨
             </span>
           </div>
         )}
 
         <p
           className="paper-handwritten"
-          onClick={() => {
-            setDisplayed(message);
-            setDoneTyping(true);
-          }}
+          onClick={handleSkip}
+          title={doneTyping ? undefined : 'Tap to reveal full message'}
         >
           {displayed}
           {!doneTyping && <span className="typing-cursor">|</span>}

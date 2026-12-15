@@ -273,11 +273,24 @@ export function loadRazorpayScript(): Promise<boolean> {
       resolve(true);
       return;
     }
+    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    if (existing) {
+      existing.remove();
+    }
     const script = document.createElement('script');
     script.src = 'https://checkout.razorpay.com/v1/checkout.js';
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (!ok) script.remove();
+      resolve(ok);
+    };
+    const timer = window.setTimeout(() => finish(false), 12000);
+    script.onload = () => finish(true);
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
 }
@@ -354,12 +367,17 @@ export async function startRazorpayCheckout({
     }
 
     const RazorpayCtor = (
-      window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }
+      window as unknown as {
+        Razorpay: new (opts: Record<string, unknown>) => {
+          open: () => void;
+          on?: (event: string, cb: (resp: { error?: { description?: string } }) => void) => void;
+        };
+      }
     ).Razorpay;
 
     trackEvent('InitiateCheckout', {
       currency: 'INR',
-      value: (orderData.amount || 4900) / 100,
+      value: (orderData.amount || 0) / 100,
       plan,
     });
 
@@ -427,7 +445,7 @@ export async function startRazorpayCheckout({
 
           trackEvent('Purchase', {
             currency: 'INR',
-            value: (orderData.amount || 4900) / 100,
+            value: (orderData.amount || 0) / 100,
             transaction_id: verifyData.payment_id,
             plan,
           });
@@ -444,6 +462,14 @@ export async function startRazorpayCheckout({
         }
       },
     });
+
+    if (typeof rzp.on === 'function') {
+      rzp.on('payment.failed', (resp) => {
+        checkoutInFlight = false;
+        const reason = resp?.error?.description?.trim();
+        onError(reason || 'Payment failed. No entitlement was granted — please try again.');
+      });
+    }
 
     rzp.open();
   } catch (err) {

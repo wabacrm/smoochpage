@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import type { LanguageMode, SenderPersona } from '../../types/card';
+import type { LanguageMode, MemoryItem, SenderPersona } from '../../types/card';
 import { PersonaAvatar } from '../Illustrations';
 import { sound } from '../../utils/sound';
 
@@ -8,6 +8,8 @@ interface WorldProps {
   fromName: string;
   persona: SenderPersona;
   lang: LanguageMode;
+  memories?: MemoryItem[];
+  photoDataUrl?: string;
   onComplete: () => void;
 }
 
@@ -89,7 +91,14 @@ export const LoveOSGame: React.FC<WorldProps> = ({ toName, fromName, persona, la
         })}
       </div>
       {openedFiles.length === files.length && (
-        <button type="button" className="btn primary full" onClick={onComplete}>
+        <button
+          type="button"
+          className="btn primary full"
+          onClick={() => {
+            sound.playCelebration();
+            onComplete();
+          }}
+        >
           {lang === 'hinglish' ? 'Secret Letter Kholo 💌' : 'Open Secret Letter 💌'}
         </button>
       )}
@@ -102,6 +111,12 @@ export const LoveOSGame: React.FC<WorldProps> = ({ toName, fromName, persona, la
 /* -------------------------------------------------------------------------- */
 export const BestieBoxGame: React.FC<WorldProps> = ({ toName, fromName, persona, lang, onComplete }) => {
   const [stepIdx, setStepIdx] = useState(0);
+  const [checked, setChecked] = useState<number[]>([]);
+  const bucketItems = [
+    lang === 'hinglish' ? '☕ Late-night chai & endless gossip' : '☕ Late-night chai & endless gossip',
+    lang === 'hinglish' ? '📸 4-shot Photo Booth madness' : '📸 4-shot Photo Booth madness',
+    lang === 'hinglish' ? '✈️ Spontaneous road trip saath mein' : '✈️ Spontaneous road trip together',
+  ];
 
   return (
     <div className="game-card">
@@ -110,7 +125,7 @@ export const BestieBoxGame: React.FC<WorldProps> = ({ toName, fromName, persona,
         <>
           <div className="cert-stamp">CERTIFIED ICONIC 🏆</div>
           <h2 className="game-title">
-            {lang === 'hinglish' ? `${toName}, Bestie Award! 👯` : `${toName}, Bestie Award! 👯`}
+            {`${toName}, Bestie Award! 👯`}
           </h2>
           <p className="game-sub">
             {lang === 'hinglish'
@@ -134,11 +149,38 @@ export const BestieBoxGame: React.FC<WorldProps> = ({ toName, fromName, persona,
             {lang === 'hinglish' ? 'Humari Bucket List ✨' : 'Our Bestie Bucket List ✨'}
           </h2>
           <div className="choice-stack">
-            <div className="choice-btn">☕ Late-night chai &amp; endless gossip</div>
-            <div className="choice-btn">📸 4-shot Photo Booth madness</div>
-            <div className="choice-btn">✈️ Spontaneous road trip together</div>
+            {bucketItems.map((label, idx) => {
+              const isChecked = checked.includes(idx);
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  aria-pressed={isChecked}
+                  className="choice-btn"
+                  style={{
+                    opacity: isChecked ? 0.92 : 1,
+                    borderColor: isChecked ? '#15803D' : undefined,
+                  }}
+                  onClick={() => {
+                    sound.playFlip();
+                    setChecked((prev) =>
+                      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                    );
+                  }}
+                >
+                  {isChecked ? '✓ ' : ''}{label}
+                </button>
+              );
+            })}
           </div>
-          <button type="button" className="btn primary full" onClick={onComplete}>
+          <button
+            type="button"
+            className="btn primary full"
+            onClick={() => {
+              sound.playCelebration();
+              onComplete();
+            }}
+          >
             {lang === 'hinglish' ? 'Real Note Padho 💌' : 'Read the Real Note 💌'}
           </button>
         </>
@@ -148,11 +190,38 @@ export const BestieBoxGame: React.FC<WorldProps> = ({ toName, fromName, persona,
 };
 
 /* -------------------------------------------------------------------------- */
-/* 9. MEMORY BOOK: Flip-Page Digital Scrapbook                                */
+/* 9. MEMORY BOOK: Flip-Page Digital Scrapbook (renders uploaded photos!)     */
 /* -------------------------------------------------------------------------- */
-export const MemoryBookGame: React.FC<WorldProps> = ({ toName, fromName, lang, onComplete }) => {
+export const MemoryBookGame: React.FC<WorldProps> = ({
+  toName,
+  fromName,
+  lang,
+  memories,
+  photoDataUrl,
+  onComplete,
+}) => {
   const [page, setPage] = useState(0);
-  const pages = [
+  const photoPages =
+    memories && memories.length > 0
+      ? memories.map((m, idx) => ({
+          title: lang === 'hinglish' ? `Memory #${idx + 1}` : `Memory #${idx + 1}`,
+          text: m.caption || (lang === 'hinglish' ? 'Ek khaas yaad ✨' : 'A favorite moment ✨'),
+          img: m.img,
+          emoji: '📸',
+        }))
+      : photoDataUrl
+        ? [
+            {
+              title: `${fromName} & ${toName}`,
+              text: lang === 'hinglish' ? 'Humari pyari yaad 📸' : 'One of our favorite memories 📸',
+              img: photoDataUrl,
+              emoji: '📸',
+            },
+          ]
+        : [];
+
+  const pages: { title: string; text: string; emoji: string; img?: string }[] = [
+    ...photoPages,
     {
       title: lang === 'hinglish' ? `Chapter 1: ${fromName} & ${toName}` : `Chapter 1: ${fromName} & ${toName}`,
       text: lang === 'hinglish' ? 'Jahan se humari pyari kahani shuru hui ✨' : 'Where our favorite story began ✨',
@@ -175,31 +244,51 @@ export const MemoryBookGame: React.FC<WorldProps> = ({ toName, fromName, lang, o
   return (
     <div className="game-card membook-card">
       <div className="membook-page-num">
-        Page {page + 1} / {pages.length}
+        {lang === 'hinglish' ? 'Page' : 'Page'} {page + 1} / {pages.length}
       </div>
-      <div style={{ fontSize: 44 }}>{curr.emoji}</div>
+      {curr.img ? (
+        <div className="polaroid-frame" style={{ margin: '10px auto 12px', maxWidth: 240 }}>
+          <img src={curr.img} alt={curr.text} className="polaroid-img" />
+        </div>
+      ) : (
+        <div style={{ fontSize: 44 }}>{curr.emoji}</div>
+      )}
       <h2 className="game-title">{curr.title}</h2>
       <p className="game-sub">{curr.text}</p>
-      <button
-        type="button"
-        className="btn primary full"
-        onClick={() => {
-          sound.playFlip();
-          if (page < pages.length - 1) {
-            setPage((p) => p + 1);
-          } else {
-            onComplete();
-          }
-        }}
-      >
-        {page < pages.length - 1
-          ? lang === 'hinglish'
-            ? 'Agla Page Palto →'
-            : 'Flip Next Page →'
-          : lang === 'hinglish'
-          ? 'Aakhri Khat Kholo 💌'
-          : 'Open Final Letter 💌'}
-      </button>
+      <div style={{ display: 'flex', gap: 8 }}>
+        {page > 0 && (
+          <button
+            type="button"
+            className="btn soft"
+            onClick={() => {
+              sound.playFlip();
+              setPage((p) => Math.max(0, p - 1));
+            }}
+          >
+            ←
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn primary full"
+          onClick={() => {
+            sound.playFlip();
+            if (page < pages.length - 1) {
+              setPage((p) => p + 1);
+            } else {
+              onComplete();
+            }
+          }}
+        >
+          {page < pages.length - 1
+            ? lang === 'hinglish'
+              ? 'Agla Page Palto →'
+              : 'Flip Next Page →'
+            : lang === 'hinglish'
+            ? 'Aakhri Khat Kholo 💌'
+            : 'Open Final Letter 💌'}
+        </button>
+      </div>
     </div>
   );
 };
@@ -237,6 +326,8 @@ export const DiwaliGame: React.FC<WorldProps> = ({ lang, onComplete }) => {
           <button
             key={idx}
             type="button"
+            aria-pressed={isLit}
+            aria-label={`Diya ${idx + 1} ${isLit ? 'lit' : 'unlit'}`}
             className={`diya-btn ${isLit ? 'lit' : ''}`}
             onClick={() => {
               if (isLit) return;

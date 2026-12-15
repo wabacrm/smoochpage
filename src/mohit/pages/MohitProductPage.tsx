@@ -60,7 +60,8 @@ export const MohitProductPage: React.FC = () => {
   const [revCity, setRevCity] = useState('');
   const [revRating, setRevRating] = useState(5);
   const [revText, setRevText] = useState('');
-  const [revMsg, setRevMsg] = useState<string | null>(null);
+  const [revSubmitting, setRevSubmitting] = useState(false);
+  const [revMsg, setRevMsg] = useState<{ text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
     setIframeLoaded(false);
@@ -84,6 +85,12 @@ export const MohitProductPage: React.FC = () => {
       { id: 'related', tab: 'related' },
     ];
     const onScroll = () => {
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (atBottom) {
+        setActiveTab('related');
+        return;
+      }
       const offset = 110;
       let current: 'overview' | 'demo' | 'reviews' | 'related' = 'overview';
       for (const s of sections) {
@@ -138,6 +145,12 @@ export const MohitProductPage: React.FC = () => {
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (revSubmitting) return;
+    if (!revName.trim() || !revText.trim()) {
+      setRevMsg({ text: 'Please enter your name and review message.', ok: false });
+      return;
+    }
+    setRevSubmitting(true);
     setRevMsg(null);
     try {
       const res = await fetch('/api/reviews.php?action=submit', {
@@ -151,31 +164,42 @@ export const MohitProductPage: React.FC = () => {
           text: revText.trim(),
         }),
       });
+      const data = await res.json().catch(() => null) as { error?: string } | null;
       if (res.ok) {
-        setRevMsg('Review submitted — it will appear once approved.');
+        setRevMsg({ text: 'Review submitted — it will appear once approved.', ok: true });
         setRevName('');
         setRevCity('');
+        setRevRating(5);
         setRevText('');
         return;
       }
+      setRevMsg({
+        text: data?.error || 'Could not submit your review. Please try again.',
+        ok: false,
+      });
     } catch {
-      // ignore offline
+      setRevMsg({
+        text: 'Network error — your review was not saved. Please check your connection and try again.',
+        ok: false,
+      });
+    } finally {
+      setRevSubmitting(false);
     }
-    setRevMsg('Review saved — it will appear once approved.');
-    setRevText('');
   };
 
-  const allReviews = [...liveReviews, ...product.reviews];
+  const displayedReviews = liveReviews;
+  const totalDisplayed = displayedReviews.length;
+  const averageRating = totalDisplayed > 0
+    ? Number((displayedReviews.reduce((acc, r) => acc + Math.max(1, Math.min(5, Number(r.rating) || 5)), 0) / totalDisplayed).toFixed(1))
+    : 0;
 
   if (!ready) return <PageSkeleton variant="product" />;
 
-  const ratingBars = [
-    { stars: 5, pct: 88 },
-    { stars: 4, pct: 9 },
-    { stars: 3, pct: 2 },
-    { stars: 2, pct: 1 },
-    { stars: 1, pct: 0 },
-  ];
+  const ratingBars = [5, 4, 3, 2, 1].map((stars) => {
+    const count = displayedReviews.filter((r) => Math.round(Number(r.rating) || 5) === stars).length;
+    const pct = totalDisplayed > 0 ? Math.round((count / totalDisplayed) * 100) : 0;
+    return { stars, pct };
+  });
 
   if (product.isDarkSpecial) {
     return (
@@ -336,16 +360,29 @@ export const MohitProductPage: React.FC = () => {
             )}
 
             <div className="m-rating-inline">
-              <div className="m-stars-row">
-                {[1, 2, 3, 4, 5].map((s) => (
-                  <Star key={s} size={13} fill="#F59E0B" color="#F59E0B" />
-                ))}
-              </div>
-              <strong>{product.rating}</strong>
-              <span className="m-muted-dot">·</span>
-              <a href="#reviews" className="m-review-jump">
-                {product.reviewCount + liveReviews.length} reviews
-              </a>
+              {totalDisplayed > 0 ? (
+                <>
+                  <div className="m-stars-row">
+                    {[1, 2, 3, 4, 5].map((s) => (
+                      <Star
+                        key={s}
+                        size={13}
+                        fill={s <= Math.round(averageRating) ? '#F59E0B' : 'none'}
+                        color="#F59E0B"
+                      />
+                    ))}
+                  </div>
+                  <strong>{averageRating}</strong>
+                  <span className="m-muted-dot">·</span>
+                  <a href="#reviews" className="m-review-jump">
+                    {totalDisplayed} verified {totalDisplayed === 1 ? 'review' : 'reviews'}
+                  </a>
+                </>
+              ) : (
+                <a href="#reviews" className="m-review-jump">
+                  {reviewsLoading ? 'Loading reviews…' : 'No approved reviews yet · Write the first'}
+                </a>
+              )}
             </div>
 
             <p className="m-prod-tagline">{product.tagline}</p>
@@ -423,7 +460,7 @@ export const MohitProductPage: React.FC = () => {
             [
               { id: 'overview', href: '#details', label: 'Overview' },
               { id: 'demo', href: '#demo', label: 'Demo' },
-              { id: 'reviews', href: '#reviews', label: `Reviews (${product.reviewCount + liveReviews.length})` },
+              { id: 'reviews', href: '#reviews', label: totalDisplayed > 0 ? `Reviews (${totalDisplayed})` : 'Reviews' },
               { id: 'related', href: '#related', label: 'Templates' },
             ] as const
           ).map((t) => (
@@ -549,8 +586,12 @@ export const MohitProductPage: React.FC = () => {
 
               <div className="m-rating-summary">
                 <div className="m-rating-big">
-                  <strong>{product.rating}</strong>
-                  <span>out of 5 · {product.reviewCount + liveReviews.length} reviews</span>
+                  <strong>{totalDisplayed > 0 ? averageRating : '—'}</strong>
+                  <span>
+                    {totalDisplayed > 0
+                      ? `out of 5 · ${totalDisplayed} verified ${totalDisplayed === 1 ? 'review' : 'reviews'}`
+                      : 'No approved reviews yet'}
+                  </span>
                 </div>
                 <div className="m-rating-bars">
                   {ratingBars.map((b) => (
@@ -585,26 +626,44 @@ export const MohitProductPage: React.FC = () => {
                     />
                     <select
                       className="m-auth-input"
+                      aria-label="Rating"
                       value={revRating}
+                      disabled={revSubmitting}
                       onChange={(e) => setRevRating(Number(e.target.value))}
                     >
                       <option value={5}>5 ★</option>
                       <option value={4}>4 ★</option>
                       <option value={3}>3 ★</option>
+                      <option value={2}>2 ★</option>
+                      <option value={1}>1 ★</option>
                     </select>
                   </div>
                   <textarea
                     rows={2}
                     required
                     className="m-auth-input"
+                    aria-label="Review message"
+                    disabled={revSubmitting}
                     style={{ height: 'auto', padding: '10px 12px' }}
                     placeholder="Share how your partner reacted..."
                     value={revText}
                     onChange={(e) => setRevText(e.target.value)}
                   />
-                  {revMsg && <div style={{ fontSize: 12.5, color: '#15803D' }}>{revMsg}</div>}
-                  <button type="submit" className="m-crimson-btn" style={{ height: 38, fontSize: 13 }}>
-                    Submit Review
+                  {revMsg && (
+                    <div
+                      role={revMsg.ok ? 'status' : 'alert'}
+                      style={{ fontSize: 12.5, color: revMsg.ok ? '#15803D' : '#B91C1C' }}
+                    >
+                      {revMsg.text}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    className="m-crimson-btn"
+                    disabled={revSubmitting}
+                    style={{ height: 38, fontSize: 13 }}
+                  >
+                    {revSubmitting ? 'Submitting…' : 'Submit Review'}
                   </button>
                 </form>
               )}
@@ -615,17 +674,31 @@ export const MohitProductPage: React.FC = () => {
                     <div className="m-skeleton" style={{ height: 64 }} />
                     <div className="m-skeleton" style={{ height: 64 }} />
                   </div>
+                ) : displayedReviews.length === 0 ? (
+                  <div style={{ padding: '18px 0', fontSize: 13, color: 'var(--m-mute)' }}>
+                    No approved customer reviews yet for this template. Be the first to share your experience!
+                  </div>
                 ) : (
-                  allReviews.map((r, i) => (
-                    <div key={i} className="m-review-entry">
-                      <div className="m-review-meta">
-                        <strong>{r.name}</strong>
-                        <span>{r.city} · {r.date || 'Recent'}</span>
+                  displayedReviews.map((r, i) => {
+                    const createdAt = (r as { created_at?: number }).created_at;
+                    const dateLabel =
+                      r.date ||
+                      (typeof createdAt === 'number' && createdAt > 0
+                        ? new Date(createdAt * 1000).toLocaleDateString()
+                        : 'Recent');
+                    return (
+                      <div key={i} className="m-review-entry">
+                        <div className="m-review-meta">
+                          <strong>{r.name}</strong>
+                          <span>{r.city} · {dateLabel}</span>
+                        </div>
+                        <div className="m-review-stars" aria-label={`${r.rating || 5} out of 5 stars`}>
+                          {'★'.repeat(Math.max(1, Math.min(5, r.rating || 5)))}
+                        </div>
+                        <p>{r.text}</p>
                       </div>
-                      <div className="m-review-stars">{'★'.repeat(r.rating || 5)}</div>
-                      <p>{r.text}</p>
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </section>
@@ -657,9 +730,15 @@ export const MohitProductPage: React.FC = () => {
               </div>
             )}
             <div className="m-buy-stats">
-              <span>{product.likes + (liked ? 1 : 0)} saves</span>
-              <span>·</span>
-              <span>{product.rating}★ rating</span>
+              {totalDisplayed > 0 ? (
+                <>
+                  <span>{averageRating}★ verified rating</span>
+                  <span>·</span>
+                  <span>{totalDisplayed} {totalDisplayed === 1 ? 'review' : 'reviews'}</span>
+                </>
+              ) : (
+                <span>Interactive · Private link</span>
+              )}
             </div>
             <ul className="m-clean-ul compact">
               <li><Check size={13} /> <span>Instant private link &amp; QR code</span></li>

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Volume2, VolumeX, Download } from 'lucide-react';
 import { ConfettiBurst, PersonaAvatar } from '../components/Illustrations';
@@ -39,22 +39,33 @@ interface RecipientPageProps {
   forcedTemplate?: TemplateKey;
 }
 
+const VALID_TEMPLATE_KEYS = new Set<string>([
+  'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+]);
+
 export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
   const { templateParam } = useParams<{ templateParam: string }>();
   const location = useLocation();
 
-  const fallbackKey = (forcedTemplate ?? templateParam ?? 'sorry') as TemplateKey;
+  const isInvalidRoute = Boolean(
+    !forcedTemplate && templateParam && !VALID_TEMPLATE_KEYS.has(templateParam)
+  );
+  const fallbackKey = (forcedTemplate ?? (VALID_TEMPLATE_KEYS.has(templateParam || '') ? templateParam : 'sorry')) as TemplateKey;
   const serverId = useMemo(() => extractCardIdFromHash(location.hash), [location.hash]);
   const [serverPayload, setServerPayload] = useState<(CardPayload & { locked?: boolean }) | null>(null);
+  const [serverNotFound, setServerNotFound] = useState(false);
   const [loadingServer, setLoadingServer] = useState(Boolean(serverId));
 
   useEffect(() => {
     if (!serverId) {
       setLoadingServer(false);
+      setServerNotFound(false);
       return;
     }
     let cancelled = false;
     setLoadingServer(true);
+    setServerNotFound(false);
     fetchCardFromServer(serverId, fallbackKey).then((res) => {
       if (!cancelled) {
         if (res) {
@@ -64,6 +75,8 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ card_id: serverId, event_type: 'visit' }),
           }).catch(() => {});
+        } else {
+          setServerNotFound(true);
         }
         setLoadingServer(false);
       }
@@ -91,6 +104,16 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
   const [muted, setMuted] = useState(!(payload.mu ?? true));
   const [noClicks, setNoClicks] = useState(0);
   const [confetti, setConfetti] = useState(false);
+
+  const handleGameComplete = useCallback(() => {
+    setStep('letter');
+  }, []);
+
+  useEffect(() => {
+    if (serverPayload && typeof serverPayload.mu === 'boolean') {
+      setMuted(!serverPayload.mu);
+    }
+  }, [serverPayload]);
 
   useEffect(() => {
     const robots = document.querySelector('meta[name="robots"]');
@@ -145,7 +168,7 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
       fromName: payload.f,
       persona: payload.s,
       lang,
-      onComplete: () => setStep('letter'),
+      onComplete: handleGameComplete,
     };
     switch (payload.k) {
       case 'sorry':
@@ -165,7 +188,13 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
       case 'bestie':
         return <BestieBoxGame {...props} />;
       case 'membook':
-        return <MemoryBookGame {...props} />;
+        return (
+          <MemoryBookGame
+            {...props}
+            memories={payload.mem}
+            photoDataUrl={payload.p}
+          />
+        );
       case 'diwali':
         return <DiwaliGame {...props} />;
       case 'dinner':
@@ -181,6 +210,27 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
     '--wine': themeTokens.wine,
     '--line': themeTokens.line,
   } as React.CSSProperties;
+
+  if (isInvalidRoute || (!loadingServer && serverNotFound)) {
+    return (
+      <div className="recipient-stage" style={themeStyle}>
+        <main className="recipient-card" style={{ textAlign: 'center', maxWidth: 420, margin: '64px auto', padding: 28 }}>
+          <div style={{ fontSize: 40, marginBottom: 8 }}>💌</div>
+          <h1 style={{ fontSize: 24, margin: '0 0 8px' }}>
+            {isInvalidRoute ? 'Page Not Found' : 'Card Not Found'}
+          </h1>
+          <p style={{ fontSize: 14, color: 'var(--mute)', margin: '0 0 18px', lineHeight: 1.5 }}>
+            {isInvalidRoute
+              ? 'We could not find that page. Explore our interactive gift templates instead.'
+              : 'This card link may have been removed or mistyped. Please check the link with the sender.'}
+          </p>
+          <Link to="/mohit" className="btn primary full">
+            Explore SmoochPage →
+          </Link>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={`recipient-stage ${themeTokens.isDark ? 'dark-stage' : ''}`} style={themeStyle}>

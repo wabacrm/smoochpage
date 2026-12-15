@@ -65,12 +65,15 @@ export const MohitCreatePage: React.FC = () => {
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoPalette, setPhotoPalette] = useState<CouplePhotoPalette | undefined>(undefined);
   const [uploadingPct, setUploadingPct] = useState<number | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [stepError, setStepError] = useState<string | null>(null);
   const [previewLightbox, setPreviewLightbox] = useState(false);
 
   // Checkout & Live Publish
   const entitlements = useEntitlements();
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const publishingRef = useRef(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -80,7 +83,8 @@ export const MohitCreatePage: React.FC = () => {
   const [feedbackScore, setFeedbackScore] = useState<number | null>(null);
   const [feedbackDone, setFeedbackDone] = useState(false);
   const [recipientEmail, setRecipientEmail] = useState('');
-  const [emailStatus, setEmailStatus] = useState<string | null>(null);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailStatus, setEmailStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const [heardSource, setHeardSource] = useState<string | null>(null);
 
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -116,72 +120,91 @@ export const MohitCreatePage: React.FC = () => {
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError(null);
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Please select a valid image file (JPG, PNG, or WebP).');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setUploadError('Photo is too large. Please pick an image under 8 MB.');
+      e.target.value = '';
+      return;
+    }
     setUploadingPct(25);
+    const timer = window.setInterval(() => {
+      setUploadingPct((p) => (p !== null && p < 90 ? p + 25 : p));
+    }, 90);
     try {
-      const timer = window.setInterval(() => {
-        setUploadingPct((p) => (p !== null && p < 90 ? p + 25 : p));
-      }, 90);
       const url = await compressImageToDataUrl(file, 210, 0.56);
       const pal = await extractPaletteFromImage(url);
-      window.clearInterval(timer);
       setUploadingPct(100);
       window.setTimeout(() => {
         setPhotoDataUrl(url);
         setPhotoPalette(pal);
         setUploadingPct(null);
-      }, 260);
+      }, 220);
     } catch {
       setUploadingPct(null);
+      setUploadError('Could not process that photo. Please try another image.');
+    } finally {
+      window.clearInterval(timer);
+      e.target.value = '';
     }
   };
 
   const finalizePublish = async () => {
-    if (publishing) return;
+    if (publishingRef.current) return;
+    publishingRef.current = true;
     setPublishing(true);
     setPublishError(null);
 
-    const payload = buildPayload();
-    const res = await saveCardAndBuildShareUrl(payload);
-    setPublishing(false);
-
-    if (!res.ok) {
-      setPublishError(res.error);
-      if (res.code === 'no_credits') {
-        setCheckoutOpen(true);
-      }
-      return;
-    }
-
-    if (res.source === 'server') {
-      void refreshUserEntitlements();
-    }
-
-    const url = res.url;
-    setPublishedUrl(url);
-    setStep(3);
-    setFeedbackOpen(true);
-
     try {
-      const raw = localStorage.getItem(HISTORY_KEY);
-      const prev: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
-      const safePayload: CardPayload = { ...payload };
-      delete safePayload.pc;
-      delete safePayload.ue;
-      const entry: SavedCardEntry = { id: res.id || payload.i, url, createdAt: Date.now(), payload: safePayload };
-      localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
+      const payload = buildPayload();
+      const res = await saveCardAndBuildShareUrl(payload);
 
-      const nRaw = localStorage.getItem(NOTIF_KEY);
-      const nPrev = nRaw ? JSON.parse(nRaw) : [];
-      const notif = {
-        id: payload.i,
-        title: `Your gift for ${payload.t} is live!`,
-        time: 'Just now',
-        unread: true,
-        url,
-      };
-      localStorage.setItem(NOTIF_KEY, JSON.stringify([notif, ...nPrev].slice(0, 12)));
-    } catch {
-      // ignore
+      if (!res.ok) {
+        setPublishError(res.error);
+        if (res.code === 'no_credits') {
+          setCheckoutOpen(true);
+        }
+        return;
+      }
+
+      if (res.source === 'server') {
+        void refreshUserEntitlements();
+      }
+
+      const url = res.url;
+      setPublishedUrl(url);
+      setStep(3);
+      setFeedbackOpen(true);
+
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        const prev: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
+        const safePayload: CardPayload = { ...payload };
+        delete safePayload.pc;
+        delete safePayload.ue;
+        const entry: SavedCardEntry = { id: res.id || payload.i, url, createdAt: Date.now(), payload: safePayload };
+        localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
+
+        const nRaw = localStorage.getItem(NOTIF_KEY);
+        const nPrev = nRaw ? JSON.parse(nRaw) : [];
+        const notif = {
+          id: res.id || payload.i,
+          title: `Your gift for ${payload.t} is live!`,
+          time: 'Just now',
+          unread: true,
+          url,
+        };
+        localStorage.setItem(NOTIF_KEY, JSON.stringify([notif, ...nPrev].slice(0, 12)));
+      } catch {
+        // ignore storage quota errors
+      }
+    } finally {
+      publishingRef.current = false;
+      setPublishing(false);
     }
   };
 
@@ -207,23 +230,29 @@ export const MohitCreatePage: React.FC = () => {
 
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!publishedUrl || !recipientEmail.trim()) return;
-    setEmailStatus('Sending...');
+    if (sendingEmail || !publishedUrl || !recipientEmail.trim()) return;
+    setSendingEmail(true);
+    setEmailStatus({ text: 'Sending...', ok: true });
     try {
       await apiRequest('/api/admin.php?action=send_card_email', {
         method: 'POST',
         auth: true,
         body: {
           to_email: recipientEmail.trim(),
-          to_name: toName.trim() || 'Aditi',
-          from_name: fromName.trim() || 'Rohan',
+          to_name: toName.trim() || 'Someone Special',
+          from_name: fromName.trim() || user?.name || 'A friend',
           card_url: publishedUrl,
         },
       });
-      setEmailStatus('✅ Sent to their inbox!');
+      setEmailStatus({ text: 'Sent to their inbox!', ok: true });
       setRecipientEmail('');
     } catch (err) {
-      setEmailStatus(`⚠️ ${err instanceof Error ? err.message : 'Could not send email right now'}`);
+      setEmailStatus({
+        text: err instanceof Error ? err.message : 'Could not send email right now.',
+        ok: false,
+      });
+    } finally {
+      setSendingEmail(false);
     }
   };
 
@@ -246,6 +275,12 @@ export const MohitCreatePage: React.FC = () => {
           >
             Continue to Sign in →
           </button>
+          <Link
+            to={`/mohit/templates/${product.slug}`}
+            style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: 'var(--m-mute)', textDecoration: 'underline' }}
+          >
+            ← Back to {product.title}
+          </Link>
         </div>
       </div>
     );
@@ -402,31 +437,7 @@ export const MohitCreatePage: React.FC = () => {
         )}
 
         {/* STEP 2: DRAFT PREVIEW IN IPHONE BEZEL */}
-        {step === 2 && publishError && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 78,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: '#FEF2F2',
-            color: '#B91C1C',
-            border: '1px solid #FECACA',
-            borderRadius: 12,
-            padding: '8px 14px',
-            fontSize: 12.5,
-            fontWeight: 600,
-            zIndex: 50,
-            maxWidth: 460,
-            width: 'calc(100% - 32px)',
-            textAlign: 'center',
-          }}
-        >
-          {publishError}
-        </div>
-      )}
-
-      {step === 2 && (
+        {step === 2 && (
           <div style={{ textAlign: 'center' }}>
             <div className="m-draft-pill">
               🎁 Draft Preview · Link ready · Share to publish live
@@ -463,10 +474,15 @@ export const MohitCreatePage: React.FC = () => {
                 <button
                   type="button"
                   className="m-crimson-btn"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(publishedUrl);
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1800);
+                  onClick={async () => {
+                    if (!navigator.clipboard?.writeText) return;
+                    try {
+                      await navigator.clipboard.writeText(publishedUrl);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1800);
+                    } catch {
+                      setCopied(false);
+                    }
                   }}
                 >
                   {copied ? <Check size={15} style={{ marginRight: 6 }} /> : <Copy size={15} style={{ marginRight: 6 }} />}
@@ -505,11 +521,18 @@ export const MohitCreatePage: React.FC = () => {
                   value={recipientEmail}
                   onChange={(e) => setRecipientEmail(e.target.value)}
                 />
-                <button type="submit" className="m-crimson-btn" style={{ flex: 'none', padding: '0 18px' }}>
-                  Send
+                <button type="submit" className="m-crimson-btn" disabled={sendingEmail} style={{ flex: 'none', padding: '0 18px' }}>
+                  {sendingEmail ? 'Sending…' : 'Send'}
                 </button>
               </form>
-              {emailStatus && <p style={{ fontSize: 12, color: '#15803D', margin: '8px 0 0' }}>{emailStatus}</p>}
+              {emailStatus && (
+                <p
+                  role={emailStatus.ok ? 'status' : 'alert'}
+                  style={{ fontSize: 12, color: emailStatus.ok ? '#15803D' : '#B91C1C', margin: '8px 0 0' }}
+                >
+                  {emailStatus.text}
+                </p>
+              )}
             </div>
 
             {/* Where did you hear about us? */}
@@ -527,10 +550,10 @@ export const MohitCreatePage: React.FC = () => {
                     style={{ fontSize: 12, padding: '6px 12px' }}
                     onClick={() => {
                       setHeardSource(src);
-                      fetch('/api/account.php?action=feedback', {
+                      apiRequest('/api/account.php?action=feedback', {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ email: user.email, heard_from: src }),
+                        auth: true,
+                        body: { email: user.email, heard_from: src },
                       }).catch(() => {});
                     }}
                   >
@@ -557,6 +580,31 @@ export const MohitCreatePage: React.FC = () => {
       </main>
 
       {/* Sticky Bottom Action Bar (Steps 1 & 2) */}
+      {step === 1 && (uploadError || stepError) && (
+        <div
+          role="alert"
+          style={{
+            position: 'fixed',
+            bottom: 78,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            background: '#FEF2F2',
+            color: '#B91C1C',
+            border: '1px solid #FECACA',
+            borderRadius: 12,
+            padding: '8px 14px',
+            fontSize: 12.5,
+            fontWeight: 600,
+            zIndex: 50,
+            maxWidth: 460,
+            width: 'calc(100% - 32px)',
+            textAlign: 'center',
+          }}
+        >
+          {uploadError || stepError}
+        </div>
+      )}
+
       {step === 1 && (
         <div className="m-create-bottom-bar">
           <button
@@ -564,7 +612,14 @@ export const MohitCreatePage: React.FC = () => {
             className="m-crimson-btn"
             style={{ width: '100%', maxWidth: 500 }}
             disabled={uploadingPct !== null}
-            onClick={() => setStep(2)}
+            onClick={() => {
+              if (!toName.trim()) {
+                setStepError('Please enter their name before previewing.');
+                return;
+              }
+              setStepError(null);
+              setStep(2);
+            }}
           >
             {uploadingPct !== null ? 'Uploading media...' : 'Save & preview →'}
           </button>
@@ -666,10 +721,10 @@ export const MohitCreatePage: React.FC = () => {
                 disabled={!feedbackScore}
                 onClick={() => {
                   setFeedbackDone(true);
-                  fetch('/api/account.php?action=feedback', {
+                  apiRequest('/api/account.php?action=feedback', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: user.email, score: feedbackScore }),
+                    auth: true,
+                    body: { email: user.email, score: feedbackScore },
                   }).catch(() => {});
                   window.setTimeout(() => setFeedbackOpen(false), 750);
                 }}
