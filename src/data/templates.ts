@@ -432,6 +432,36 @@ export const TEMPLATES: TemplateConfig[] = [
       ],
     },
   },
+  {
+    key: 'starlight',
+    category: 'celebration',
+    accent: '#F472B6',
+    badge: '✨',
+    title: {
+      hinglish: 'Starlight Birthday',
+      english: 'Starlight Birthday Keepsake',
+    },
+    subtitle: {
+      hinglish: '9 interactive birthday scenes',
+      english: '9 interactive birthday scenes',
+    },
+    envelopeTitle: {
+      hinglish: 'Ek Starlight Birthday Surprise ✨',
+      english: 'A Starlight Birthday Surprise ✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek starlight birthday journey banayi hai.',
+      english: 'crafted a starlight birthday keepsake just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek khaas Starlight Birthday Keepsake ✨🎂👇',
+      english: 'I made a Starlight Birthday Keepsake for you ✨🎂👇',
+    },
+    presets: {
+      hinglish: ['Happy Birthday! Hamesha aise hi chamakte raho ✨🎂'],
+      english: ['Happy Birthday! Keep shining brighter every single year ✨🎂'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

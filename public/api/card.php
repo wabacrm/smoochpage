@@ -7,6 +7,7 @@ require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/catalog.php';
 require_once __DIR__ . '/lib/rate_limit.php';
 require_once __DIR__ . '/lib/card_payload.php';
+require_once __DIR__ . '/lib/email_engine.php';
 
 $pdo = requireDbConnection();
 $method = requireHttpMethod(['GET', 'POST', 'PUT', 'DELETE']);
@@ -21,7 +22,7 @@ function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode)
     if (isset($tpl['is_active']) && !$tpl['is_active']) {
         jsonError(400, 'Selected template is currently unavailable', 'template_unavailable');
     }
-    if (!empty($tpl['is_pro'])) {
+    if (!empty($tpl['is_pro']) || ($tpl['template_key'] ?? '') === 'starlight') {
         return true;
     }
     // Existing designated free templates (bday, sorry, thanks, cheer) remain free without payment/subscription
@@ -247,6 +248,17 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
         logApiError('card_create_failed', $e, ['user_id' => $user['id']]);
         jsonError(500, 'Failed to save card', 'card_save_failed');
     }
+
+    emailEngineDispatchEvent($pdo, 'card.published', $cardId, [
+        'user_id' => $user['id'],
+        'email' => $user['email'],
+        'name' => $user['name'] ?? 'Creator',
+        'vars' => [
+            'template_name' => (string)($tpl['title'] ?? $clean['k']),
+            'card_title' => 'For ' . (string)$clean['t'],
+            'card_url' => 'https://smoochpage.store/c/' . $cardId,
+        ],
+    ]);
 
     jsonSuccess(['id' => $cardId], 201);
 }

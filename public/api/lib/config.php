@@ -55,6 +55,8 @@ function loadAppConfig(): array {
         'smtp_port' => (int)($fileConfig['smtp_port'] ?? getenv('SMTP_PORT') ?: 465),
         'smtp_user' => (string)($fileConfig['smtp_user'] ?? getenv('SMTP_USER') ?: ''),
         'smtp_pass' => (string)($fileConfig['smtp_pass'] ?? getenv('SMTP_PASS') ?: ''),
+        'cron_secret' => (string)($fileConfig['cron_secret'] ?? getenv('CRON_SECRET') ?: ''),
+        'email_dry_run' => (bool)($fileConfig['email_dry_run'] ?? (getenv('EMAIL_DRY_RUN') === '1')),
         'allowed_origins' => $fileConfig['allowed_origins'] ?? [
             'https://smoochpage.store',
             'https://www.smoochpage.store',

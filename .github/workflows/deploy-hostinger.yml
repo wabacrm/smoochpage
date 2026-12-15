@@ -85,3 +85,4 @@ jobs:
             api/cards/**
             api/orders/**
             api/logs/**
+            uploads/media/**

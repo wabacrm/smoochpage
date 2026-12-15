@@ -61,14 +61,14 @@ CREATE TABLE card_unlock_attempts (
 );
 ');
 
-// 1. Canonical 11 templates check
+// 1. Canonical 12 templates check (11 original + Starlight Birthday Keepsake)
 $defaults = getCanonicalTemplateCatalogDefaults();
-assertTrue(count($defaults) === 11, 'Catalog defaults contain all 11 templates');
+assertTrue(count($defaults) === 12, 'Catalog defaults contain all 12 templates');
 $keys = array_column($defaults, 'template_key');
-$expectedKeys = ['sorry', 'miss', 'thanks', 'bday', 'love', 'cheer', 'loveos', 'bestie', 'membook', 'diwali', 'dinner'];
+$expectedKeys = ['sorry', 'miss', 'thanks', 'bday', 'love', 'cheer', 'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight'];
 sort($keys);
 sort($expectedKeys);
-assertTrue($keys === $expectedKeys, 'All 11 expected template keys are present');
+assertTrue($keys === $expectedKeys, 'All 12 expected template keys are present');
 
 // 2. Birthday Special (`bday`) Free alignment
 $bday = resolveTemplateForCard($pdo, 'bday', 'birthday-special');

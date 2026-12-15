@@ -423,6 +423,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
       },
     ],
   },
+  {
+    slug: 'birthday-starlight-keepsake',
+    templateKey: 'starlight',
+    title: 'Starlight Birthday Keepsake',
+    category: 'birthday',
+    categoryLabel: 'Birthday Experience',
+    tagline:
+      'A 9-scene interactive birthday journey with Cupid’s bow entry, blooming heart tree, custom cake wish, 5 balloon pops, and wax-sealed letter.',
+    price: 0,
+    mrp: 0,
+    discountPct: 0,
+    isPro: false,
+    comingSoon: true,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'Admin Price Pending',
+    isDarkSpecial: true,
+    gradient: 'linear-gradient(135deg, #1E1432 0%, #581845 100%)',
+    accent: '#F472B6',
+    emoji: '✨',
+    bestFor: ['Partner', 'Best Friend', 'Sister', 'Milestone Birthday'],
+    highlights: [
+      '9 interactive scenes including Cupid’s bow, Heart Tree & Cake Wish',
+      '5 personalized poppable balloon affirmations + 0–5 fairy-light photos',
+      'Wax-sealed birthday letter & grand finale keepsake',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

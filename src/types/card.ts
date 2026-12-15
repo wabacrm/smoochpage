@@ -9,7 +9,8 @@ export type TemplateKey =
   | 'bestie'
   | 'membook'
   | 'diwali'
-  | 'dinner';
+  | 'dinner'
+  | 'starlight';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -115,6 +116,14 @@ export interface CardPayload {
   song?: string;
   /** Render memories as a 4-frame Photo Booth strip */
   pb?: boolean;
+  /** Starlight Birthday Keepsake structured payload */
+  starlight?: {
+    age?: number | null;
+    cake: 'midnight-chocolate' | 'strawberry-blush' | 'vanilla-gold';
+    balloons: [string, string, string, string, string];
+    photos: { url: string; caption: string }[];
+    letter: string;
+  };
   /** Creator account email for DB sync */
   ue?: string;
 }

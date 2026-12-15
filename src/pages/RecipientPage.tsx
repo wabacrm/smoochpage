@@ -1,6 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Volume2, VolumeX, Download } from 'lucide-react';
+import { PageSkeleton } from '../components/PageSkeleton';
+import { getRegisteredTemplate } from '../templates/registry';
 import { ConfettiBurst, PersonaAvatar } from '../components/Illustrations';
 import { CoupleKeepsakeHub } from '../components/CoupleKeepsakeHub';
 import { FloatingDoodlesLayer } from '../components/Doodles';
@@ -42,7 +44,7 @@ interface RecipientPageProps {
 
 const VALID_TEMPLATE_KEYS = new Set<string>([
   'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-  'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight',
 ]);
 
 export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
@@ -230,6 +232,36 @@ export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) 
           </Link>
         </main>
       </div>
+    );
+  }
+
+  const registeredTemplate = !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
+  if (registeredTemplate) {
+    const sl = payload.starlight;
+    return (
+      <Suspense fallback={<PageSkeleton />}>
+        <registeredTemplate.ExperienceComponent
+          manifest={registeredTemplate.manifest}
+          data={{
+            recipientName: payload.t,
+            senderName: payload.f,
+            age: sl?.age ?? null,
+            cake: sl?.cake ?? 'strawberry-blush',
+            balloons: sl?.balloons ?? ['Wish #1', 'Wish #2', 'Wish #3', 'Wish #4', 'Wish #5'],
+            photos: (sl?.photos ?? []).map((p, idx) => ({ id: `ph_${idx}`, url: p.url, caption: p.caption })),
+            letter: sl?.letter ?? payload.m,
+          }}
+          mode="published"
+          cardId={payload.i}
+          onShare={() => {
+            if (typeof navigator !== 'undefined' && navigator.share) {
+              void navigator.share({ title: `${payload.t}'s Starlight Keepsake`, url: window.location.href }).catch(() => {});
+            } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+              void navigator.clipboard.writeText(window.location.href);
+            }
+          }}
+        />
+      </Suspense>
     );
   }
 

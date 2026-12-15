@@ -1,0 +1,69 @@
+import { lazy, type ComponentType } from 'react';
+import { RESERVED_ROOT_SEGMENTS } from '../routes';
+import type { TemplateExperienceProps, TemplateManifest, TemplateRegistryEntry } from './types';
+import { STARLIGHT_MANIFEST } from './starlight/manifest';
+
+const REGISTRY = new Map<string, TemplateRegistryEntry>();
+
+export function validateTemplateManifest(manifest: TemplateManifest): string[] {
+  const errors: string[] = [];
+  if (!manifest.id || !/^[a-z0-9-]+$/.test(manifest.id)) {
+    errors.push('Manifest id must be lowercase alphanumeric/hyphen.');
+  }
+  if (!manifest.slug || !/^[a-z0-9-]+$/.test(manifest.slug)) {
+    errors.push('Manifest slug must be lowercase alphanumeric/hyphen.');
+  }
+  if ((RESERVED_ROOT_SEGMENTS as readonly string[]).includes(manifest.templateKey)) {
+    errors.push(`Template key "${manifest.templateKey}" collides with a reserved route.`);
+  }
+  if (!manifest.version) {
+    errors.push('Manifest version is required.');
+  }
+  if (!Array.isArray(manifest.steps) || manifest.steps.length === 0) {
+    errors.push('Manifest must define at least one builder step.');
+  }
+  if (!Array.isArray(manifest.scenes) || manifest.scenes.length === 0) {
+    errors.push('Manifest must define at least one recipient scene.');
+  }
+  return errors;
+}
+
+export function registerTemplate(entry: TemplateRegistryEntry): void {
+  const errs = validateTemplateManifest(entry.manifest);
+  if (errs.length > 0) {
+    throw new Error(`Invalid template manifest (${entry.manifest.id}): ${errs.join(' ')}`);
+  }
+  REGISTRY.set(entry.manifest.slug, entry);
+  REGISTRY.set(entry.manifest.templateKey, entry);
+  REGISTRY.set(entry.manifest.id, entry);
+}
+
+export function getRegisteredTemplate(keyOrSlug?: string | null): TemplateRegistryEntry | null {
+  if (!keyOrSlug) return null;
+  return REGISTRY.get(keyOrSlug) ?? null;
+}
+
+export function listRegisteredTemplates(): TemplateRegistryEntry[] {
+  const seen = new Set<string>();
+  const out: TemplateRegistryEntry[] = [];
+  for (const entry of REGISTRY.values()) {
+    if (!seen.has(entry.manifest.id)) {
+      seen.add(entry.manifest.id);
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
+// Register code-driven templates (lazy-loaded chunks)
+registerTemplate({
+  manifest: STARLIGHT_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./starlight/StarlightBuilder').then((m) => ({ default: m.StarlightBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./starlight/StarlightExperience').then((m) => ({
+      default: m.StarlightExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});

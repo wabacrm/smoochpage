@@ -52,6 +52,12 @@ function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): arra
     )->execute([$logId, $userId, strtolower((string)$to), $subject, $templateType, 'queued', $now]);
 
     $cfg = $smtpOverride ?? loadAppConfig();
+    if (!empty($cfg['email_dry_run'])) {
+        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
+            ->execute(['sent', 'dry_run_mode: no SMTP dispatched', $logId]);
+        return ['ok' => true, 'log_id' => $logId, 'dry_run' => true];
+    }
+
     $host = trim((string)($cfg['smtp_host'] ?? ''));
     $port = (int)($cfg['smtp_port'] ?? 465);
     $user = trim((string)($cfg['smtp_user'] ?? ''));
@@ -90,6 +96,11 @@ function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): arra
         $mail->addAddress((string)$to);
         if ($replyTo) {
             $mail->addReplyTo((string)$replyTo);
+        }
+        $listUnsub = stripHeaderInjection((string)($opts['list_unsubscribe_url'] ?? ''));
+        if ($listUnsub !== '' && str_starts_with($listUnsub, 'https://')) {
+            $mail->addCustomHeader('List-Unsubscribe', '<' . $listUnsub . '>');
+            $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
         }
 
         $mail->isHTML(true);

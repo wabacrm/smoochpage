@@ -5,6 +5,20 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/response.php';
 
 /**
+ * Strict safeguard: when running in staging mode, refuses any database other
+ * than `u633762037_test` so staging operations can never touch `u633762037_db`.
+ */
+function assertStagingDatabaseGuard(array $cfg): void {
+    $env = strtolower(trim((string)($cfg['app_env'] ?? 'production')));
+    if ($env === 'staging') {
+        $dbName = trim((string)($cfg['db_name'] ?? ''));
+        if ($dbName !== 'u633762037_test') {
+            throw new RuntimeException('Staging safeguard: refusing non-staging database');
+        }
+    }
+}
+
+/**
  * Strict PDO MySQL connection provider.
  * MySQL is the single source of truth; silent JSON fallback is disabled.
  */
@@ -18,6 +32,13 @@ function requireDbConnection(): PDO {
     if ($cfg['db_name'] === '' || $cfg['db_user'] === '') {
         logApiError('db_config_missing');
         jsonError(503, 'Database service is not configured', 'db_unavailable');
+    }
+
+    try {
+        assertStagingDatabaseGuard($cfg);
+    } catch (RuntimeException $e) {
+        logApiError('staging_db_guard_blocked', $e, ['db' => $cfg['db_name']]);
+        jsonError(503, 'Staging database safeguard blocked connection', 'staging_db_guard_blocked');
     }
 
     $dsn = sprintf(

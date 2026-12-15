@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/email_engine.php';
 
 requireHttpMethod(['POST']);
 
@@ -125,6 +126,22 @@ try {
             $pdo->prepare("UPDATE orders SET status = 'failed', failure_reason = ? WHERE order_id = ? AND status = 'created'")
                 ->execute([$reason, $orderId]);
             releaseSubscriptionDiscountReservation($pdo, $orderId);
+            emailEngineCancelAbandonedCart($pdo, $orderId);
+            $ordStmt = $pdo->prepare('SELECT user_id, user_email, amount_paise, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
+            $ordStmt->execute([$orderId]);
+            if ($ordRow = $ordStmt->fetch()) {
+                emailEngineDispatchEvent($pdo, 'payment.failed', $orderId, [
+                    'user_id' => $ordRow['user_id'],
+                    'email' => $ordRow['user_email'],
+                    'name' => 'Creator',
+                    'order_id' => $orderId,
+                    'vars' => [
+                        'order_id' => $orderId,
+                        'order_amount' => '₹' . number_format(((int)($ordRow['amount_paise'] ?? 0)) / 100, 2),
+                        'template_name' => (string)($ordRow['template_slug'] ?: $ordRow['plan']),
+                    ],
+                ]);
+            }
             $processedStatus = 'processed';
         }
     } elseif ($eventType === 'refund.processed') {

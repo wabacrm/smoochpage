@@ -1,126 +1,83 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   ArrowLeft,
   BarChart3,
-  Check,
   CheckCircle2,
-  Database,
-  ExternalLink,
+  CreditCard,
+  FileSpreadsheet,
+  Heart,
+  Layers,
   Lock,
   LogOut,
   Mail,
-  MessageCircle,
-  Plus,
+  Menu,
   RefreshCw,
-  SearchCode,
-  Send,
+  Search,
   Settings,
   ShieldAlert,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   Star,
   Tag,
-  Trash2,
   Users,
   X,
 } from 'lucide-react';
-import { SiteFooter } from '../components/SiteFooter';
-import { ApiError, apiRequest } from '../lib/api';
+import '../admin/admin.css';
+import { ApiError, apiRequest, getFreshIdToken } from '../lib/api';
 import { logout, useAuth } from '../lib/auth';
-import { decodePayload } from '../utils/codec';
 import { ROUTES, authPath } from '../routes';
-
-type AdminTab = 'overview' | 'users' | 'reviews' | 'controls' | 'tracking' | 'email' | 'tools';
-
-interface CouponItem {
-  code: string;
-  type: 'percent' | 'flat';
-  value: number;
-}
-
-interface AdminConfig {
-  announcement: string;
-  maintenanceMode: boolean;
-  proPriceInr: number;
-  bundlePriceInr: number;
-  lifetimePriceInr: number;
-  supportEmail: string;
-  metaPixelId: string;
-  ga4Id: string;
-  clarityId: string;
-  coupons: CouponItem[];
-}
-
-interface AdminUser {
-  id: string;
-  name: string;
-  email: string;
-  phone?: string;
-  role?: string;
-  is_pro?: boolean;
-  created_at?: number;
-}
-
-interface AdminReview {
-  id: string;
-  slug: string;
-  name: string;
-  city: string;
-  rating: number;
-  text: string;
-  status: 'pending' | 'approved' | 'rejected';
-  created_at: number;
-}
-
-interface EmailLogRow {
-  id: string;
-  recipient_email: string;
-  subject: string;
-  template_type: string;
-  status: string;
-  error_message?: string | null;
-  created_at: number;
-}
-
-interface AuditLogRow {
-  id: string;
-  admin_user_id: string | null;
-  action: string;
-  target_type: string;
-  target_id: string;
-  ip_address: string;
-  created_at: number;
-}
-
-interface FeedbackRow {
-  id: string;
-  user_email: string;
-  score: number | null;
-  heard_from: string;
-  created_at: number;
-}
-
-interface ServerStats {
-  total_cards: number;
-  total_orders: number;
-  paid_orders: number;
-  revenue_inr: number;
-  recent_cards: { id: string; k: string; t: string; f: string; mtime: number }[];
-  recent_orders: {
-    order_id: string;
-    payment_id?: string;
-    user_email?: string;
-    plan: string;
-    amount: number;
-    status: string;
-    created_at: number;
-  }[];
-  email_logs?: EmailLogRow[];
-  audit_logs?: AuditLogRow[];
-  feedbacks?: FeedbackRow[];
-  settings?: Record<string, unknown>;
-}
+import type {
+  AdminConfig,
+  AdminReviewRow,
+  AdminSection,
+  AuditLogRow,
+  CardMetaRow,
+  CouponRedemptionRow,
+  CouponRow,
+  CustomerDetailResponse,
+  CustomerRow,
+  DashboardResponse,
+  DateRangePreset,
+  EmailLogRow,
+  FeedbackRow,
+  GlobalSearchResults,
+  OrderDetailResponse,
+  OrderRow,
+  PaginationMeta,
+  ReconciliationRow,
+  SecurityStatus,
+  SubscriptionPlanRow,
+  SubscriptionRow,
+  TemplatePurchaseRow,
+  TemplateRow,
+  WebhookLogRow,
+} from '../admin/types';
+import {
+  ConfirmActionModal,
+  CouponEditorModal,
+  CustomerDetailDrawer,
+  OrderDetailModal,
+  TemplateEditorModal,
+} from '../admin/components/AdminDrawers';
+import {
+  CardsSection,
+  CouponsSection,
+  CustomersSection,
+  OrdersSection,
+  OverviewSection,
+  PaymentsSection,
+  PurchasesSection,
+  ReportsSection,
+  ReviewsSection,
+  SecuritySection,
+  SettingsSection,
+  SubscriptionsSection,
+  TemplatesSection,
+} from '../admin/components/AdminSections';
+import { EmailAutomationCenter } from '../admin/components/EmailAutomationCenter';
 
 const DEFAULT_CONFIG: AdminConfig = {
   announcement: '',
@@ -135,58 +92,171 @@ const DEFAULT_CONFIG: AdminConfig = {
   coupons: [{ code: 'LOVE20', type: 'percent', value: 20 }],
 };
 
+const EMPTY_PAGE: PaginationMeta = { page: 1, limit: 20, total: 0, total_pages: 1 };
+
+const NAV_GROUPS: {
+  label: string;
+  items: { id: AdminSection; title: string; icon: React.ReactNode }[];
+}[] = [
+  {
+    label: 'Core',
+    items: [
+      { id: 'overview', title: 'Dashboard', icon: <BarChart3 size={16} /> },
+      { id: 'customers', title: 'Customers', icon: <Users size={16} /> },
+      { id: 'orders', title: 'Orders', icon: <ShoppingBag size={16} /> },
+      { id: 'payments', title: 'Payments & Webhooks', icon: <CreditCard size={16} /> },
+    ],
+  },
+  {
+    label: 'Catalog & Monetisation',
+    items: [
+      { id: 'templates', title: 'Templates', icon: <Layers size={16} /> },
+      { id: 'purchases', title: 'Template Ownership', icon: <Sparkles size={16} /> },
+      { id: 'subscriptions', title: 'Subscriptions', icon: <Activity size={16} /> },
+      { id: 'coupons', title: 'Coupons', icon: <Tag size={16} /> },
+    ],
+  },
+  {
+    label: 'Engagement & Safety',
+    items: [
+      { id: 'reviews', title: 'Reviews & Feedback', icon: <Star size={16} /> },
+      { id: 'cards', title: 'Published Cards', icon: <Heart size={16} /> },
+      { id: 'reports', title: 'Reports & Exports', icon: <FileSpreadsheet size={16} /> },
+      { id: 'email', title: 'Email & Automation', icon: <Mail size={16} /> },
+      { id: 'security', title: 'Security & Audit', icon: <ShieldCheck size={16} /> },
+      { id: 'settings', title: 'Settings & Tracking', icon: <Settings size={16} /> },
+    ],
+  },
+];
+
 export const AdminPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, loading: authLoading, error: authError } = useAuth();
 
-  const [config, setConfig] = useState<AdminConfig>(DEFAULT_CONFIG);
   const [adminAuthorized, setAdminAuthorized] = useState(false);
   const [adminError, setAdminError] = useState<{ status: number; message: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [range, setRange] = useState<DateRangePreset>('30d');
 
-  const [stats, setStats] = useState<ServerStats | null>(null);
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [reviews, setReviews] = useState<AdminReview[]>([]);
-  const [loadingStats, setLoadingStats] = useState(false);
-  const [inspectUrl, setInspectUrl] = useState('');
-  const [saveToast, setSaveToast] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
 
-  // Coupon form
-  const [newCouponCode, setNewCouponCode] = useState('');
-  const [newCouponType, setNewCouponType] = useState<'percent' | 'flat'>('percent');
-  const [newCouponVal, setNewCouponVal] = useState('20');
-  const [deletingCouponCode, setDeletingCouponCode] = useState<string | null>(null);
-  const [couponError, setCouponError] = useState<string | null>(null);
+  // Global search
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<GlobalSearchResults | null>(null);
 
-  // Email Sender state
-  const [emailTo, setEmailTo] = useState('');
-  const [emailSubject, setEmailSubject] = useState('');
-  const [emailBody, setEmailBody] = useState('');
-  const [emailStatus, setEmailStatus] = useState<string | null>(null);
-  const [sendingEmail, setSendingEmail] = useState(false);
+  // Dashboard & settings
+  const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [loadingDashboard, setLoadingDashboard] = useState(false);
+  const [config, setConfig] = useState<AdminConfig>(DEFAULT_CONFIG);
+  const [savingSettings, setSavingSettings] = useState(false);
 
-  const decodedPreview = useMemo(() => {
-    if (!inspectUrl.trim()) return null;
-    const hashPart = inspectUrl.includes('#') ? inspectUrl.split('#')[1] : inspectUrl;
-    return decodePayload(hashPart, 'sorry');
-  }, [inspectUrl]);
+  // Customers
+  const [customers, setCustomers] = useState<CustomerRow[]>([]);
+  const [customersPage, setCustomersPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [customersFilter, setCustomersFilter] = useState({ q: '', role: 'all', pro: 'all', page: 1 });
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [customerDrawerId, setCustomerDrawerId] = useState<string | null>(null);
+  const [customerDetail, setCustomerDetail] = useState<CustomerDetailResponse | null>(null);
+  const [loadingCustomerDetail, setLoadingCustomerDetail] = useState(false);
 
-  const fetchAllAdminData = useCallback(async () => {
-    setLoadingStats(true);
+  // Templates & purchases
+  const [templates, setTemplates] = useState<TemplateRow[]>([]);
+  const [templatesFilter, setTemplatesFilter] = useState({ q: '', status: 'all' });
+  const [loadingTemplates, setLoadingTemplates] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<TemplateRow | null>(null);
+
+  const [purchases, setPurchases] = useState<TemplatePurchaseRow[]>([]);
+  const [purchasesPage, setPurchasesPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [purchasesFilter, setPurchasesFilter] = useState({ q: '', status: 'all', page: 1 });
+  const [loadingPurchases, setLoadingPurchases] = useState(false);
+
+  // Orders & payments
+  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [ordersPage, setOrdersPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [ordersFilter, setOrdersFilter] = useState({ q: '', status: 'all', order_type: 'all', page: 1 });
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [orderModalId, setOrderModalId] = useState<string | null>(null);
+  const [orderDetail, setOrderDetail] = useState<OrderDetailResponse | null>(null);
+  const [loadingOrderDetail, setLoadingOrderDetail] = useState(false);
+
+  const [paymentSummary, setPaymentSummary] = useState<{
+    paid_count: number;
+    failed_count: number;
+    refunded_count: number;
+    reconciliation_count: number;
+    invalid_webhooks: number;
+  } | null>(null);
+  const [webhooks, setWebhooks] = useState<WebhookLogRow[]>([]);
+  const [reconciliations, setReconciliations] = useState<ReconciliationRow[]>([]);
+  const [paymentsPage, setPaymentsPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [paymentsFilter, setPaymentsFilter] = useState({ q: '', page: 1 });
+  const [loadingPayments, setLoadingPayments] = useState(false);
+
+  // Subscriptions
+  const [subPlans, setSubPlans] = useState<SubscriptionPlanRow[]>([]);
+  const [subscriptions, setSubscriptions] = useState<SubscriptionRow[]>([]);
+  const [subsPage, setSubsPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [subsFilter, setSubsFilter] = useState({ q: '', status: 'all', page: 1 });
+  const [loadingSubs, setLoadingSubs] = useState(false);
+
+  // Coupons
+  const [coupons, setCoupons] = useState<CouponRow[]>([]);
+  const [couponRedemptions, setCouponRedemptions] = useState<CouponRedemptionRow[]>([]);
+  const [loadingCoupons, setLoadingCoupons] = useState(false);
+  const [couponModal, setCouponModal] = useState<{ open: boolean; coupon: CouponRow | null }>({ open: false, coupon: null });
+
+  // Reviews & Feedback
+  const [reviews, setReviews] = useState<AdminReviewRow[]>([]);
+  const [feedbacks, setFeedbacks] = useState<FeedbackRow[]>([]);
+  const [reviewsPage, setReviewsPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [reviewsFilter, setReviewsFilter] = useState({ q: '', status: 'all', page: 1 });
+  const [selectedReviewIds, setSelectedReviewIds] = useState<string[]>([]);
+  const [loadingReviews, setLoadingReviews] = useState(false);
+
+  // Cards
+  const [cards, setCards] = useState<CardMetaRow[]>([]);
+  const [cardsPage, setCardsPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [cardsFilter, setCardsFilter] = useState({ q: '', status: 'all', page: 1 });
+  const [loadingCards, setLoadingCards] = useState(false);
+
+  // Email & Security
+  const [emailLogs, setEmailLogs] = useState<EmailLogRow[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLogRow[]>([]);
+  const [auditPage, setAuditPage] = useState<PaginationMeta>(EMPTY_PAGE);
+  const [auditFilter, setAuditFilter] = useState({ q: '', page: 1 });
+  const [securityStatus, setSecurityStatus] = useState<SecurityStatus | null>(null);
+  const [loadingSecurity, setLoadingSecurity] = useState(false);
+
+  // Confirm modal
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const loadDashboardAndSettings = useCallback(async () => {
+    setLoadingDashboard(true);
     setAdminError(null);
     try {
-      const [statsData, usersData, revData] = await Promise.all([
-        apiRequest<ServerStats>('/api/admin.php?action=stats', { auth: true }),
-        apiRequest<{ users?: AdminUser[] }>('/api/users.php?action=list', { auth: true }),
-        apiRequest<{ reviews?: AdminReview[] }>('/api/reviews.php?action=all', { auth: true }),
+      const [dash, legacyStats] = await Promise.all([
+        apiRequest<DashboardResponse>(`/api/admin2.php?action=dashboard&range=${range}`, { auth: true }),
+        apiRequest<{ settings?: Record<string, unknown> }>('/api/admin.php?action=stats', { auth: true }),
       ]);
-
       setAdminAuthorized(true);
-      setStats(statsData);
-      if (statsData.settings) {
-        const s = statsData.settings;
+      setDashboard(dash);
+      if (legacyStats.settings) {
+        const s = legacyStats.settings;
         setConfig({
           announcement: String(s.announcement || ''),
           maintenanceMode: Boolean(s.maintenance_mode),
@@ -197,884 +267,882 @@ export const AdminPage: React.FC = () => {
           metaPixelId: String(s.meta_pixel_id || ''),
           ga4Id: String(s.ga4_id || ''),
           clarityId: String(s.clarity_id || ''),
-          coupons: Array.isArray(s.coupons) ? (s.coupons as CouponItem[]) : [],
+          coupons: Array.isArray(s.coupons) ? (s.coupons as AdminConfig['coupons']) : [],
         });
       }
-      setUsers(usersData.users || []);
-      setReviews(revData.reviews || []);
     } catch (err) {
       setAdminAuthorized(false);
       if (err instanceof ApiError) {
         setAdminError({ status: err.status, message: err.message });
       } else {
-        setAdminError({
-          status: 500,
-          message: err instanceof Error ? err.message : 'Unable to verify administrator access.',
-        });
+        setAdminError({ status: 500, message: err instanceof Error ? err.message : 'Unable to verify admin access' });
       }
     } finally {
-      setLoadingStats(false);
+      setLoadingDashboard(false);
+    }
+  }, [range]);
+
+  useEffect(() => {
+    if (!authLoading && user && user.role === 'admin') {
+      void loadDashboardAndSettings();
+    } else if (!authLoading && (!user || user.role !== 'admin')) {
+      setAdminAuthorized(false);
+    }
+  }, [authLoading, user, loadDashboardAndSettings]);
+
+  // Section-specific data loaders
+  const loadCustomers = useCallback(async () => {
+    setLoadingCustomers(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'customers',
+        page: String(customersFilter.page),
+        q: customersFilter.q,
+        role: customersFilter.role,
+        pro: customersFilter.pro,
+      });
+      const res = await apiRequest<{ customers: CustomerRow[]; pagination: PaginationMeta }>(`/api/admin2.php?${qs}`, { auth: true });
+      setCustomers(res.customers);
+      setCustomersPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load customers');
+    } finally {
+      setLoadingCustomers(false);
+    }
+  }, [customersFilter]);
+
+  const loadTemplates = useCallback(async () => {
+    setLoadingTemplates(true);
+    try {
+      const qs = new URLSearchParams({ action: 'templates', q: templatesFilter.q, status: templatesFilter.status });
+      const res = await apiRequest<{ templates: TemplateRow[] }>(`/api/admin2.php?${qs}`, { auth: true });
+      setTemplates(res.templates);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load templates');
+    } finally {
+      setLoadingTemplates(false);
+    }
+  }, [templatesFilter]);
+
+  const loadPurchases = useCallback(async () => {
+    setLoadingPurchases(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'template_purchases',
+        page: String(purchasesFilter.page),
+        q: purchasesFilter.q,
+        status: purchasesFilter.status,
+      });
+      const res = await apiRequest<{ purchases: TemplatePurchaseRow[]; pagination: PaginationMeta }>(`/api/admin2.php?${qs}`, { auth: true });
+      setPurchases(res.purchases);
+      setPurchasesPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load template purchases');
+    } finally {
+      setLoadingPurchases(false);
+    }
+  }, [purchasesFilter]);
+
+  const loadOrders = useCallback(async () => {
+    setLoadingOrders(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'orders',
+        page: String(ordersFilter.page),
+        q: ordersFilter.q,
+        status: ordersFilter.status,
+        order_type: ordersFilter.order_type,
+      });
+      const res = await apiRequest<{ orders: OrderRow[]; pagination: PaginationMeta }>(`/api/admin2.php?${qs}`, { auth: true });
+      setOrders(res.orders);
+      setOrdersPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load orders');
+    } finally {
+      setLoadingOrders(false);
+    }
+  }, [ordersFilter]);
+
+  const loadPayments = useCallback(async () => {
+    setLoadingPayments(true);
+    try {
+      const qs = new URLSearchParams({ action: 'payments', page: String(paymentsFilter.page), q: paymentsFilter.q });
+      const res = await apiRequest<{
+        summary: typeof paymentSummary;
+        webhooks: WebhookLogRow[];
+        reconciliations: ReconciliationRow[];
+        pagination: PaginationMeta;
+      }>(`/api/admin2.php?${qs}`, { auth: true });
+      setPaymentSummary(res.summary);
+      setWebhooks(res.webhooks);
+      setReconciliations(res.reconciliations);
+      setPaymentsPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load payments');
+    } finally {
+      setLoadingPayments(false);
+    }
+  }, [paymentsFilter]);
+
+  const loadSubscriptions = useCallback(async () => {
+    setLoadingSubs(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'subscriptions',
+        page: String(subsFilter.page),
+        q: subsFilter.q,
+        status: subsFilter.status,
+      });
+      const res = await apiRequest<{
+        plans: SubscriptionPlanRow[];
+        subscriptions: SubscriptionRow[];
+        pagination: PaginationMeta;
+      }>(`/api/admin2.php?${qs}`, { auth: true });
+      setSubPlans(res.plans);
+      setSubscriptions(res.subscriptions);
+      setSubsPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load subscriptions');
+    } finally {
+      setLoadingSubs(false);
+    }
+  }, [subsFilter]);
+
+  const loadCoupons = useCallback(async () => {
+    setLoadingCoupons(true);
+    try {
+      const res = await apiRequest<{ coupons: CouponRow[]; redemptions: CouponRedemptionRow[] }>('/api/admin2.php?action=coupons', { auth: true });
+      setCoupons(res.coupons);
+      setCouponRedemptions(res.redemptions);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load coupons');
+    } finally {
+      setLoadingCoupons(false);
     }
   }, []);
 
-  useEffect(() => {
-    if (authLoading) return;
-    if (!user) {
-      setAdminAuthorized(false);
-      setAdminError(null);
-      return;
-    }
-    void fetchAllAdminData();
-  }, [authLoading, user, fetchAllAdminData]);
-
-  const handleSaveConfig = async () => {
-    setSaveToast('Saving...');
-    setCouponError(null);
+  const loadReviews = useCallback(async () => {
+    setLoadingReviews(true);
     try {
+      const qs = new URLSearchParams({
+        action: 'reviews_feedback',
+        page: String(reviewsFilter.page),
+        q: reviewsFilter.q,
+        status: reviewsFilter.status,
+      });
       const res = await apiRequest<{
-        skipped_inactive_coupons?: string[];
-      }>('/api/admin.php?action=save_settings', {
-        method: 'POST',
-        auth: true,
-        body: {
-          announcement: config.announcement,
-          maintenance_mode: config.maintenanceMode,
-          pro_price_inr: config.proPriceInr,
-          bundle_price_inr: config.bundlePriceInr,
-          lifetime_price_inr: config.lifetimePriceInr,
-          support_email: config.supportEmail,
-          meta_pixel_id: config.metaPixelId,
-          ga4_id: config.ga4Id,
-          clarity_id: config.clarityId,
-          coupons: config.coupons,
-        },
+        reviews: AdminReviewRow[];
+        feedbacks: FeedbackRow[];
+        pagination: PaginationMeta;
+      }>(`/api/admin2.php?${qs}`, { auth: true });
+      setReviews(res.reviews);
+      setFeedbacks(res.feedbacks);
+      setReviewsPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load reviews');
+    } finally {
+      setLoadingReviews(false);
+    }
+  }, [reviewsFilter]);
+
+  const loadCards = useCallback(async () => {
+    setLoadingCards(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'cards',
+        page: String(cardsFilter.page),
+        q: cardsFilter.q,
+        status: cardsFilter.status,
       });
-      if (Array.isArray(res.skipped_inactive_coupons) && res.skipped_inactive_coupons.length > 0) {
-        setCouponError(
-          `Skipped inactive/deleted coupon(s): ${res.skipped_inactive_coupons.join(', ')}`
+      const res = await apiRequest<{ cards: CardMetaRow[]; pagination: PaginationMeta }>(`/api/admin2.php?${qs}`, { auth: true });
+      setCards(res.cards);
+      setCardsPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load cards');
+    } finally {
+      setLoadingCards(false);
+    }
+  }, [cardsFilter]);
+
+  const loadAuditAndSecurity = useCallback(async () => {
+    setLoadingSecurity(true);
+    try {
+      const qs = new URLSearchParams({
+        action: 'audit_security',
+        page: String(auditFilter.page),
+        q: auditFilter.q,
+      });
+      const res = await apiRequest<{
+        audit_logs: AuditLogRow[];
+        email_logs: EmailLogRow[];
+        security_status: SecurityStatus;
+        pagination: PaginationMeta;
+      }>(`/api/admin2.php?${qs}`, { auth: true });
+      setAuditLogs(res.audit_logs);
+      setEmailLogs(res.email_logs);
+      setSecurityStatus(res.security_status);
+      setAuditPage(res.pagination);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load security & logs');
+    } finally {
+      setLoadingSecurity(false);
+    }
+  }, [auditFilter]);
+
+  useEffect(() => {
+    if (!adminAuthorized) return;
+    if (activeSection === 'customers') void loadCustomers();
+    if (activeSection === 'templates') void loadTemplates();
+    if (activeSection === 'purchases') void loadPurchases();
+    if (activeSection === 'orders') void loadOrders();
+    if (activeSection === 'payments') void loadPayments();
+    if (activeSection === 'subscriptions') void loadSubscriptions();
+    if (activeSection === 'coupons') void loadCoupons();
+    if (activeSection === 'reviews') void loadReviews();
+    if (activeSection === 'cards') void loadCards();
+    if (activeSection === 'email' || activeSection === 'security') void loadAuditAndSecurity();
+  }, [
+    adminAuthorized,
+    activeSection,
+    loadCustomers,
+    loadTemplates,
+    loadPurchases,
+    loadOrders,
+    loadPayments,
+    loadSubscriptions,
+    loadCoupons,
+    loadReviews,
+    loadCards,
+    loadAuditAndSecurity,
+  ]);
+
+  // Global search debounce
+  useEffect(() => {
+    if (!adminAuthorized || globalQuery.trim().length < 2) {
+      setSearchResults(null);
+      return;
+    }
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiRequest<GlobalSearchResults>(
+          `/api/admin2.php?action=global_search&q=${encodeURIComponent(globalQuery.trim())}`,
+          { auth: true }
         );
-        setSaveToast('Saved (inactive coupons skipped)');
-      } else {
-        setSaveToast('Saved to MySQL ✓');
+        setSearchResults(res);
+      } catch {
+        setSearchResults(null);
       }
-      await fetchAllAdminData();
-    } catch (err) {
-      setSaveToast(err instanceof Error ? err.message : 'Save failed');
-    }
-    window.setTimeout(() => setSaveToast(''), 3000);
-  };
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [adminAuthorized, globalQuery]);
 
-  const handleDeleteCoupon = async (code: string) => {
-    const cleanCode = code.trim().toUpperCase();
-    if (!cleanCode || deletingCouponCode) return;
-    if (!window.confirm(`Deactivate coupon "${cleanCode}"? Customers will no longer be able to use it.`)) {
-      return;
-    }
-    setCouponError(null);
-    setDeletingCouponCode(cleanCode);
+  const openCustomerDrawer = async (id: string) => {
+    setCustomerDrawerId(id);
+    setCustomerDetail(null);
+    setLoadingCustomerDetail(true);
     try {
-      await apiRequest('/api/admin.php?action=delete_coupon', {
-        method: 'POST',
-        auth: true,
-        body: { code: cleanCode },
-      });
-      setSaveToast(`Coupon ${cleanCode} deactivated ✓`);
-      window.setTimeout(() => setSaveToast(''), 2500);
-      await fetchAllAdminData();
-    } catch (err) {
-      setCouponError(
-        err instanceof Error ? err.message : `Failed to deactivate coupon ${cleanCode}.`
+      const detail = await apiRequest<CustomerDetailResponse>(
+        `/api/admin2.php?action=customer_detail&id=${encodeURIComponent(id)}`,
+        { auth: true }
       );
+      setCustomerDetail(detail);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load customer detail');
+      setCustomerDrawerId(null);
     } finally {
-      setDeletingCouponCode(null);
+      setLoadingCustomerDetail(false);
     }
   };
 
-  const handleDeleteCard = async (id: string) => {
-    if (busyAction || !window.confirm(`Deactivate card "${id}"? Its link will stop loading for recipients.`)) {
-      return;
-    }
-    setActionError(null);
-    setBusyAction(`card:${id}`);
+  const openOrderModal = async (orderId: string) => {
+    setOrderModalId(orderId);
+    setOrderDetail(null);
+    setLoadingOrderDetail(true);
     try {
-      await apiRequest('/api/admin.php?action=delete_card', {
-        method: 'POST',
-        auth: true,
-        body: { id },
-      });
-      setSaveToast(`Card ${id} deactivated ✓`);
-      window.setTimeout(() => setSaveToast(''), 2500);
-      await fetchAllAdminData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : `Failed to deactivate card ${id}.`);
+      const detail = await apiRequest<OrderDetailResponse>(
+        `/api/admin2.php?action=order_detail&order_id=${encodeURIComponent(orderId)}`,
+        { auth: true }
+      );
+      setOrderDetail(detail);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Failed to load order detail');
+      setOrderModalId(null);
     } finally {
-      setBusyAction(null);
+      setLoadingOrderDetail(false);
     }
   };
 
-  const handleToggleUserPro = async (id: string) => {
-    if (busyAction) return;
-    setActionError(null);
-    setBusyAction(`pro:${id}`);
-    try {
-      await apiRequest('/api/users.php?action=toggle_pro', {
-        method: 'POST',
-        auth: true,
-        body: { id },
-      });
-      setSaveToast('Updated user Pro status ✓');
-      window.setTimeout(() => setSaveToast(''), 2500);
-      await fetchAllAdminData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to update user Pro status.');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleDeleteUser = async (id: string) => {
-    if (busyAction || !window.confirm(`Delete user "${id}" from MySQL? This cannot be undone.`)) {
-      return;
-    }
-    setActionError(null);
-    setBusyAction(`user:${id}`);
-    try {
-      await apiRequest('/api/users.php?action=delete', {
-        method: 'POST',
-        auth: true,
-        body: { id },
-      });
-      setSaveToast('User deleted ✓');
-      window.setTimeout(() => setSaveToast(''), 2500);
-      await fetchAllAdminData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to delete user.');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const handleModerateReview = async (id: string, status: 'approved' | 'rejected' | 'delete') => {
-    if (busyAction) return;
-    if (status === 'delete' && !window.confirm('Permanently delete this review?')) {
-      return;
-    }
-    setActionError(null);
-    setBusyAction(`rev:${id}`);
-    try {
-      await apiRequest('/api/reviews.php?action=moderate', {
-        method: 'POST',
-        auth: true,
-        body: { id, status },
-      });
-      setSaveToast(`Review ${status === 'delete' ? 'deleted' : status} ✓`);
-      window.setTimeout(() => setSaveToast(''), 2500);
-      await fetchAllAdminData();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : 'Failed to moderate review.');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
-  const openFollowUpEmail = (email: string, name: string) => {
-    setEmailTo(email);
-    setEmailSubject(`💌 ${name}, your SmoochPage surprise is waiting!`);
-    setEmailBody(
-      `Hey ${name},\n\nWe noticed you started creating a surprise on SmoochPage! Finish personalising it in 60 seconds and unlock Pro Keepsakes with code LOVE20 for 20% off:\nhttps://smoochpage.store/\n\nWith love,\nSmoochPage Team`
+  const handleExportCsv = async (dataset: 'orders' | 'customers' | 'template_sales' | 'coupons' | 'audit_logs') => {
+    const token = await getFreshIdToken(false);
+    if (!token) throw new Error('Authentication required');
+    const res = await fetch(
+      `/api/admin2.php?action=export_csv&dataset=${encodeURIComponent(dataset)}&range=${encodeURIComponent(range)}`,
+      { headers: { Authorization: `Bearer ${token}` } }
     );
-    setActiveTab('email');
+    if (!res.ok) throw new Error('CSV export failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `smoochpage-${dataset}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${dataset} CSV`);
   };
 
-  const openWhatsAppReminder = (phone: string, name: string) => {
-    const clean = phone.replace(/[^0-9]/g, '');
-    const text = `Hey ${name}! 💌 Your SmoochPage surprise draft is waiting. Use code LOVE20 for 20% off Pro Keepsakes today: https://smoochpage.store/`;
-    window.open(`https://wa.me/${clean}?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-  };
-
-  const handleSendEmail = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSendingEmail(true);
-    setEmailStatus(null);
-    try {
-      await apiRequest('/api/admin.php?action=send_email', {
-        method: 'POST',
-        auth: true,
-        body: {
-          to: emailTo.trim(),
-          subject: emailSubject.trim(),
-          message: emailBody.trim(),
-        },
-      });
-      setEmailStatus('✅ Email sent via SMTP & logged in MySQL!');
-      setEmailTo('');
-      setEmailSubject('');
-      setEmailBody('');
-      void fetchAllAdminData();
-    } catch (err) {
-      setEmailStatus(`⚠️ ${err instanceof Error ? err.message : 'SMTP delivery failed'}`);
-    } finally {
-      setSendingEmail(false);
-    }
-  };
-
-  return (
-    <div className="studio-shell">
-      <div className="wrap legal-wrap">
-        <div className="legal-top-nav">
-          <Link to="/" className="back-pill">
-            <ArrowLeft size={15} />
-            <span>Back to Studio</span>
-          </Link>
-          <span className="brand-pill">
-            <ShieldCheck size={13} />
-            <span>Admin Control Center</span>
-          </span>
+  // Unauthorized / Loading Gate
+  if (authLoading || (user && user.role === 'admin' && !adminAuthorized && loadingDashboard && !adminError)) {
+    return (
+      <div className="adm2-gate">
+        <div className="adm2-gate-card">
+          <div className="adm2-gate-icon"><Lock size={22} /></div>
+          <h1>Verifying Admin Session…</h1>
+          <p>Checking Firebase identity and MySQL administrator privileges.</p>
         </div>
+      </div>
+    );
+  }
 
-        {authLoading || (user && loadingStats && !adminAuthorized && !adminError) ? (
-          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
-            <h1 style={{ fontSize: 22 }}>Verifying Admin Session…</h1>
-            <p className="legal-sub">Checking your Firebase identity and MySQL admin role.</p>
+  if (!user) {
+    return (
+      <div className="adm2-gate">
+        <div className="adm2-gate-card">
+          <div className="adm2-gate-icon"><Lock size={22} /></div>
+          <h1>SmoochPage Admin 2.0</h1>
+          <p>Sign in with your administrator Firebase account to access the control plane.</p>
+          {authError && <div className="adm2-banner adm2-banner-error" style={{ marginBottom: 14 }}>{authError}</div>}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <Link to={authPath({ next: '/admin' })} className="adm2-btn adm2-btn-primary">Sign In as Admin</Link>
+            <Link to={ROUTES.home} className="adm2-btn"><ArrowLeft size={14} /> Back to Storefront</Link>
           </div>
-        ) : !user ? (
-          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
-            <div className="pin-lock-icon">
-              <Lock size={22} />
-            </div>
-            <h1 style={{ textAlign: 'center', fontSize: 24 }}>SmoochPage Admin</h1>
-            <p className="legal-sub" style={{ textAlign: 'center' }}>
-              {authError || 'Sign in with your administrator Google or Email account to continue.'}
-            </p>
-            <button
-              type="button"
-              className="btn primary full"
-              onClick={() => navigate(authPath({ next: ROUTES.admin, back: ROUTES.home }))}
-            >
-              Sign in with Firebase Admin →
+        </div>
+      </div>
+    );
+  }
+
+  if (user.role !== 'admin' || !adminAuthorized) {
+    return (
+      <div className="adm2-gate">
+        <div className="adm2-gate-card">
+          <div className="adm2-gate-icon" style={{ background: '#fef2f2', color: '#dc2626' }}>
+            <ShieldAlert size={22} />
+          </div>
+          <h1>Administrator Access Required</h1>
+          <p>
+            Signed in as <strong>{user.email}</strong> (role: <code>{user.role}</code>).
+            {adminError ? ` ${adminError.message}` : ' Only MySQL-authorized administrators can open Admin 2.0.'}
+          </p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link to={ROUTES.account} className="adm2-btn">My Account</Link>
+            <button type="button" className="adm2-btn adm2-btn-danger" onClick={() => { void logout(); navigate(ROUTES.home); }}>
+              <LogOut size={14} /> Sign Out
             </button>
           </div>
-        ) : adminError && !adminAuthorized ? (
-          <div className="legal-card admin-login-card" style={{ textAlign: 'center' }}>
-            <div className="pin-lock-icon">
-              <ShieldAlert size={22} color="#DC2626" />
-            </div>
-            <h1 style={{ textAlign: 'center', fontSize: 22 }}>
-              {adminError.status === 403 ? 'Access Denied (403)' : 'Admin Verification Error'}
-            </h1>
-            <p className="legal-sub" style={{ textAlign: 'center' }}>
-              Signed in as <strong>{user.email}</strong>. {adminError.message}
-            </p>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button type="button" className="btn-soft" onClick={() => void fetchAllAdminData()}>
-                Retry
-              </button>
-              <button type="button" className="btn-danger-ghost" onClick={() => void logout()}>
-                <LogOut size={14} /> Sign out
-              </button>
-            </div>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingReviewsBadge = dashboard?.kpis.pending_reviews ?? 0;
+
+  return (
+    <div className="adm2-shell">
+      <aside className={`adm2-sidebar ${sidebarOpen ? 'is-open' : ''}`}>
+        <div className="adm2-brand">
+          <div className="adm2-brand-title">
+            <span>SmoochPage</span>
+            <span className="adm2-brand-badge">ADMIN 2.0</span>
           </div>
-        ) : (
-          <div className="admin-stack">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5, color: 'var(--mute)' }}>
-              <span>
-                Signed in as <strong>{user.email}</strong> (Admin)
-              </span>
-              <button type="button" className="btn-danger-ghost" onClick={() => void logout()}>
-                <LogOut size={13} /> Sign out
-              </button>
-            </div>
+          <button
+            type="button"
+            className="adm2-btn adm2-btn-sm adm2-mobile-only"
+            style={{ background: 'transparent', color: '#fff', borderColor: '#334155' }}
+            onClick={() => setSidebarOpen(false)}
+          >
+            <X size={15} />
+          </button>
+        </div>
 
-            {actionError && (
-              <div
-                role="alert"
-                style={{
-                  background: '#FEF2F2',
-                  border: '1px solid #FCA5A5',
-                  color: '#991B1B',
-                  borderRadius: 10,
-                  padding: '10px 12px',
-                  fontSize: 13,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: 10,
-                }}
-              >
-                <span>{actionError}</span>
-                <button type="button" className="icon-pill-btn" onClick={() => setActionError(null)}>
-                  Dismiss
-                </button>
-              </div>
-            )}
-
-            {/* Admin Tab Bar */}
-            <div className="admin-tabs">
-              {(
-                [
-                  { id: 'overview', label: '📊 Orders & Links' },
-                  { id: 'users', label: `👥 Users (${users.length})` },
-                  { id: 'reviews', label: `⭐ Reviews (${reviews.filter((r) => r.status === 'pending').length})` },
-                  { id: 'controls', label: '⚙️ Controls & Coupons' },
-                  { id: 'tracking', label: '📈 Pixels & Clarity' },
-                  { id: 'email', label: '📧 Email & WA' },
-                  { id: 'tools', label: '🛠️ Logs & Tools' },
-                ] as { id: AdminTab; label: string }[]
-              ).map((tab) => (
+        <nav className="adm2-nav" aria-label="Admin Navigation">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="adm2-nav-group">
+              <div className="adm2-nav-label">{group.label}</div>
+              {group.items.map((item) => (
                 <button
-                  key={tab.id}
+                  key={item.id}
                   type="button"
-                  className={`cat-pill ${activeTab === tab.id ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
+                  className={`adm2-nav-btn ${activeSection === item.id ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setActiveSection(item.id);
+                    setSidebarOpen(false);
+                  }}
                 >
-                  {tab.label}
+                  <span className="adm2-nav-btn-left">
+                    {item.icon}
+                    <span>{item.title}</span>
+                  </span>
+                  {item.id === 'reviews' && pendingReviewsBadge > 0 && (
+                    <span className="adm2-nav-pill">{pendingReviewsBadge}</span>
+                  )}
                 </button>
               ))}
             </div>
+          ))}
+        </nav>
 
-            {/* TAB 1: OVERVIEW, PAYMENTS & ACTIVE LINKS */}
-            {activeTab === 'overview' && (
-              <section className="legal-card">
-                <div className="admin-sec-head" style={{ justifyContent: 'space-between' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <Activity size={17} />
-                    <h2>Total Payments &amp; Active Links</h2>
-                  </div>
-                  <button
-                    type="button"
-                    className="icon-pill-btn"
-                    onClick={() => void fetchAllAdminData()}
-                    disabled={loadingStats}
-                  >
-                    <RefreshCw size={13} />
-                    <span>{loadingStats ? 'Syncing...' : 'Refresh'}</span>
-                  </button>
-                </div>
-
-                <div className="diag-grid">
-                  <div className="diag-pill">
-                    <strong>{stats ? stats.total_cards : 0}</strong>
-                    <span>Active Links</span>
-                  </div>
-                  <div className="diag-pill">
-                    <strong>{stats ? stats.paid_orders : 0}</strong>
-                    <span>Paid Orders</span>
-                  </div>
-                  <div className="diag-pill">
-                    <strong>₹{stats ? stats.revenue_inr : 0}</strong>
-                    <span>Total Revenue</span>
-                  </div>
-                </div>
-
-                <h3 className="admin-sub-h3">Recent Razorpay Payments</h3>
-                {stats && stats.recent_orders.length > 0 ? (
-                  <div className="admin-list">
-                    {stats.recent_orders.map((o) => (
-                      <div key={o.order_id} className="admin-list-row">
-                        <div>
-                          <strong>{o.plan}</strong> · ₹{(o.amount / 100).toFixed(0)}
-                          <div className="admin-row-sub">
-                            <code>{o.order_id}</code> {o.payment_id ? `→ ${o.payment_id}` : ''}
-                            {o.user_email ? ` · ${o.user_email}` : ''}
-                          </div>
-                        </div>
-                        <span className={`status-badge ${o.status}`}>{o.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="legal-sub">No server orders recorded yet.</p>
-                )}
-
-                <h3 className="admin-sub-h3" style={{ marginTop: 16 }}>
-                  User Active Links
-                </h3>
-                {stats && stats.recent_cards.length > 0 ? (
-                  <div className="admin-list">
-                    {stats.recent_cards.map((c) => (
-                      <div key={c.id} className="admin-list-row">
-                        <div>
-                          <strong>/{c.k}/#c={c.id}</strong> — {c.f} → {c.t}
-                        </div>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <a
-                            href={`/${c.k}/#c=${c.id}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="icon-pill-btn"
-                          >
-                            <ExternalLink size={12} />
-                          </a>
-                          <button
-                            type="button"
-                            className="photo-remove-btn"
-                            onClick={() => void handleDeleteCard(c.id)}
-                            aria-label="Delete card"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="legal-sub">No active short links yet.</p>
-                )}
-              </section>
-            )}
-
-            {/* TAB 2: USER ACCOUNTS MANAGEMENT */}
-            {activeTab === 'users' && (
-              <section className="legal-card">
-                <div className="admin-sec-head">
-                  <Users size={17} />
-                  <h2>User Accounts Management</h2>
-                </div>
-                {users.length === 0 ? (
-                  <p className="legal-sub">No registered user accounts yet.</p>
-                ) : (
-                  <div className="admin-list">
-                    {users.map((u) => (
-                      <div key={u.id} className="admin-list-row" style={{ flexWrap: 'wrap' }}>
-                        <div>
-                          <strong>{u.name}</strong>{' '}
-                          {u.role === 'admin' && <span className="status-badge paid">ADMIN</span>}{' '}
-                          {u.is_pro && <span className="status-badge paid">PRO</span>}
-                          <div className="admin-row-sub">
-                            {u.email} {u.phone ? `· ${u.phone}` : ''}
-                          </div>
-                        </div>
-                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            type="button"
-                            className="icon-pill-btn"
-                            onClick={() => void handleToggleUserPro(u.id)}
-                          >
-                            {u.is_pro ? 'Revoke Pro' : 'Grant Pro'}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-pill-btn"
-                            onClick={() => openFollowUpEmail(u.email, u.name)}
-                            title="Send Email Reminder"
-                          >
-                            <Mail size={12} />
-                          </button>
-                          {u.phone && (
-                            <button
-                              type="button"
-                              className="icon-pill-btn"
-                              onClick={() => openWhatsAppReminder(u.phone!, u.name)}
-                              title="Send WhatsApp Reminder"
-                            >
-                              <MessageCircle size={12} />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            className="photo-remove-btn"
-                            onClick={() => void handleDeleteUser(u.id)}
-                            aria-label="Delete user"
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* TAB 3: REVIEWS MODERATION */}
-            {activeTab === 'reviews' && (
-              <section className="legal-card">
-                <div className="admin-sec-head">
-                  <Star size={17} />
-                  <h2>Customer Reviews Moderation</h2>
-                </div>
-                {reviews.length === 0 ? (
-                  <p className="legal-sub">No user-submitted reviews awaiting moderation.</p>
-                ) : (
-                  <div className="admin-list">
-                    {reviews.map((r) => (
-                      <div key={r.id} className="admin-list-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <strong>{r.name} ({r.city}) · {r.rating}★ on {r.slug}</strong>
-                          <span className={`status-badge ${r.status === 'approved' ? 'paid' : ''}`}>{r.status}</span>
-                        </div>
-                        <p style={{ margin: 0, fontSize: 12.5, color: 'var(--mute)' }}>{r.text}</p>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button type="button" className="icon-pill-btn" onClick={() => void handleModerateReview(r.id, 'approved')}>
-                            <Check size={12} /> Approve
-                          </button>
-                          <button type="button" className="icon-pill-btn" onClick={() => void handleModerateReview(r.id, 'rejected')}>
-                            <X size={12} /> Reject
-                          </button>
-                          <button type="button" className="photo-remove-btn" onClick={() => void handleModerateReview(r.id, 'delete')}>
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* TAB 4: SITE CONTROLS, PRICING & COUPONS */}
-            {activeTab === 'controls' && (
-              <section className="legal-card">
-                <div className="admin-sec-head">
-                  <Settings size={17} />
-                  <h2>Site, Pricing &amp; Coupon Controls</h2>
-                </div>
-                <div className="admin-form-grid">
-                  <label>
-                    <span>Live Announcement Banner</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. ✨ Use code LOVE20 for 20% off Pro Keepsakes!"
-                      value={config.announcement}
-                      onChange={(e) => setConfig({ ...config, announcement: e.target.value })}
-                    />
-                  </label>
-
-                  <div className="name-grid">
-                    <label>
-                      <span>Pro Pass (₹)</span>
-                      <input
-                        type="number"
-                        value={config.proPriceInr}
-                        onChange={(e) => setConfig({ ...config, proPriceInr: Number(e.target.value) || 49 })}
-                      />
-                    </label>
-                    <label>
-                      <span>5-Card Pack (₹)</span>
-                      <input
-                        type="number"
-                        value={config.bundlePriceInr}
-                        onChange={(e) => setConfig({ ...config, bundlePriceInr: Number(e.target.value) || 149 })}
-                      />
-                    </label>
-                  </div>
-
-                  <div className="name-grid">
-                    <label>
-                      <span>Lifetime VIP (₹)</span>
-                      <input
-                        type="number"
-                        value={config.lifetimePriceInr}
-                        onChange={(e) => setConfig({ ...config, lifetimePriceInr: Number(e.target.value) || 299 })}
-                      />
-                    </label>
-                    <label>
-                      <span>Support Email</span>
-                      <input
-                        type="email"
-                        value={config.supportEmail}
-                        onChange={(e) => setConfig({ ...config, supportEmail: e.target.value })}
-                      />
-                    </label>
-                  </div>
-
-                  {/* Coupon Manager */}
-                  <div className="adv-row">
-                    <div className="adv-lbl">
-                      <Tag size={14} />
-                      <span>Promo Coupons</span>
-                    </div>
-                    <div className="inline-add-row">
-                      <input
-                        type="text"
-                        placeholder="CODE (e.g. LOVE20)"
-                        value={newCouponCode}
-                        onChange={(e) => setNewCouponCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
-                      />
-                      <select
-                        className="date-input"
-                        value={newCouponType}
-                        onChange={(e) => setNewCouponType(e.target.value as 'percent' | 'flat')}
-                      >
-                        <option value="percent">% Off</option>
-                        <option value="flat">₹ Off</option>
-                      </select>
-                      <input
-                        type="number"
-                        style={{ width: 68 }}
-                        value={newCouponVal}
-                        onChange={(e) => setNewCouponVal(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        className="mini-add-btn"
-                        onClick={() => {
-                          const normalized = newCouponCode.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
-                          if (!normalized) {
-                            setCouponError('Enter a valid coupon code (letters, numbers, _ or -).');
-                            return;
-                          }
-                          if (config.coupons.some((c) => c.code.toUpperCase() === normalized)) {
-                            setCouponError(`Coupon "${normalized}" already exists.`);
-                            return;
-                          }
-                          setCouponError(null);
-                          setConfig((prev) => ({
-                            ...prev,
-                            coupons: [
-                              ...prev.coupons,
-                              { code: normalized, type: newCouponType, value: Number(newCouponVal) || 10 },
-                            ],
-                          }));
-                          setNewCouponCode('');
-                        }}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    </div>
-                    <div className="tag-list">
-                      {config.coupons.map((c, idx) => (
-                        <span key={`${c.code}-${idx}`} className="tag-pill">
-                          🏷️ {c.code} ({c.type === 'percent' ? `${c.value}%` : `₹${c.value}`} off)
-                          <button
-                            type="button"
-                            disabled={deletingCouponCode === c.code.toUpperCase()}
-                            aria-label={`Deactivate coupon ${c.code}`}
-                            onClick={() => void handleDeleteCoupon(c.code)}
-                          >
-                            {deletingCouponCode === c.code.toUpperCase() ? '…' : '×'}
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                    {couponError && (
-                      <p className="pro-error-msg" role="alert" style={{ marginTop: 8 }}>
-                        {couponError}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="inline-row">
-                    <span style={{ fontSize: 13, fontWeight: 600 }}>Maintenance Mode</span>
-                    <button
-                      type="button"
-                      className={`mini-switch ${config.maintenanceMode ? 'on' : ''}`}
-                      onClick={() => setConfig({ ...config, maintenanceMode: !config.maintenanceMode })}
-                    >
-                      {config.maintenanceMode ? 'ON' : 'OFF'}
-                    </button>
-                  </div>
-
-                  <button type="button" className="btn primary full" onClick={() => void handleSaveConfig()}>
-                    {saveToast || 'Save & Push Live Settings'}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* TAB 5: TRACKING & PIXELS */}
-            {activeTab === 'tracking' && (
-              <section className="legal-card">
-                <div className="admin-sec-head">
-                  <BarChart3 size={17} />
-                  <h2>Tracking: Clarity, Meta Pixel &amp; GA4</h2>
-                </div>
-                <p className="legal-sub">
-                  Paste your IDs below and click Save. SmoochPage automatically fires{' '}
-                  <code>PageView</code>, <code>ViewContent</code>, <code>InitiateCheckout</code>, and{' '}
-                  <code>Purchase</code> events across the site.
-                </p>
-                <div className="admin-form-grid">
-                  <label>
-                    <span>Meta Pixel ID (Facebook / Instagram Ads)</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. 123456789012345"
-                      value={config.metaPixelId}
-                      onChange={(e) => setConfig({ ...config, metaPixelId: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>Google Analytics 4 Measurement ID</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. G-XXXXXXXXXX"
-                      value={config.ga4Id}
-                      onChange={(e) => setConfig({ ...config, ga4Id: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>Microsoft Clarity Project ID</span>
-                    <input
-                      type="text"
-                      placeholder="e.g. abcdef1234"
-                      value={config.clarityId}
-                      onChange={(e) => setConfig({ ...config, clarityId: e.target.value })}
-                    />
-                  </label>
-                  <button type="button" className="btn primary full" onClick={() => void handleSaveConfig()}>
-                    {saveToast || 'Save Tracking Pixels'}
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {/* TAB 6: EMAIL & WHATSAPP FOLLOW-UP REMINDERS */}
-            {activeTab === 'email' && (
-              <section className="legal-card">
-                <div className="admin-sec-head">
-                  <Mail size={17} />
-                  <h2>Email (SMTP) &amp; WhatsApp Reminders</h2>
-                </div>
-                <div className="cat-pills" style={{ marginBottom: 12 }}>
-                  <button
-                    type="button"
-                    className="cat-pill"
-                    onClick={() => {
-                      setEmailSubject('✨ Finish your SmoochPage surprise! (20% off inside)');
-                      setEmailBody(
-                        'Hey there!\n\nYour SmoochPage surprise draft is waiting. Complete it in 60 seconds and use code LOVE20 for 20% off:\nhttps://smoochpage.store/\n\nWith love,\nSmoochPage Team'
-                      );
-                    }}
-                  >
-                    ⏰ Follow-up Reminder
-                  </button>
-                  <button
-                    type="button"
-                    className="cat-pill"
-                    onClick={() => {
-                      setEmailSubject('🧾 Your SmoochPage Pro Pass Receipt');
-                      setEmailBody(
-                        'Hi there!\n\nThank you for upgrading to SmoochPage Pro! Your Keepsake Pro features are now unlocked.\n\nhttps://smoochpage.store/'
-                      );
-                    }}
-                  >
-                    🧾 Pro Receipt
-                  </button>
-                </div>
-
-                <form className="contact-form" onSubmit={handleSendEmail}>
-                  <input
-                    type="email"
-                    required
-                    placeholder="Recipient Email"
-                    value={emailTo}
-                    onChange={(e) => setEmailTo(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="Email Subject"
-                    value={emailSubject}
-                    onChange={(e) => setEmailSubject(e.target.value)}
-                  />
-                  <textarea
-                    rows={4}
-                    required
-                    placeholder="Write your email message..."
-                    value={emailBody}
-                    onChange={(e) => setEmailBody(e.target.value)}
-                  />
-                  {emailStatus && <p className="legal-sub" style={{ margin: 0 }}>{emailStatus}</p>}
-                  <button type="submit" className="btn primary full" disabled={sendingEmail}>
-                    <Send size={15} />
-                    <span>{sendingEmail ? 'Sending via SMTP...' : 'Send Email via SMTP'}</span>
-                  </button>
-                </form>
-
-                {stats?.email_logs && stats.email_logs.length > 0 && (
-                  <>
-                    <h3 className="admin-sub-h3" style={{ marginTop: 18 }}>Recent SMTP Delivery Logs</h3>
-                    <div className="admin-list">
-                      {stats.email_logs.slice(0, 10).map((el) => (
-                        <div key={el.id} className="admin-list-row">
-                          <div>
-                            <strong>{el.recipient_email}</strong> · {el.subject}
-                            <div className="admin-row-sub">
-                              {el.template_type} {el.error_message ? `· ${el.error_message}` : ''}
-                            </div>
-                          </div>
-                          <span className={`status-badge ${el.status === 'sent' ? 'paid' : ''}`}>{el.status}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </section>
-            )}
-
-            {/* TAB 7: LOGS, FEEDBACK & TOOLS */}
-            {activeTab === 'tools' && (
-              <>
-                <section className="legal-card">
-                  <div className="admin-sec-head">
-                    <Database size={17} />
-                    <h2>Admin Audit Logs &amp; Feedback</h2>
-                  </div>
-                  <div className="sec-checklist" style={{ marginBottom: 14 }}>
-                    <div><CheckCircle2 size={14} /> Auth: <strong>Firebase ID Token + MySQL role</strong></div>
-                    <div><CheckCircle2 size={14} /> Email Transport: <strong>PHPMailer SMTP</strong></div>
-                    <div><CheckCircle2 size={14} /> Audit Entries: <strong>{stats?.audit_logs?.length ?? 0}</strong></div>
-                  </div>
-                  {stats?.audit_logs && stats.audit_logs.length > 0 && (
-                    <div className="admin-list" style={{ marginBottom: 16 }}>
-                      {stats.audit_logs.slice(0, 10).map((al) => (
-                        <div key={al.id} className="admin-list-row">
-                          <div>
-                            <strong>{al.action}</strong> {al.target_type ? `(${al.target_type}: ${al.target_id})` : ''}
-                            <div className="admin-row-sub">{al.ip_address}</div>
-                          </div>
-                          <span className="admin-row-sub">{new Date(al.created_at * 1000).toLocaleDateString()}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {stats?.feedbacks && stats.feedbacks.length > 0 && (
-                    <>
-                      <h3 className="admin-sub-h3">User Feedback</h3>
-                      <div className="admin-list">
-                        {stats.feedbacks.slice(0, 10).map((fb) => (
-                          <div key={fb.id} className="admin-list-row">
-                            <div>
-                              <strong>Score: {fb.score ?? '-'}/5</strong> · {fb.heard_from || 'Direct'}
-                              <div className="admin-row-sub">{fb.user_email || 'Anonymous'}</div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </>
-                  )}
-                </section>
-
-                <section className="legal-card">
-                  <div className="admin-sec-head">
-                    <SearchCode size={17} />
-                    <h2>Card Link Inspector &amp; Debugger</h2>
-                  </div>
-                  <textarea
-                    rows={2}
-                    className="ks-input"
-                    placeholder="Paste #m=... or full URL here..."
-                    value={inspectUrl}
-                    onChange={(e) => setInspectUrl(e.target.value)}
-                  />
-                  {decodedPreview && (
-                    <div className="inspector-result">
-                      <div className="inspector-meta">
-                        <span>Length: {inspectUrl.length} chars</span>
-                        <span>Template: {decodedPreview.k}</span>
-                      </div>
-                      <pre>{JSON.stringify(decodedPreview, null, 2)}</pre>
-                    </div>
-                  )}
-                </section>
-              </>
-            )}
+        <div className="adm2-sidebar-foot">
+          <div style={{ color: '#f8fafc', fontWeight: 600 }}>{user.name}</div>
+          <div style={{ color: '#94a3b8', fontSize: 11 }}>{user.email}</div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
+            <Link to={ROUTES.home} className="adm2-btn adm2-btn-sm" style={{ flex: 1 }}>Storefront</Link>
+            <button type="button" className="adm2-btn adm2-btn-sm adm2-btn-danger" onClick={() => { void logout(); navigate(ROUTES.home); }}>
+              <LogOut size={13} />
+            </button>
           </div>
-        )}
+        </div>
+      </aside>
 
-        <SiteFooter />
+      <div className="adm2-main">
+        <header className="adm2-topbar">
+          <div className="adm2-topbar-left">
+            <button
+              type="button"
+              className="adm2-btn adm2-btn-sm adm2-mobile-only"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation"
+            >
+              <Menu size={16} />
+            </button>
+            <div>
+              <h1 className="adm2-topbar-title">
+                {NAV_GROUPS.flatMap((g) => g.items).find((i) => i.id === activeSection)?.title || 'Dashboard'}
+              </h1>
+              <div className="adm2-topbar-sub">Authoritative MySQL + Firebase Admin Control Plane</div>
+            </div>
+          </div>
+
+          <div className="adm2-topbar-right">
+            <div className="adm2-search-wrap">
+              <Search size={14} className="adm2-search-icon" />
+              <input
+                className="adm2-search-input"
+                placeholder="Search users, orders, templates, cards…"
+                value={globalQuery}
+                onChange={(e) => setGlobalQuery(e.target.value)}
+              />
+              {searchResults && globalQuery.trim().length >= 2 && (
+                <div className="adm2-search-dropdown">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 11, color: '#64748b' }}>
+                    <span>Search results for “{searchResults.query}”</span>
+                    <button type="button" onClick={() => setGlobalQuery('')} style={{ border: 'none', background: 'none', cursor: 'pointer' }}>Clear</button>
+                  </div>
+                  {searchResults.customers.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="adm2-btn adm2-btn-sm"
+                      style={{ width: '100%', justifyContent: 'space-between', marginBottom: 4 }}
+                      onClick={() => { setGlobalQuery(''); void openCustomerDrawer(c.id); }}
+                    >
+                      <span>User: {c.email}</span>
+                      <span className="adm2-mono">{c.role}</span>
+                    </button>
+                  ))}
+                  {searchResults.orders.map((o) => (
+                    <button
+                      key={o.order_id}
+                      type="button"
+                      className="adm2-btn adm2-btn-sm"
+                      style={{ width: '100%', justifyContent: 'space-between', marginBottom: 4 }}
+                      onClick={() => { setGlobalQuery(''); void openOrderModal(o.order_id); }}
+                    >
+                      <span className="adm2-mono">{o.order_id}</span>
+                      <span>{o.status}</span>
+                    </button>
+                  ))}
+                  {searchResults.customers.length === 0 && searchResults.orders.length === 0 && searchResults.templates.length === 0 && searchResults.cards.length === 0 && (
+                    <div style={{ fontSize: 12, color: '#64748b', padding: 8 }}>No matches found.</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void loadDashboardAndSettings()}>
+              <RefreshCw size={14} /> Refresh
+            </button>
+          </div>
+        </header>
+
+        <main className="adm2-content">
+          {actionError && (
+            <div className="adm2-banner adm2-banner-error">
+              <span>{actionError}</span>
+              <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => setActionError(null)}>Dismiss</button>
+            </div>
+          )}
+
+          {activeSection === 'overview' && (
+            <OverviewSection
+              data={dashboard}
+              loading={loadingDashboard}
+              range={range}
+              onRangeChange={setRange}
+              onInspectOrder={(id) => void openOrderModal(id)}
+              onNavigateSection={(sec) => setActiveSection(sec)}
+            />
+          )}
+
+          {activeSection === 'customers' && (
+            <CustomersSection
+              rows={customers}
+              pagination={customersPage}
+              loading={loadingCustomers}
+              q={customersFilter.q}
+              role={customersFilter.role}
+              pro={customersFilter.pro}
+              currentAdminId={user.id}
+              onFilterChange={(next) => setCustomersFilter((prev) => ({ ...prev, ...next }))}
+              onInspect={(id) => void openCustomerDrawer(id)}
+              onDelete={(c) => {
+                setConfirmState({
+                  title: 'Delete Customer Account',
+                  description: `Permanently delete ${c.email}? This action is audit-logged and irreversible.`,
+                  confirmLabel: 'Delete Account',
+                  danger: true,
+                  onConfirm: async () => {
+                    await apiRequest('/api/users.php?action=delete', { method: 'POST', body: { id: c.id }, auth: true });
+                    showToast(`Deleted user ${c.email}`);
+                    await loadCustomers();
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeSection === 'templates' && (
+            <TemplatesSection
+              rows={templates}
+              loading={loadingTemplates}
+              q={templatesFilter.q}
+              status={templatesFilter.status}
+              onFilterChange={(next) => setTemplatesFilter((prev) => ({ ...prev, ...next }))}
+              onEdit={(tpl) => setEditingTemplate(tpl)}
+            />
+          )}
+
+          {activeSection === 'purchases' && (
+            <PurchasesSection
+              rows={purchases}
+              pagination={purchasesPage}
+              loading={loadingPurchases}
+              q={purchasesFilter.q}
+              status={purchasesFilter.status}
+              onFilterChange={(next) => setPurchasesFilter((prev) => ({ ...prev, ...next }))}
+              onInspectOrder={(orderId) => void openOrderModal(orderId)}
+            />
+          )}
+
+          {activeSection === 'orders' && (
+            <OrdersSection
+              rows={orders}
+              pagination={ordersPage}
+              loading={loadingOrders}
+              q={ordersFilter.q}
+              status={ordersFilter.status}
+              orderType={ordersFilter.order_type}
+              onFilterChange={(next) => setOrdersFilter((prev) => ({ ...prev, ...next }))}
+              onInspectOrder={(orderId) => void openOrderModal(orderId)}
+            />
+          )}
+
+          {activeSection === 'payments' && (
+            <PaymentsSection
+              summary={paymentSummary}
+              webhooks={webhooks}
+              reconciliations={reconciliations}
+              pagination={paymentsPage}
+              loading={loadingPayments}
+              q={paymentsFilter.q}
+              onFilterChange={(next) => setPaymentsFilter((prev) => ({ ...prev, ...next }))}
+              onRetryReconciliation={(recId) => {
+                setConfirmState({
+                  title: 'Retry Razorpay Reconciliation Refund',
+                  description: `Trigger automated Razorpay refund reconciliation for ${recId}?`,
+                  confirmLabel: 'Retry Refund',
+                  onConfirm: async () => {
+                    await apiRequest('/api/admin.php?action=retry_reconciliation', { method: 'POST', body: { id: recId }, auth: true });
+                    showToast('Reconciliation retry executed');
+                    await loadPayments();
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeSection === 'subscriptions' && (
+            <SubscriptionsSection
+              plans={subPlans}
+              rows={subscriptions}
+              pagination={subsPage}
+              loading={loadingSubs}
+              q={subsFilter.q}
+              status={subsFilter.status}
+              onFilterChange={(next) => setSubsFilter((prev) => ({ ...prev, ...next }))}
+            />
+          )}
+
+          {activeSection === 'coupons' && (
+            <CouponsSection
+              coupons={coupons}
+              redemptions={couponRedemptions}
+              loading={loadingCoupons}
+              onCreate={() => setCouponModal({ open: true, coupon: null })}
+              onEdit={(c) => setCouponModal({ open: true, coupon: c })}
+              onDeactivate={(c) => {
+                setConfirmState({
+                  title: `Deactivate Coupon ${c.code}`,
+                  description: `Deactivating ${c.code} removes it from active checkout validation and site settings.`,
+                  confirmLabel: 'Deactivate',
+                  danger: true,
+                  onConfirm: async () => {
+                    await apiRequest('/api/admin.php?action=delete_coupon', { method: 'POST', body: { code: c.code }, auth: true });
+                    showToast(`Deactivated coupon ${c.code}`);
+                    await loadCoupons();
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeSection === 'reviews' && (
+            <ReviewsSection
+              reviews={reviews}
+              feedbacks={feedbacks}
+              pagination={reviewsPage}
+              loading={loadingReviews}
+              q={reviewsFilter.q}
+              status={reviewsFilter.status}
+              selectedIds={selectedReviewIds}
+              onToggleSelect={(id) =>
+                setSelectedReviewIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+              }
+              onFilterChange={(next) => setReviewsFilter((prev) => ({ ...prev, ...next }))}
+              onBulkModerate={(decision) => {
+                setConfirmState({
+                  title: `Bulk ${decision === 'delete' ? 'Delete' : 'Moderate'} Reviews`,
+                  description: decision === 'delete'
+                    ? `Permanently delete this review? (${selectedReviewIds.length} selected)`
+                    : `Apply "${decision}" to ${selectedReviewIds.length} selected review(s)?`,
+                  confirmLabel: 'Apply',
+                  danger: decision === 'delete',
+                  onConfirm: async () => {
+                    setBusyAction(`bulk_moderate_${decision}`);
+                    try {
+                      await apiRequest('/api/admin2.php?action=bulk_moderate_reviews', {
+                        method: 'POST',
+                        body: { ids: selectedReviewIds, decision },
+                        auth: true,
+                      });
+                      setSelectedReviewIds([]);
+                      showToast(`Updated reviews (${decision})`);
+                      await loadReviews();
+                    } finally {
+                      setBusyAction(null);
+                    }
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeSection === 'cards' && (
+            <CardsSection
+              rows={cards}
+              pagination={cardsPage}
+              loading={loadingCards}
+              q={cardsFilter.q}
+              status={cardsFilter.status}
+              onFilterChange={(next) => setCardsFilter((prev) => ({ ...prev, ...next }))}
+              onToggleCard={(card) => {
+                setConfirmState({
+                  title: `${card.is_active ? 'Deactivate card' : 'Reactivate card'} ${card.id}`,
+                  description: `${card.is_active ? 'Deactivating' : 'Reactivating'} this card changes recipient link availability immediately.`,
+                  confirmLabel: card.is_active ? 'Deactivate' : 'Reactivate',
+                  danger: card.is_active,
+                  onConfirm: async () => {
+                    await apiRequest('/api/admin2.php?action=toggle_card_status', {
+                      method: 'POST',
+                      body: { id: card.id, is_active: !card.is_active },
+                      auth: true,
+                    });
+                    showToast(`Card ${card.id} updated`);
+                    await loadCards();
+                  },
+                });
+              }}
+            />
+          )}
+
+          {activeSection === 'reports' && (
+            <ReportsSection
+              range={range}
+              onRangeChange={setRange}
+              onExportCsv={handleExportCsv}
+            />
+          )}
+
+          {activeSection === 'email' && (
+            <EmailAutomationCenter
+              emailLogs={emailLogs}
+              onSendManualEmail={async (payload) => {
+                await apiRequest('/api/admin.php?action=send_email', { method: 'POST', body: payload, auth: true });
+                showToast(`Email sent to ${payload.to}`);
+                await loadAuditAndSecurity();
+              }}
+              onToast={showToast}
+            />
+          )}
+
+          {activeSection === 'security' && (
+            <SecuritySection
+              security={securityStatus}
+              auditLogs={auditLogs}
+              pagination={auditPage}
+              loading={loadingSecurity}
+              q={auditFilter.q}
+              onFilterChange={(next) => setAuditFilter((prev) => ({ ...prev, ...next }))}
+            />
+          )}
+
+          {activeSection === 'settings' && (
+            <SettingsSection
+              config={config}
+              saving={savingSettings}
+              onChange={setConfig}
+              onSave={async () => {
+                setSavingSettings(true);
+                try {
+                  await apiRequest('/api/admin.php?action=save_settings', {
+                    method: 'POST',
+                    body: {
+                      announcement: config.announcement,
+                      maintenance_mode: config.maintenanceMode,
+                      pro_price_inr: config.proPriceInr,
+                      bundle_price_inr: config.bundlePriceInr,
+                      lifetime_price_inr: config.lifetimePriceInr,
+                      support_email: config.supportEmail,
+                      meta_pixel_id: config.metaPixelId,
+                      ga4_id: config.ga4Id,
+                      clarity_id: config.clarityId,
+                      coupons: config.coupons,
+                    },
+                    auth: true,
+                  });
+                  showToast('Site settings saved');
+                } finally {
+                  setSavingSettings(false);
+                }
+              }}
+            />
+          )}
+        </main>
       </div>
+
+      {customerDrawerId && (
+        <CustomerDetailDrawer
+          detail={customerDetail}
+          loading={loadingCustomerDetail}
+          currentAdminId={user.id}
+          onClose={() => setCustomerDrawerId(null)}
+          onUpdateCustomer={async (payload) => {
+            await apiRequest('/api/admin2.php?action=update_customer', { method: 'POST', body: payload, auth: true });
+            showToast('Customer updated');
+            await openCustomerDrawer(payload.id);
+            await loadCustomers();
+          }}
+        />
+      )}
+
+      {orderModalId && (
+        <OrderDetailModal
+          detail={orderDetail}
+          loading={loadingOrderDetail}
+          onClose={() => setOrderModalId(null)}
+          onRetryReconciliation={async (recId) => {
+            await apiRequest('/api/admin.php?action=retry_reconciliation', { method: 'POST', body: { id: recId }, auth: true });
+            showToast('Reconciliation retry executed');
+            await openOrderModal(orderModalId);
+          }}
+        />
+      )}
+
+      {editingTemplate && (
+        <TemplateEditorModal
+          template={editingTemplate}
+          onClose={() => setEditingTemplate(null)}
+          onSave={async (payload) => {
+            await apiRequest('/api/admin2.php?action=update_template_meta', { method: 'POST', body: payload, auth: true });
+            setEditingTemplate(null);
+            showToast(`Updated template ${payload.slug}`);
+            await loadTemplates();
+          }}
+        />
+      )}
+
+      {couponModal.open && (
+        <CouponEditorModal
+          coupon={couponModal.coupon}
+          onClose={() => setCouponModal({ open: false, coupon: null })}
+          onSave={async (payload) => {
+            if (!couponModal.coupon && coupons.some((c) => c.code.toUpperCase() === payload.code.toUpperCase())) {
+              setActionError(`Coupon ${payload.code} already exists.`);
+              setCouponModal({ open: false, coupon: null });
+              return;
+            }
+            setBusyAction('save_coupon');
+            try {
+              await apiRequest('/api/admin2.php?action=save_coupon', { method: 'POST', body: payload, auth: true });
+              setCouponModal({ open: false, coupon: null });
+              showToast(`Saved coupon ${payload.code}`);
+              await loadCoupons();
+            } finally {
+              setBusyAction(null);
+            }
+          }}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmActionModal
+          title={confirmState.title}
+          description={confirmState.description}
+          confirmLabel={confirmState.confirmLabel}
+          danger={confirmState.danger}
+          busy={confirmBusy || busyAction !== null}
+          onCancel={() => setConfirmState(null)}
+          onConfirm={async () => {
+            setConfirmBusy(true);
+            try {
+              await confirmState.onConfirm();
+              setConfirmState(null);
+            } catch (e) {
+              setActionError(e instanceof Error ? e.message : 'Action failed');
+              setConfirmState(null);
+            } finally {
+              setConfirmBusy(false);
+            }
+          }}
+        />
+      )}
+
+      {toast && (
+        <div className="adm2-toast" role="status">
+          <CheckCircle2 size={16} color="#34d399" />
+          <span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 };
