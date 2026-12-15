@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -343,6 +343,65 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
                 $clean[$legacyKey] = $val;
             }
         }
+    }
+
+    if ($tplKey === 'starlight') {
+        $rawSl = is_array($data['starlight'] ?? null) ? $data['starlight'] : [];
+        $cake = (string)($rawSl['cake'] ?? 'strawberry-blush');
+        if (!in_array($cake, ['midnight-chocolate', 'strawberry-blush', 'vanilla-gold'], true)) {
+            $cake = 'strawberry-blush';
+        }
+        $age = null;
+        if (isset($rawSl['age']) && $rawSl['age'] !== '' && $rawSl['age'] !== null) {
+            $ageInt = (int)$rawSl['age'];
+            if ($ageInt < 1 || $ageInt > 120) {
+                $onError(400, 'Age must be between 1 and 120', 'invalid_starlight_age');
+            }
+            $age = $ageInt;
+        }
+        $rawBalloons = is_array($rawSl['balloons'] ?? null) ? $rawSl['balloons'] : [];
+        if (count($rawBalloons) !== 5) {
+            $onError(400, 'Starlight requires exactly 5 balloon affirmations', 'invalid_starlight_balloons');
+        }
+        $safeBalloons = [];
+        foreach ($rawBalloons as $b) {
+            $msg = sanitizeStringInput($b, 50);
+            if (mb_strlen($msg, 'UTF-8') < 2) {
+                $onError(400, 'Each balloon affirmation must be 2–50 characters', 'invalid_starlight_balloons');
+            }
+            $safeBalloons[] = $msg;
+        }
+        $letter = sanitizeStringInput($rawSl['letter'] ?? ($data['m'] ?? ''), 500);
+        if (mb_strlen($letter, 'UTF-8') < 10) {
+            $onError(400, 'Starlight letter must be 10–500 characters', 'invalid_starlight_letter');
+        }
+        $rawPhotos = is_array($rawSl['photos'] ?? null) ? $rawSl['photos'] : [];
+        if (count($rawPhotos) > 5) {
+            $onError(400, 'Maximum 5 Starlight photos allowed', 'invalid_starlight_photos');
+        }
+        $safePhotos = [];
+        foreach ($rawPhotos as $ph) {
+            if (!is_array($ph)) {
+                continue;
+            }
+            $url = trim((string)($ph['url'] ?? ''));
+            $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $url) === 1;
+            if (!$isServerMedia && !isSafeImageDataUrl($url)) {
+                $onError(400, 'Invalid Starlight photo URL', 'invalid_starlight_photos');
+            }
+            $safePhotos[] = [
+                'url' => $url,
+                'caption' => sanitizeStringInput($ph['caption'] ?? '', 60),
+            ];
+        }
+        $clean['m'] = mb_substr($letter, 0, 400, 'UTF-8');
+        $clean['starlight'] = [
+            'age' => $age,
+            'cake' => $cake,
+            'balloons' => $safeBalloons,
+            'photos' => $safePhotos,
+            'letter' => $letter,
+        ];
     }
 
     return $clean;
