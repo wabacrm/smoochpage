@@ -2,6 +2,8 @@ import React, { useRef, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
+  ArrowLeft,
+  ArrowRight,
   Check,
   Copy,
   Eye,
@@ -11,6 +13,9 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import { triggerNavigationPulse } from '../../components/RouteProgressBar';
+import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
@@ -52,7 +57,9 @@ export const MohitCreatePage: React.FC = () => {
   const navigate = useNavigate();
   const { products } = useCatalog();
   const product = getMohitProduct(slug, products);
+  const ready = usePageReady(180, product.slug);
   const tpl = getTemplateByKey(product.templateKey);
+  const [draftIframeLoaded, setDraftIframeLoaded] = useState(false);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [lang, setLang] = useState<LanguageMode>('hinglish');
@@ -250,6 +257,8 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
+  if (!ready) return <PageSkeleton variant="create" />;
+
   if (!user) {
     return (
       <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
@@ -259,9 +268,10 @@ export const MohitCreatePage: React.FC = () => {
           <button
             type="button"
             className="m-auth-cta"
-            onClick={() =>
-              navigate(authPath({ mode: 'start', next: createPath(product.slug), back: templatePath(product.slug) }))
-            }
+            onClick={() => {
+              triggerNavigationPulse();
+              navigate(authPath({ mode: 'start', next: createPath(product.slug), back: templatePath(product.slug) }));
+            }}
           >
             Continue to Sign in →
           </button>
@@ -277,21 +287,36 @@ export const MohitCreatePage: React.FC = () => {
   }
 
   return (
-    <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', paddingBottom: 88 }}>
-      {/* Refined Top Stepper Header */}
+    <div className="mohit-root m-create-root">
+      {/* Sticky Responsive Top Stepper Header */}
       <header className="m-create-header">
-        <Link to={templatePath(product.slug)} className="m-brand-icon" style={{ textDecoration: 'none' }}>
-          sp.
-        </Link>
+        <div className="m-create-header-left">
+          <Link
+            to={templatePath(product.slug)}
+            className="m-create-back-btn"
+            aria-label={`Back to ${product.title}`}
+            onClick={() => triggerNavigationPulse()}
+          >
+            <ArrowLeft size={16} />
+          </Link>
+          <Link to={templatePath(product.slug)} className="m-brand-icon" style={{ textDecoration: 'none', flexShrink: 0 }}>
+            sp.
+          </Link>
+        </div>
 
-        <div className="m-circ-stepper">
+        <div className="m-circ-stepper" role="navigation" aria-label="Creation steps">
           {[1, 2, 3].map((n, idx) => (
             <React.Fragment key={n}>
               <button
                 type="button"
                 className={`m-circ-node ${step === n ? 'active' : step > n ? 'done' : ''}`}
+                aria-current={step === n ? 'step' : undefined}
+                aria-label={`Step ${n}`}
                 onClick={() => {
-                  if (n <= step || (n === 2 && (toName || fromName))) setStep(n as 1 | 2 | 3);
+                  if (n <= step || (n === 2 && (toName || fromName))) {
+                    if (n === 2) setDraftIframeLoaded(false);
+                    setStep(n as 1 | 2 | 3);
+                  }
                 }}
               >
                 {step > n ? '✓' : n}
@@ -306,7 +331,7 @@ export const MohitCreatePage: React.FC = () => {
         </span>
       </header>
 
-      <main style={{ maxWidth: 540, margin: '0 auto', padding: '22px 16px' }}>
+      <main className="m-create-main">
         {/* STEP 1: THE GIFT FORM */}
         {step === 1 && (
           <>
@@ -400,7 +425,7 @@ export const MohitCreatePage: React.FC = () => {
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                 />
-                <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+                <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
                   <button type="button" className="m-outline-pill" style={{ height: 28, padding: '0 10px', fontSize: 11 }} onClick={() => setLang(lang === 'hinglish' ? 'english' : 'hinglish')}>
                     Mode: {lang === 'hinglish' ? 'Hinglish' : 'English'}
                   </button>
@@ -432,11 +457,15 @@ export const MohitCreatePage: React.FC = () => {
             <div className="m-draft-pill">
               🎁 Draft Preview · Link ready · Share to publish live
             </div>
-            <div className="m-device-frame" style={{ maxWidth: 350, height: 560, marginTop: 14, background: '#fff' }}>
+            <div className="m-device-frame" style={{ width: '100%', maxWidth: 350, height: 540, marginTop: 14, background: '#fff', position: 'relative' }}>
+              {!draftIframeLoaded && (
+                <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
+              )}
               <iframe
                 key={livePreviewUrl}
                 src={livePreviewUrl}
                 title="Draft Gift Preview"
+                onLoad={() => setDraftIframeLoaded(true)}
                 style={{ width: '100%', height: '100%', border: 'none' }}
               />
             </div>
@@ -502,7 +531,7 @@ export const MohitCreatePage: React.FC = () => {
               <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '0 0 10px' }}>
                 Send the link straight to their inbox — no app needed.
               </p>
-              <form onSubmit={handleSendEmail} style={{ display: 'flex', gap: 8 }}>
+              <form onSubmit={handleSendEmail} className="m-step3-email-form">
                 <input
                   type="email"
                   required
@@ -554,7 +583,7 @@ export const MohitCreatePage: React.FC = () => {
             </div>
 
             {/* Support / Coffee Card */}
-            <div className="m-gift-card-box" style={{ background: 'linear-gradient(135deg, #FFF9F7, #FFF0F3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+            <div className="m-gift-card-box m-coffee-card" style={{ background: 'linear-gradient(135deg, #FFF9F7, #FFF0F3)' }}>
               <div>
                 <strong style={{ fontSize: 16 }}>Buy the developer a coffee? ☕</strong>
                 <p style={{ fontSize: 12, color: 'var(--m-mute)', margin: '4px 0 0' }}>
@@ -569,89 +598,82 @@ export const MohitCreatePage: React.FC = () => {
         )}
       </main>
 
-      {/* Sticky Bottom Action Bar (Steps 1 & 2) */}
-      {step === 1 && (uploadError || stepError) && (
-        <div
-          role="alert"
-          style={{
-            position: 'fixed',
-            bottom: 78,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: '#FEF2F2',
-            color: '#B91C1C',
-            border: '1px solid #FECACA',
-            borderRadius: 12,
-            padding: '8px 14px',
-            fontSize: 12.5,
-            fontWeight: 600,
-            zIndex: 50,
-            maxWidth: 460,
-            width: 'calc(100% - 32px)',
-            textAlign: 'center',
-          }}
-        >
-          {uploadError || stepError}
-        </div>
-      )}
-
+      {/* Sticky Bottom Action Bar (Steps 1 & 2) with inline non-overlapping errors */}
       {step === 1 && (
         <div className="m-create-bottom-bar">
-          <button
-            type="button"
-            className="m-crimson-btn"
-            style={{ width: '100%', maxWidth: 500 }}
-            disabled={uploadingPct !== null}
-            onClick={() => {
-              if (!toName.trim()) {
-                setStepError('Please enter their name before previewing.');
-                return;
-              }
-              setStepError(null);
-              setStep(2);
-            }}
-          >
-            {uploadingPct !== null ? 'Uploading media...' : 'Save & preview →'}
-          </button>
-        </div>
-      )}
-
-      {step === 2 && publishError && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 78,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: '#FEF2F2',
-            color: '#B91C1C',
-            border: '1px solid #FECACA',
-            borderRadius: 12,
-            padding: '8px 14px',
-            fontSize: 12.5,
-            fontWeight: 600,
-            zIndex: 50,
-            maxWidth: 460,
-            width: 'calc(100% - 32px)',
-            textAlign: 'center',
-          }}
-        >
-          {publishError}
+          {(uploadError || stepError) && (
+            <div role="alert" className="m-create-error-inline">
+              {uploadError || stepError}
+            </div>
+          )}
+          <div className="m-create-bar-actions">
+            <button
+              type="button"
+              className="m-crimson-btn"
+              style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+              disabled={uploadingPct !== null}
+              onClick={() => {
+                if (!toName.trim()) {
+                  setStepError('Please enter their name before previewing.');
+                  return;
+                }
+                setStepError(null);
+                setDraftIframeLoaded(false);
+                setStep(2);
+              }}
+            >
+              {uploadingPct !== null ? (
+                <>
+                  <span className="m-btn-spinner" aria-hidden="true" />
+                  <span>Uploading media…</span>
+                </>
+              ) : (
+                <>
+                  <span>Save &amp; preview</span>
+                  <ArrowRight size={15} />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
       {step === 2 && (
-        <div className="m-create-bottom-bar" style={{ justifyContent: 'space-between' }}>
-          <button type="button" className="m-outline-pill" onClick={() => setStep(1)}>
-            ← Edit
-          </button>
-          <button type="button" className="m-crimson-btn" style={{ flex: 'none', padding: '0 24px' }} onClick={handleSharePublish} disabled={publishing}>
-            {publishing
-              ? 'Publishing...'
-              : hasPublishEntitlement
-              ? 'Share this →'
-              : `Unlock & Share (₹${product.price}) →`}
-          </button>
+        <div className="m-create-bottom-bar">
+          {publishError && (
+            <div role="alert" className="m-create-error-inline">
+              {publishError}
+            </div>
+          )}
+          <div className="m-create-bar-actions" style={{ justifyContent: 'space-between' }}>
+            <button type="button" className="m-outline-pill" style={{ flexShrink: 0 }} onClick={() => setStep(1)}>
+              ← Edit
+            </button>
+            <button
+              type="button"
+              className="m-crimson-btn"
+              style={{ flex: 1, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6, padding: '0 18px' }}
+              onClick={handleSharePublish}
+              disabled={publishing}
+            >
+              {publishing ? (
+                <>
+                  <span className="m-btn-spinner" aria-hidden="true" />
+                  <span>Publishing…</span>
+                </>
+              ) : hasPublishEntitlement ? (
+                <>
+                  <span>Share this</span>
+                  <ArrowRight size={15} />
+                </>
+              ) : (
+                <>
+                  <span>Unlock &amp; Share (₹{product.price})</span>
+                  <ArrowRight size={15} />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
