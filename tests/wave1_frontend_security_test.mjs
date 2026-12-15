@@ -468,7 +468,7 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     membook: 59,
     dinner: 69,
     loveos: 149,
-    starlight: 99,
+    starlight: 0,
   };
   assert.equal(MOHIT_PRODUCTS.length, 12);
   for (const p of MOHIT_PRODUCTS) {

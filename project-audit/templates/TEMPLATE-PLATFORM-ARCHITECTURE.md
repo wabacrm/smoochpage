@@ -15,9 +15,14 @@
 ## 3. Media Upload & Security (`public/api/media.php`, `public/uploads/.htaccess`)
 - Authenticated (`requireFirebaseUser`), `finfo` MIME verification (`image/jpeg`, `image/png`, `image/webp`), <= 5 MB, GD re-encoding (EXIF/GPS stripped, WebP when supported), randomized filename, user-scoped deletion, `.htaccess` blocking script execution.
 
-## 4. Admin Configuration Process
-- Commercial fields (`title`, `tagline`, `price_inr`, `is_active`, `sort_order`, `badge`) are managed in Admin Panel 2.0 → Templates (`public/api/admin2.php` + `public/api/lib/catalog.php`).
+## 4. Admin Configuration & Fail-Closed Pricing
+- Commercial fields (`title`, `tagline`, `price_inr`, `is_active`, `sort_order`, `badge`, `coming_soon`) are managed in Admin Panel 2.0 → Templates (`public/api/admin2.php` + `public/api/lib/catalog.php`).
+- **Fail-Closed Default:** `birthday-starlight-keepsake` defaults to `price_inr = 0, is_active = 0, coming_soon = 1` in `catalog.php` and `STAGING-STARLIGHT-MIGRATION.sql` so checkout (`400 template_unavailable`) and free publishing (`card.php`) are blocked until an admin sets the selling price and activates it.
 - Creative code, animations, and scenes live strictly in the repository.
+
+## 4b. Staging SQL & Browser QA Evidence
+- **Staging SQL:** [STAGING-STARLIGHT-MIGRATION.sql](./STAGING-STARLIGHT-MIGRATION.sql), [STAGING-STARLIGHT-ROLLBACK.sql](./STAGING-STARLIGHT-ROLLBACK.sql), [STAGING-STARLIGHT-DEPLOYMENT.md](./STAGING-STARLIGHT-DEPLOYMENT.md).
+- **Browser QA (1280×800 & 375×812):** Verified all 5 builder steps, photo upload (`Scene 1/8` → `Scene 1/9`), Cupid bow gate, Cake wish, 5-balloon unlock gate (`0/5`–`4/5` locked, `5/5` unlocked), Scene 6 photo gallery, Wax-seal reveal, Scene 8 video fallback, Scene 9 Replay reset, and zero console/overflow errors.
 
 ## 5. Future-Template Agent Checklist
 1. Create `src/templates/<slug>/manifest.ts`, `<Slug>Builder.tsx`, `<Slug>Experience.tsx`.
