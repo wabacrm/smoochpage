@@ -5,6 +5,7 @@ require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/coupons.php';
+require_once __DIR__ . '/email_engine.php';
 
 class PaymentException extends RuntimeException {
     public int $httpStatus;
@@ -715,6 +716,45 @@ function fulfillPaidOrder(
             $pdo->commit();
         }
 
+        emailEngineCancelAbandonedCart($pdo, $orderId);
+        $uEmail = (string)($order['user_email'] ?? '');
+        $uName = 'Creator';
+        $uStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? LIMIT 1');
+        $uStmt->execute([$userId]);
+        if ($uRow = $uStmt->fetch()) {
+            $uName = (string)($uRow['name'] ?? 'Creator');
+            if ($uEmail === '') {
+                $uEmail = (string)($uRow['email'] ?? '');
+            }
+        }
+        $amountLabel = '₹' . number_format(((int)($order['amount_paise'] ?? 0)) / 100, 2);
+        $itemLabel = (string)($order['template_slug'] ?: $plan);
+        emailEngineDispatchEvent($pdo, 'payment.succeeded', $orderId, [
+            'user_id' => $userId,
+            'email' => $uEmail,
+            'name' => $uName,
+            'order_id' => $orderId,
+            'vars' => [
+                'order_id' => $orderId,
+                'payment_id' => $paymentId,
+                'order_amount' => $amountLabel,
+                'template_name' => $itemLabel,
+            ],
+        ]);
+        if ((string)($order['order_type'] ?? '') === 'subscription') {
+            emailEngineDispatchEvent($pdo, 'subscription.activated', $orderId, [
+                'user_id' => $userId,
+                'email' => $uEmail,
+                'name' => $uName,
+                'order_id' => $orderId,
+                'vars' => [
+                    'order_id' => $orderId,
+                    'subscription_plan' => (string)($order['subscription_plan_code'] ?: $plan),
+                    'expiry_date' => gmdate('d M Y', $now + 30 * 86400),
+                ],
+            ]);
+        }
+
         return [
             'already_fulfilled' => false,
             'order_id' => $orderId,
@@ -825,6 +865,18 @@ function persistOrderWithReservation(
         }
 
         $pdo->commit();
+
+        emailEngineDispatchEvent($pdo, 'cart.abandoned', $orderId, [
+            'user_id' => $userId,
+            'email' => $userEmail,
+            'name' => 'Creator',
+            'order_id' => $orderId,
+            'vars' => [
+                'order_id' => $orderId,
+                'order_amount' => '₹' . number_format($amountPaise / 100, 2),
+                'template_name' => (string)($resolvedSlug ?: $pricing['plan']),
+            ],
+        ]);
     } catch (PaymentException $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -1648,6 +1700,24 @@ function reconcileRefundedPayment(
 
         if ($startedTx) {
             $pdo->commit();
+        }
+
+        if (!$alreadyRefunded) {
+            emailEngineCancelAbandonedCart($pdo, $orderId);
+            $uStmt = $pdo->prepare('SELECT name, email FROM users WHERE id = ? LIMIT 1');
+            $uStmt->execute([$userId]);
+            $uRow = $uStmt->fetch() ?: [];
+            $rfEmail = (string)($ord['user_email'] ?: ($uRow['email'] ?? ''));
+            emailEngineDispatchEvent($pdo, 'refund.completed', $orderId, [
+                'user_id' => $userId,
+                'email' => $rfEmail,
+                'name' => (string)($uRow['name'] ?? 'Creator'),
+                'order_id' => $orderId,
+                'vars' => [
+                    'order_id' => $orderId,
+                    'order_amount' => '₹' . number_format(((int)($refundAmountPaise ?? $ord['amount_paise'] ?? 0)) / 100, 2),
+                ],
+            ]);
         }
 
         return [
