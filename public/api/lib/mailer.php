@@ -52,6 +52,12 @@ function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): arra
     )->execute([$logId, $userId, strtolower((string)$to), $subject, $templateType, 'queued', $now]);
 
     $cfg = $smtpOverride ?? loadAppConfig();
+    if (!empty($cfg['email_dry_run'])) {
+        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
+            ->execute(['sent', 'dry_run_mode: no SMTP dispatched', $logId]);
+        return ['ok' => true, 'log_id' => $logId, 'dry_run' => true];
+    }
+
     $host = trim((string)($cfg['smtp_host'] ?? ''));
     $port = (int)($cfg['smtp_port'] ?? 465);
     $user = trim((string)($cfg['smtp_user'] ?? ''));
