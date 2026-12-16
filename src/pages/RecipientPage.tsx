@@ -45,7 +45,7 @@ interface RecipientPageProps {
 
 const VALID_TEMPLATE_KEYS = new Set<string>([
   'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle',
 ]);
 
 /**
@@ -220,6 +220,7 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
       case 'starlight':
       case 'boardexam':
       case 'openwhen':
+      case 'photopuzzle':
         return <BdayGame {...props} />;
     }
   };
@@ -255,8 +256,42 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   }
 
   const registeredTemplate =
-    !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen) ? getRegisteredTemplate(payload.k) : null;
+    !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'photopuzzle' && payload.photopuzzle) {
+      const pp = payload.photopuzzle;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: pp.theme,
+              gridSize: pp.gridSize,
+              photoUrl: pp.photoUrl,
+              placeDate: pp.placeDate,
+              introLine: pp.introLine,
+              storyNote: pp.storyNote,
+              question: pp.question,
+              yesLabel: pp.yesLabel,
+              noLabel: pp.noLabel,
+              finalReply: pp.finalReply,
+              musicTrack: pp.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Photo Puzzle`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'openwhen' && payload.openwhen) {
       const ow = payload.openwhen;
       return (

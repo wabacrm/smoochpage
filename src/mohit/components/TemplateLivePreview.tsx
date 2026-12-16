@@ -5,6 +5,7 @@ import { getRegisteredTemplate } from '../../templates/registry';
 import { BOARDEXAM_DEFAULT_DATA } from '../../templates/boardexam/manifest';
 import { STARLIGHT_DEFAULT_DATA } from '../../templates/starlight/manifest';
 import { OPENWHEN_DEFAULT_DATA } from '../../templates/openwhen/manifest';
+import { PHOTOPUZZLE_DEFAULT_DATA } from '../../templates/photopuzzle/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -24,6 +25,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   boardexam: BOARDEXAM_DEFAULT_DATA as unknown as Record<string, unknown>,
   starlight: STARLIGHT_DEFAULT_DATA as unknown as Record<string, unknown>,
   openwhen: OPENWHEN_DEFAULT_DATA as unknown as Record<string, unknown>,
+  photopuzzle: PHOTOPUZZLE_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {

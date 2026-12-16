@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -563,6 +563,55 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'closingNote' => $closingNote,
             'musicTrack' => $musicTrack,
             'letters' => $safeLetters,
+        ];
+    }
+
+    if ($tplKey === 'photopuzzle') {
+        $rawPp = is_array($data['photopuzzle'] ?? null) ? $data['photopuzzle'] : [];
+        $allowedThemes = ['indigo', 'rose', 'mint', 'noir', 'marigold', 'lagoon', 'paper'];
+        $ppTheme = (string)($rawPp['theme'] ?? 'indigo');
+        if (!in_array($ppTheme, $allowedThemes, true)) {
+            $ppTheme = 'indigo';
+        }
+        $gridSize = (int)($rawPp['gridSize'] ?? 9);
+        if (!in_array($gridSize, [9, 16, 25], true)) {
+            $gridSize = 9;
+        }
+        $photoUrl = trim((string)($rawPp['photoUrl'] ?? ''));
+        if ($photoUrl !== '') {
+            $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $photoUrl) === 1;
+            if (!$isServerMedia && !isSafeImageDataUrl($photoUrl)) {
+                $onError(400, 'Invalid Photo Puzzle image URL', 'invalid_photopuzzle_photo');
+            }
+        }
+        $placeDate = sanitizeStringInput($rawPp['placeDate'] ?? 'Marine Drive · Golden Hour', 80);
+        $introLine = sanitizeStringInput($rawPp['introLine'] ?? 'Somebody took this memory apart before you could see it.', 160);
+        $storyNote = sanitizeStringInput($rawPp['storyNote'] ?? 'Some moments are too special to show all at once.', 600);
+        if (mb_strlen($storyNote, 'UTF-8') < 5) {
+            $onError(400, 'Memory story must be at least 5 characters', 'invalid_photopuzzle_story');
+        }
+        $question = sanitizeStringInput($rawPp['question'] ?? 'Will you make a hundred more memories like this with me?', 160);
+        $yesLabel = sanitizeStringInput($rawPp['yesLabel'] ?? 'Yes, always!', 40);
+        $noLabel = sanitizeStringInput($rawPp['noLabel'] ?? 'Ask me again', 40);
+        $finalReply = sanitizeStringInput($rawPp['finalReply'] ?? 'Best answer ever. Saving this moment forever.', 160);
+        $allowedTracks = ['dreamy-chime', 'warm-piano', 'silent'];
+        $musicTrack = (string)($rawPp['musicTrack'] ?? 'dreamy-chime');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'dreamy-chime';
+        }
+        $clean['m'] = mb_substr($storyNote, 0, 400, 'UTF-8');
+        $clean['photopuzzle'] = [
+            'theme' => $ppTheme,
+            'gridSize' => $gridSize,
+            'photoUrl' => $photoUrl,
+            'placeDate' => $placeDate,
+            'introLine' => $introLine,
+            'storyNote' => $storyNote,
+            'question' => $question,
+            'yesLabel' => $yesLabel !== '' ? $yesLabel : 'Yes!',
+            'noLabel' => $noLabel !== '' ? $noLabel : 'Wait...',
+            'finalReply' => $finalReply,
+            'musicTrack' => $musicTrack,
         ];
     }
 

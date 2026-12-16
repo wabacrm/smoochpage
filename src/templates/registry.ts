@@ -4,6 +4,7 @@ import type { TemplateExperienceProps, TemplateManifest, TemplateRegistryEntry }
 import { STARLIGHT_MANIFEST } from './starlight/manifest';
 import { BOARDEXAM_MANIFEST } from './boardexam/manifest';
 import { OPENWHEN_MANIFEST } from './openwhen/manifest';
+import { PHOTOPUZZLE_MANIFEST } from './photopuzzle/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -90,6 +91,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./openwhen/OpenWhenExperience').then((m) => ({
       default: m.OpenWhenExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: PHOTOPUZZLE_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./photopuzzle/PhotoPuzzleBuilder').then((m) => ({ default: m.PhotoPuzzleBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./photopuzzle/PhotoPuzzleExperience').then((m) => ({
+      default: m.PhotoPuzzleExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

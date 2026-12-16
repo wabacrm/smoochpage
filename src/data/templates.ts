@@ -522,6 +522,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['A sealed letter for every mood — open each one when you need it.'],
     },
   },
+  {
+    key: 'photopuzzle',
+    category: 'celebration',
+    accent: '#6366F1',
+    badge: '🧩',
+    title: {
+      hinglish: 'Photo Puzzle',
+      english: 'Photo Puzzle',
+    },
+    subtitle: {
+      hinglish: 'Solve the photo to unlock the story',
+      english: 'Solve the photo to unlock the story',
+    },
+    envelopeTitle: {
+      hinglish: 'Ek Hidden Photo Puzzle 🧩✨',
+      english: 'A Hidden Photo Puzzle 🧩✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne ek memory puzzle banaya hai — solve karke dekho.',
+      english: 'hid a special memory behind a puzzle for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek Photo Puzzle banaya hai 🧩💖👇',
+      english: 'I hid a photo memory behind a puzzle for you 🧩💖👇',
+    },
+    presets: {
+      hinglish: ['Is photo ko solve karo aur dekho peeche kya likha hai!'],
+      english: ['Piece the memory together to unlock the story behind it.'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

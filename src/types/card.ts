@@ -12,7 +12,8 @@ export type TemplateKey =
   | 'dinner'
   | 'starlight'
   | 'boardexam'
-  | 'openwhen';
+  | 'openwhen'
+  | 'photopuzzle';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -157,6 +158,20 @@ export interface CardPayload {
       body: string;
       unlockDate?: string;
     }[];
+  };
+  /** TPL-010 Photo Puzzle structured payload */
+  photopuzzle?: {
+    theme: 'indigo' | 'rose' | 'mint' | 'noir' | 'marigold' | 'lagoon' | 'paper';
+    gridSize: 9 | 16 | 25;
+    photoUrl: string;
+    placeDate: string;
+    introLine: string;
+    storyNote: string;
+    question: string;
+    yesLabel: string;
+    noLabel: string;
+    finalReply: string;
+    musicTrack: 'dreamy-chime' | 'warm-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

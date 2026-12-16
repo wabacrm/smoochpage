@@ -513,6 +513,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'photo-puzzle',
+    templateKey: 'photopuzzle',
+    title: 'Photo Puzzle',
+    category: 'romance',
+    categoryLabel: 'Memory Game · Interactive',
+    tagline:
+      'Hide a cherished photo, memory story, and personal question behind a playable 9/16/25-piece puzzle they have to solve first.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Puzzle Reveal',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #1E1B4B 0%, #4C1D95 100%)',
+    accent: '#6366F1',
+    emoji: '🧩',
+    bestFor: ['Partner', 'Best Friend', 'Anniversary', 'Surprise'],
+    highlights: [
+      'Tilted Polaroid cover & 7 colour themes (Indigo, Rose, Mint & more)',
+      'Playable 9, 16, or 25-piece photo puzzle with Peek & Hint helpers',
+      'Unlocks hidden memory story & interactive personal question',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';
