@@ -16,6 +16,7 @@ import { SUPPOSEDTOBEHERE_MANIFEST } from './supposedtobehere/manifest';
 import { MAKEYOUROWN_MANIFEST } from './makeyourown/manifest';
 import { OURSONG_MANIFEST } from './oursong/manifest';
 import { NIGHTOFLIGHTS_MANIFEST } from './nightoflights/manifest';
+import { DILSEBOOK_MANIFEST } from './dilsebook/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -246,6 +247,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./nightoflights/NightOfLightsExperience').then((m) => ({
       default: m.NightOfLightsExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: DILSEBOOK_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./dilsebook/DilSeBookBuilder').then((m) => ({ default: m.DilSeBookBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./dilsebook/DilSeBookExperience').then((m) => ({
+      default: m.DilSeBookExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

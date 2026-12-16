@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1199,6 +1199,50 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'greetingLine' => $greetingLine,
             'favoriteMithai' => $favoriteMithai,
             'letterBody' => $letterBody,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'dilsebook') {
+        $rawDsb = is_array($data['dilsebook'] ?? null) ? $data['dilsebook'] : [];
+        $allowedThemes = ['crimson', 'royal', 'marigold'];
+        $dsbTheme = (string)($rawDsb['theme'] ?? 'crimson');
+        if (!in_array($dsbTheme, $allowedThemes, true)) $dsbTheme = 'crimson';
+        $originCity = sanitizeStringInput($rawDsb['originCity'] ?? 'Jaipur', 40);
+        $headline = sanitizeStringInput($rawDsb['headline'] ?? 'Two Strangers Share One Umbrella, Still Talking Years Later', 140);
+        $dedicationNote = sanitizeStringInput($rawDsb['dedicationNote'] ?? 'Every page is a reminder of us.', 600);
+        if (mb_strlen($dedicationNote, 'UTF-8') < 5) {
+            $onError(400, 'Dedication note must be at least 5 characters', 'invalid_dilsebook_dedication');
+        }
+        $rawSongs = is_array($rawDsb['songs'] ?? null) ? $rawDsb['songs'] : [];
+        $songs = [];
+        foreach (array_slice($rawSongs, 0, 5) as $s) {
+            $sv = sanitizeStringInput($s, 100);
+            if ($sv !== '') $songs[] = $sv;
+        }
+        if (count($songs) === 0) {
+            $songs = ['Tum Se Hi — 2 AM Drive Mix'];
+        }
+        $rawChats = is_array($rawDsb['chats'] ?? null) ? $rawDsb['chats'] : [];
+        $chats = [];
+        foreach (array_slice($rawChats, 0, 5) as $c) {
+            $cv = sanitizeStringInput($c, 160);
+            if ($cv !== '') $chats[] = $cv;
+        }
+        if (count($chats) === 0) {
+            $chats = ['02:14 AM: Still awake thinking of you.'];
+        }
+        $allowedTracks = ['vintage-vinyl', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawDsb['musicTrack'] ?? 'vintage-vinyl');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'vintage-vinyl';
+        $clean['m'] = mb_substr($dedicationNote, 0, 400, 'UTF-8');
+        $clean['dilsebook'] = [
+            'theme' => $dsbTheme,
+            'originCity' => $originCity !== '' ? $originCity : 'Jaipur',
+            'headline' => $headline !== '' ? $headline : 'A Love Story in 12 Pages',
+            'songs' => $songs,
+            'chats' => $chats,
+            'dedicationNote' => $dedicationNote,
             'musicTrack' => $musicTrack,
         ];
     }

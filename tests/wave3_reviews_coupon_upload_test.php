@@ -140,7 +140,7 @@ foreach ($defaults as $d) {
         $hasSeeded = true;
     }
 }
-check(!$hasSeeded && count($defaults) === 26, 'Canonical catalog defaults contain 26 templates with zero seeded ratings/reviews/likes');
+check(!$hasSeeded && count($defaults) === 27, 'Canonical catalog defaults contain 27 templates with zero seeded ratings/reviews/likes');
 
 // 2. Zero reviews -> seeded MySQL columns MUST be ignored
 $list0 = listPublicTemplates($pdo)['templates'];

@@ -861,6 +861,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'dil-se-book-vol-1',
+    templateKey: 'dilsebook',
+    title: 'Dil Se Book (Vol. 1)',
+    category: 'romance',
+    categoryLabel: 'Love · Editorial Magazine',
+    tagline:
+      'A 12-page vintage Indian editorial magazine starring your favourite person — with Love Passport, Train Ticket, Newspaper, Mixtape, 2 AM Chats, Kundli & Love Bill.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Editorial Zine',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #7A1424 0%, #E7B94B 100%)',
+    accent: '#7A1424',
+    emoji: '📖',
+    bestFor: ['Partner', 'Anniversary', 'Long Distance', 'Valentine'],
+    highlights: [
+      'Crimson starburst Vol. 1 cover starring your recipient',
+      'Interactive Love Passport, Dil Se Express Ticket & Newspaper Chronicle',
+      'Side-A Mixtape, 2 AM Chats, 36/36 Kundli & Love Bill finale',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

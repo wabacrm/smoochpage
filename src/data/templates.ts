@@ -882,6 +882,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Light the diyas, pick your mithai & light up the night sky!'],
     },
   },
+  {
+    key: 'dilsebook',
+    category: 'romance',
+    accent: '#7A1424',
+    badge: '📖',
+    title: {
+      hinglish: 'Dil Se Book (Vol. 1)',
+      english: 'Dil Se Book (Vol. 1)',
+    },
+    subtitle: {
+      hinglish: '12-page vintage magazine starring your love',
+      english: '12-page vintage magazine starring your love',
+    },
+    envelopeTitle: {
+      hinglish: 'Dil Se Book · Vol. 1 📖❤️',
+      english: 'Dil Se Book · Vol. 1 📖❤️',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek 12-page vintage love magazine print kiya hai.',
+      english: 'published a 12-page vintage editorial magazine starring you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye Dil Se Book (Vol. 1) banayi hai 📖❤️👇',
+      english: 'I published a 12-page Dil Se Book magazine starring you 📖❤️👇',
+    },
+    presets: {
+      hinglish: ['Har page palto — Passport, Ticket, Mixtape aur Love Bill sab hai!'],
+      english: ['Flip through every spread — Passport, Train Ticket, Mixtape & Love Bill!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

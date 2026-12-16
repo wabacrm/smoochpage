@@ -24,7 +24,8 @@ export type TemplateKey =
   | 'supposedtobehere'
   | 'makeyourown'
   | 'oursong'
-  | 'nightoflights';
+  | 'nightoflights'
+  | 'dilsebook';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -310,6 +311,16 @@ export interface CardPayload {
     favoriteMithai: string;
     letterBody: string;
     musicTrack: 'festive-sitar' | 'soft-piano' | 'silent';
+  };
+  /** TPL-019 Dil Se Book (Vol. 1) structured payload */
+  dilsebook?: {
+    theme: 'crimson' | 'royal' | 'marigold';
+    originCity: string;
+    headline: string;
+    songs: string[];
+    chats: string[];
+    dedicationNote: string;
+    musicTrack: 'vintage-vinyl' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

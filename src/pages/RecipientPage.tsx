@@ -256,8 +256,38 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   }
 
   const registeredTemplate =
-    !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
+    !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'dilsebook' && payload.dilsebook) {
+      const dsb = payload.dilsebook;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: dsb.theme,
+              originCity: dsb.originCity,
+              headline: dsb.headline,
+              songs: dsb.songs,
+              chats: dsb.chats,
+              dedicationNote: dsb.dedicationNote,
+              musicTrack: dsb.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Dil Se Book (Vol. 1)`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'nightoflights' && payload.nightoflights) {
       const nol = payload.nightoflights;
       return (
