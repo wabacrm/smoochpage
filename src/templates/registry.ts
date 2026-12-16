@@ -20,6 +20,7 @@ import { DILSEBOOK_MANIFEST } from './dilsebook/manifest';
 import { MUSEUM3D_MANIFEST } from './museum3d/manifest';
 import { CHRISTMAS3D_MANIFEST } from './christmas3d/manifest';
 import { DREAMYBDAY_MANIFEST } from './dreamybday/manifest';
+import { ALBUM3D_MANIFEST } from './album3d/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -298,6 +299,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./dreamybday/DreamyBdayExperience').then((m) => ({
       default: m.DreamyBdayExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: ALBUM3D_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./album3d/Album3DBuilder').then((m) => ({ default: m.Album3DBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./album3d/Album3DExperience').then((m) => ({
+      default: m.Album3DExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

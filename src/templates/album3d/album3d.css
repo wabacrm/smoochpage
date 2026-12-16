@@ -1,0 +1,53 @@
+.a3d-root {
+  min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+  font-family: 'Georgia', serif;
+}
+
+.a3d-hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  font-family: system-ui, -apple-system, sans-serif;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.a3d-canvas-wrap {
+  width: 100%;
+  height: 290px;
+  min-height: 250px;
+}
+
+.a3d-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  justify-content: center;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.a3d-btn {
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid currentColor;
+  background: transparent;
+}
+
+.a3d-spread {
+  margin: 0 14px 16px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(159, 18, 57, 0.25);
+  color: #302A2C;
+}

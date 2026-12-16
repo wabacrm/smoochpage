@@ -1002,6 +1002,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Blow the 3D candles, pop the balloons & claim your birthday coupons!'],
     },
   },
+  {
+    key: 'album3d',
+    category: 'romance',
+    accent: '#9F1239',
+    badge: '📖',
+    title: {
+      hinglish: '3D Photo Album',
+      english: '3D Photo Album',
+    },
+    subtitle: {
+      hinglish: 'Tactile 3D page-turning keepsake album & letter',
+      english: 'Tactile 3D page-turning keepsake album & letter',
+    },
+    envelopeTitle: {
+      hinglish: '3D Photo Album 📖✨',
+      english: '3D Photo Album 📖✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhari yaadon ka ek 3D photo album banaya hai.',
+      english: 'bound a tactile 3D page-turning photo album for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek 3D Photo Album banaya hai 📖✨👇',
+      english: 'Open the 3D Photo Album I made for you 📖✨👇',
+    },
+    presets: {
+      hinglish: ['Album kholo aur har chapter ke pages palto!'],
+      english: ['Open the album and turn through every chapter spread!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

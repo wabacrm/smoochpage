@@ -977,6 +977,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: '3d-photo-album',
+    templateKey: 'album3d',
+    title: '3D Photo Album',
+    category: 'romance',
+    categoryLabel: 'Love · 3D Keepsake Album',
+    tagline:
+      'Tactile 3D page-turning photo album with pop-up memory spreads, chapter navigation & a closing dedication letter.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: '3D Album',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFFDF8 0%, #8B3A4A 100%)',
+    accent: '#9F1239',
+    emoji: '📖',
+    bestFor: ['Partner', 'Anniversary', 'Long Distance', 'Memories'],
+    highlights: [
+      'Real-time Three.js 3D page-turning keepsake book',
+      'Customizable chapters (How We Began, Our Trips, Celebrations)',
+      'Closing dedication letter & 3 luxury binding themes',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -28,7 +28,8 @@ export type TemplateKey =
   | 'dilsebook'
   | 'museum3d'
   | 'christmas3d'
-  | 'dreamybday';
+  | 'dreamybday'
+  | 'album3d';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -350,6 +351,14 @@ export interface CardPayload {
     wishes: string[];
     coupons: string[];
     musicTrack: 'birthday-musicbox' | 'soft-piano' | 'silent';
+  };
+  /** TPL-004 3D Photo Album structured payload */
+  album3d?: {
+    theme: 'linen' | 'velvet' | 'cream';
+    albumTitle: string;
+    chapters: { id: string; title: string; note: string; dateLabel: string }[];
+    letterBody: string;
+    musicTrack: 'slow-bloom' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

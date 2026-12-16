@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday', 'album3d',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1353,6 +1353,42 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'letterBody' => $letterBody,
             'wishes' => $wishes,
             'coupons' => $coupons,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'album3d') {
+        $rawA3 = is_array($data['album3d'] ?? null) ? $data['album3d'] : [];
+        $allowedThemes = ['linen', 'velvet', 'cream'];
+        $a3Theme = (string)($rawA3['theme'] ?? 'linen');
+        if (!in_array($a3Theme, $allowedThemes, true)) $a3Theme = 'linen';
+        $albumTitle = sanitizeStringInput($rawA3['albumTitle'] ?? 'Our Story in Pages', 80);
+        $letterBody = sanitizeStringInput($rawA3['letterBody'] ?? 'Thank you for turning ordinary days into keepsakes.', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Closing letter must be at least 5 characters', 'invalid_album3d_letter');
+        }
+        $chapters = [];
+        foreach (array_slice(is_array($rawA3['chapters'] ?? null) ? $rawA3['chapters'] : [], 0, 5) as $idx => $ch) {
+            if (!is_array($ch)) continue;
+            $chapters[] = [
+                'id' => sanitizeStringInput($ch['id'] ?? ('c' . ($idx + 1)), 12),
+                'title' => sanitizeStringInput($ch['title'] ?? ('Chapter ' . ($idx + 1)), 60),
+                'dateLabel' => sanitizeStringInput($ch['dateLabel'] ?? ('Chapter 0' . ($idx + 1)), 30),
+                'note' => sanitizeStringInput($ch['note'] ?? 'A treasured page.', 240),
+            ];
+        }
+        if (count($chapters) === 0) {
+            $chapters = [['id' => 'c1', 'title' => 'How We Began', 'dateLabel' => 'Chapter 01', 'note' => 'Where our story started.']];
+        }
+        $allowedTracks = ['slow-bloom', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawA3['musicTrack'] ?? 'slow-bloom');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'slow-bloom';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['album3d'] = [
+            'theme' => $a3Theme,
+            'albumTitle' => $albumTitle !== '' ? $albumTitle : 'Our Story in Pages',
+            'chapters' => $chapters,
+            'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];
     }
