@@ -61,14 +61,14 @@ CREATE TABLE card_unlock_attempts (
 );
 ');
 
-// 1. Canonical 27 templates check
+// 1. Canonical 28 templates check
 $defaults = getCanonicalTemplateCatalogDefaults();
-assertTrue(count($defaults) === 27, 'Catalog defaults contain all 27 templates');
+assertTrue(count($defaults) === 28, 'Catalog defaults contain all 28 templates');
 $keys = array_column($defaults, 'template_key');
-$expectedKeys = ['sorry', 'miss', 'thanks', 'bday', 'love', 'cheer', 'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook'];
+$expectedKeys = ['sorry', 'miss', 'thanks', 'bday', 'love', 'cheer', 'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d'];
 sort($keys);
 sort($expectedKeys);
-assertTrue($keys === $expectedKeys, 'All 27 expected template keys are present');
+assertTrue($keys === $expectedKeys, 'All 28 expected template keys are present');
 
 // 2. Birthday Special (`bday`) Free alignment
 $bday = resolveTemplateForCard($pdo, 'bday', 'birthday-special');

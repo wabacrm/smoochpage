@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1243,6 +1243,48 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'songs' => $songs,
             'chats' => $chats,
             'dedicationNote' => $dedicationNote,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'museum3d') {
+        $rawM3 = is_array($data['museum3d'] ?? null) ? $data['museum3d'] : [];
+        $allowedThemes = ['ivory', 'obsidian', 'rose'];
+        $m3Theme = (string)($rawM3['theme'] ?? 'ivory');
+        if (!in_array($m3Theme, $allowedThemes, true)) $m3Theme = 'ivory';
+        $welcomeLine = sanitizeStringInput($rawM3['welcomeLine'] ?? 'Every wing holds a moment we never want to forget.', 180);
+        $letterBody = sanitizeStringInput($rawM3['letterBody'] ?? 'Thank you for being my favourite exhibition.', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Curator letter must be at least 5 characters', 'invalid_museum3d_letter');
+        }
+        $rawFloors = is_array($rawM3['floors'] ?? null) ? $rawM3['floors'] : [];
+        $floors = [];
+        foreach (array_slice($rawFloors, 0, 5) as $idx => $fl) {
+            if (!is_array($fl)) continue;
+            $lbl = sanitizeStringInput($fl['label'] ?? ('Floor ' . ($idx + 1)), 50);
+            $cap = sanitizeStringInput($fl['caption'] ?? '', 220);
+            $floors[] = [
+                'id' => sanitizeStringInput($fl['id'] ?? ('L' . ($idx + 1)), 12),
+                'label' => $lbl !== '' ? $lbl : ('L' . ($idx + 1)),
+                'caption' => $cap !== '' ? $cap : 'A treasured memory.',
+            ];
+        }
+        if (count($floors) === 0) {
+            $floors = [['id' => 'L1', 'label' => 'L1 · How We Began', 'caption' => 'Where it all started.']];
+        }
+        $allowedDances = ['sway', 'twirl', 'bhangra', 'heart'];
+        $defaultDance = (string)($rawM3['defaultDance'] ?? 'sway');
+        if (!in_array($defaultDance, $allowedDances, true)) $defaultDance = 'sway';
+        $allowedTracks = ['museum-waltz', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawM3['musicTrack'] ?? 'museum-waltz');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'museum-waltz';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['museum3d'] = [
+            'theme' => $m3Theme,
+            'welcomeLine' => $welcomeLine,
+            'floors' => $floors,
+            'defaultDance' => $defaultDance,
+            'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];
     }

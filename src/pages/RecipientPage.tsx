@@ -258,6 +258,35 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'museum3d' && payload.museum3d) {
+      const m3 = payload.museum3d;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: m3.theme,
+              welcomeLine: m3.welcomeLine,
+              floors: m3.floors,
+              defaultDance: m3.defaultDance,
+              letterBody: m3.letterBody,
+              musicTrack: m3.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `The Museum of ${payload.t}`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'dilsebook' && payload.dilsebook) {
       const dsb = payload.dilsebook;
       return (

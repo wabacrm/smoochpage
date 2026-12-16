@@ -912,6 +912,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Flip through every spread — Passport, Train Ticket, Mixtape & Love Bill!'],
     },
   },
+  {
+    key: 'museum3d',
+    category: 'romance',
+    accent: '#9F1239',
+    badge: '🏛️',
+    title: {
+      hinglish: '3D Museum',
+      english: '3D Museum',
+    },
+    subtitle: {
+      hinglish: 'Walkable 3D gallery, dance hall & curator letter',
+      english: 'Walkable 3D gallery, dance hall & curator letter',
+    },
+    envelopeTitle: {
+      hinglish: 'The 3D Museum 🏛️✨',
+      english: 'The 3D Museum 🏛️✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhari yaadon ka ek 3D museum banaya hai.',
+      english: 'curated a 3-floor 3D gallery of your favourite memories.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek 3D Museum banaya hai 🏛️✨👇',
+      english: 'Step inside the 3D Museum I curated for you 🏛️✨👇',
+    },
+    presets: {
+      hinglish: ['Gate kholo, 3 floors ghumo aur dance hall dekho!'],
+      english: ['Open the gate, tour all 3 floors, and visit the Dance Hall!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

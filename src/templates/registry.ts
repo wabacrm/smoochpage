@@ -17,6 +17,7 @@ import { MAKEYOUROWN_MANIFEST } from './makeyourown/manifest';
 import { OURSONG_MANIFEST } from './oursong/manifest';
 import { NIGHTOFLIGHTS_MANIFEST } from './nightoflights/manifest';
 import { DILSEBOOK_MANIFEST } from './dilsebook/manifest';
+import { MUSEUM3D_MANIFEST } from './museum3d/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -259,6 +260,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./dilsebook/DilSeBookExperience').then((m) => ({
       default: m.DilSeBookExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: MUSEUM3D_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./museum3d/Museum3DBuilder').then((m) => ({ default: m.Museum3DBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./museum3d/Museum3DExperience').then((m) => ({
+      default: m.Museum3DExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

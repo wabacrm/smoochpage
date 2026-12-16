@@ -25,7 +25,8 @@ export type TemplateKey =
   | 'makeyourown'
   | 'oursong'
   | 'nightoflights'
-  | 'dilsebook';
+  | 'dilsebook'
+  | 'museum3d';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -321,6 +322,15 @@ export interface CardPayload {
     chats: string[];
     dedicationNote: string;
     musicTrack: 'vintage-vinyl' | 'soft-piano' | 'silent';
+  };
+  /** TPL-001 3D Museum structured payload */
+  museum3d?: {
+    theme: 'ivory' | 'obsidian' | 'rose';
+    welcomeLine: string;
+    floors: { id: string; label: string; caption: string; photoUrl?: string }[];
+    defaultDance: 'sway' | 'twirl' | 'bhangra' | 'heart';
+    letterBody: string;
+    musicTrack: 'museum-waltz' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

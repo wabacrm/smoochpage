@@ -890,6 +890,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: '3d-museum',
+    templateKey: 'museum3d',
+    title: '3D Museum',
+    category: 'romance',
+    categoryLabel: 'Love · 3D Gallery',
+    tagline:
+      'Interactive 3D WebGL gallery dedicated to your favourite person — explore 3 themed floors, framed memories, a live dance hall & curator letter.',
+    price: 149,
+    mrp: 999,
+    discountPct: 85,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: '3D Flagship',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFFDF8 0%, #F43F5E 100%)',
+    accent: '#9F1239',
+    emoji: '🏛️',
+    bestFor: ['Partner', 'Anniversary', 'Milestone', 'Valentine'],
+    highlights: [
+      'Real-time Three.js 3D museum hall with orbit & floor camera views',
+      '3 curated exhibition floors (How We Began, Our Trips, Celebrations)',
+      'Interactive 3D Dance Hall & Curator’s final dedication letter',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';
