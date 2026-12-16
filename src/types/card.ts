@@ -348,7 +348,13 @@ export interface CardPayload {
   dreamybday?: {
     age: string;
     theme: 'blush' | 'lavender' | 'midnight';
+    heroCaption?: string;
+    unlockPin?: string;
+    stickyNote1?: string;
+    stickyNote2?: string;
     letterBody: string;
+    photos?: { id: string; url: string; caption: string }[];
+    capsules?: string[];
     wishes: string[];
     coupons: string[];
     musicTrack: 'birthday-musicbox' | 'soft-piano' | 'silent';

@@ -178,44 +178,60 @@ export const MohitProductPage: React.FC = () => {
   const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
   const { user } = useAuth();
 
-  const screenshotSlides = [
-    {
-      step: '01 · Reveal',
-      emoji: '💌',
-      title: 'Wax-Seal Envelope',
-      caption: 'Tap to break the seal & unlock the surprise.',
-      detail: 'Recipients open a private, animated envelope with an optional secret PIN lock.',
-      label: 'Opening Screen',
-      sub: 'Animated seal + PIN lock',
-    },
-    {
-      step: '02 · Experience',
-      emoji: product.emoji,
-      title: product.title,
-      caption: product.highlights[0] || 'Interactive moment built for phones.',
-      detail: product.highlights[0] || product.tagline,
-      label: 'Interactive Scene',
-      sub: 'Tap-to-play moment',
-    },
-    {
-      step: '03 · Keepsake',
-      emoji: '📝',
-      title: 'Personal Note & Photo',
-      caption: product.highlights[1] || 'Handwritten note paired with your memory.',
-      detail: product.highlights[1] || 'Customize names, message, photo colors, and Hinglish or English mode.',
-      label: 'Message & Memory',
-      sub: 'Custom photo + note',
-    },
-    {
-      step: '04 · Share',
-      emoji: '🔗',
-      title: 'Private Link & QR',
-      caption: product.highlights[2] || 'One link ready to share on WhatsApp.',
-      detail: product.highlights[2] || 'Hidden from Google search and accessible permanently on any phone.',
-      label: 'Instant Delivery',
-      sub: 'Link + QR code',
-    },
-  ];
+  const screenshotSlides =
+    product.screenshots && product.screenshots.length > 0
+      ? product.screenshots.map((s) => ({
+          step: s.step,
+          emoji: product.emoji,
+          title: s.title,
+          caption: s.caption,
+          detail: s.caption,
+          label: s.label,
+          sub: s.sub,
+          src: s.src,
+        }))
+      : [
+          {
+            step: '01 · Reveal',
+            emoji: '💌',
+            title: 'Wax-Seal Envelope',
+            caption: 'Tap to break the seal & unlock the surprise.',
+            detail: 'Recipients open a private, animated envelope with an optional secret PIN lock.',
+            label: 'Opening Screen',
+            sub: 'Animated seal + PIN lock',
+            src: undefined as string | undefined,
+          },
+          {
+            step: '02 · Experience',
+            emoji: product.emoji,
+            title: product.title,
+            caption: product.highlights[0] || 'Interactive moment built for phones.',
+            detail: product.highlights[0] || product.tagline,
+            label: 'Interactive Scene',
+            sub: 'Tap-to-play moment',
+            src: undefined as string | undefined,
+          },
+          {
+            step: '03 · Keepsake',
+            emoji: '📝',
+            title: 'Personal Note & Photo',
+            caption: product.highlights[1] || 'Handwritten note paired with your memory.',
+            detail: product.highlights[1] || 'Customize names, message, photo colors, and Hinglish or English mode.',
+            label: 'Message & Memory',
+            sub: 'Custom photo + note',
+            src: undefined as string | undefined,
+          },
+          {
+            step: '04 · Share',
+            emoji: '🔗',
+            title: 'Private Link & QR',
+            caption: product.highlights[2] || 'One link ready to share on WhatsApp.',
+            detail: product.highlights[2] || 'Hidden from Google search and accessible permanently on any phone.',
+            label: 'Instant Delivery',
+            sub: 'Link + QR code',
+            src: undefined as string | undefined,
+          },
+        ];
 
   const handleUseTemplate = () => {
     setCreatingNav(true);
@@ -710,12 +726,27 @@ export const MohitProductPage: React.FC = () => {
                   >
                     <div className="m-shot-phone" style={{ background: product.gradient }}>
                       <div className="m-shot-notch" aria-hidden="true" />
-                      <div className="m-shot-surface">
-                        <span className="m-shot-step">{s.step}</span>
-                        <span className="m-shot-emoji" aria-hidden="true">{s.emoji}</span>
-                        <strong className="m-shot-title">{s.title}</strong>
-                        <span className="m-shot-caption">{s.caption}</span>
-                      </div>
+                      {s.src ? (
+                        <img
+                          src={s.src}
+                          alt={s.title}
+                          loading="lazy"
+                          style={{
+                            width: '100%',
+                            height: '100%',
+                            objectFit: 'cover',
+                            objectPosition: 'top center',
+                            display: 'block',
+                          }}
+                        />
+                      ) : (
+                        <div className="m-shot-surface">
+                          <span className="m-shot-step">{s.step}</span>
+                          <span className="m-shot-emoji" aria-hidden="true">{s.emoji}</span>
+                          <strong className="m-shot-title">{s.title}</strong>
+                          <span className="m-shot-caption">{s.caption}</span>
+                        </div>
+                      )}
                     </div>
                     <div className="m-shot-meta">
                       <strong>{s.label}</strong>
@@ -1009,14 +1040,22 @@ export const MohitProductPage: React.FC = () => {
             </div>
             <div className="m-shot-phone" style={{ background: product.gradient, aspectRatio: '9 / 13', marginBottom: 14 }}>
               <div className="m-shot-notch" aria-hidden="true" />
-              <div className="m-shot-surface" style={{ padding: 20 }}>
-                <span className="m-shot-step">{screenshotSlides[activeShot].step}</span>
-                <span style={{ fontSize: 44, margin: '8px 0' }} aria-hidden="true">{screenshotSlides[activeShot].emoji}</span>
-                <strong style={{ fontSize: 17, color: 'var(--m-ink)' }}>{screenshotSlides[activeShot].title}</strong>
-                <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '6px 0 0', lineHeight: 1.5 }}>
-                  {screenshotSlides[activeShot].detail}
-                </p>
-              </div>
+              {screenshotSlides[activeShot].src ? (
+                <img
+                  src={screenshotSlides[activeShot].src}
+                  alt={screenshotSlides[activeShot].title}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
+                />
+              ) : (
+                <div className="m-shot-surface" style={{ padding: 20 }}>
+                  <span className="m-shot-step">{screenshotSlides[activeShot].step}</span>
+                  <span style={{ fontSize: 44, margin: '8px 0' }} aria-hidden="true">{screenshotSlides[activeShot].emoji}</span>
+                  <strong style={{ fontSize: 17, color: 'var(--m-ink)' }}>{screenshotSlides[activeShot].title}</strong>
+                  <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '6px 0 0', lineHeight: 1.5 }}>
+                    {screenshotSlides[activeShot].detail}
+                  </p>
+                </div>
+              )}
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
               <button

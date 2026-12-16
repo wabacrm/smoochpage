@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bouquet.php';
+require_once __DIR__ . '/coupons.php';
 
 /**
  * Verify a Razorpay checkout payment signature (order_id|payment_id).
@@ -102,7 +103,8 @@ function bouquetCreateCheckoutOrder(
     array $user,
     string $bouquetId,
     array $razorpayCfg,
-    ?callable $orderCreator = null
+    ?callable $orderCreator = null,
+    ?string $couponCode = null
 ): array {
     $id = preg_replace('/[^a-zA-Z0-9_-]/', '', $bouquetId);
     if ($id === '') {
@@ -134,6 +136,71 @@ function bouquetCreateCheckoutOrder(
         throw new BouquetValidationException('Add at least 1 flower or add-on before checkout', 400, 'empty_bouquet');
     }
 
+    $baseAmountPaise = (int)$pricing['total_paise'];
+    $couponDiscountPaise = 0;
+    $appliedCoupon = null;
+    $cleanCoupon = normalizeCouponCode((string)($couponCode ?? ''));
+
+    if ($cleanCoupon !== '') {
+        $couponRow = null;
+        try {
+            $cStmt = $pdo->prepare(
+                'SELECT code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active
+                 FROM coupons WHERE code = ? LIMIT 1'
+            );
+            $cStmt->execute([$cleanCoupon]);
+            $couponRow = $cStmt->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            $couponRow = null;
+        }
+
+        if ($couponRow) {
+            $now = time();
+            if (!(bool)$couponRow['is_active']) {
+                throw new BouquetValidationException('Coupon code is inactive', 400, 'invalid_coupon');
+            }
+            if ($couponRow['expires_at'] !== null && (int)$couponRow['expires_at'] < $now) {
+                throw new BouquetValidationException('Coupon code has expired', 400, 'expired_coupon');
+            }
+            if ($couponRow['max_uses'] !== null && (int)$couponRow['used_count'] >= (int)$couponRow['max_uses']) {
+                throw new BouquetValidationException('Coupon usage limit reached', 400, 'coupon_exhausted');
+            }
+            if ((int)$couponRow['min_order_inr'] * 100 > $baseAmountPaise) {
+                throw new BouquetValidationException('Order amount does not meet coupon minimum', 400, 'coupon_min_not_met');
+            }
+
+            $type = (string)$couponRow['discount_type'];
+            $val = (int)$couponRow['discount_value'];
+            $couponDiscountPaise = $type === 'percent'
+                ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100), 0, PHP_ROUND_HALF_UP)
+                : min(max(0, $baseAmountPaise - 100), max(0, $val * 100));
+            $appliedCoupon = (string)$couponRow['code'];
+        } else {
+            try {
+                $sRow = $pdo->query("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+                $sData = ($sRow && !empty($sRow['setting_value'])) ? (json_decode((string)$sRow['setting_value'], true) ?: []) : [];
+                foreach (($sData['coupons'] ?? []) as $c) {
+                    if (normalizeCouponCode((string)($c['code'] ?? '')) === $cleanCoupon) {
+                        $type = (string)($c['type'] ?? 'percent');
+                        $val = (int)($c['value'] ?? 0);
+                        $couponDiscountPaise = $type === 'percent'
+                            ? (int)round($baseAmountPaise * (min(95, max(0, $val)) / 100), 0, PHP_ROUND_HALF_UP)
+                            : min(max(0, $baseAmountPaise - 100), max(0, $val * 100));
+                        $appliedCoupon = $cleanCoupon;
+                        break;
+                    }
+                }
+            } catch (Throwable $e) {
+                // ignore if site_settings absent in isolated test DB
+            }
+            if ($appliedCoupon === null) {
+                throw new BouquetValidationException('Invalid coupon code', 400, 'invalid_coupon');
+            }
+        }
+    }
+
+    $finalAmountPaise = max(100, $baseAmountPaise - $couponDiscountPaise);
+
     if (!empty($config['customUrlEnabled'])) {
         $requestedSlug = bouquetNormalizeCustomSlug((string)($config['customSlug'] ?? ''));
         if ($requestedSlug === '') {
@@ -159,10 +226,13 @@ function bouquetCreateCheckoutOrder(
         'user_id' => (string)$user['id'],
         'piece_count' => (string)$pricing['piece_count'],
     ];
+    if ($appliedCoupon !== null) {
+        $notes['coupon_code'] = $appliedCoupon;
+    }
 
     $orderId = $orderCreator !== null
-        ? (string)$orderCreator($pricing['total_paise'], $receipt, $notes)
-        : bouquetCallRazorpayOrderApi($keyId, $keySecret, $pricing['total_paise'], $receipt, $notes);
+        ? (string)$orderCreator($finalAmountPaise, $receipt, $notes)
+        : bouquetCallRazorpayOrderApi($keyId, $keySecret, $finalAmountPaise, $receipt, $notes);
 
     if (preg_match('/^order_[A-Za-z0-9]+$/', $orderId) !== 1) {
         throw new BouquetValidationException('Invalid order id generated', 502, 'razorpay_invalid_response');
@@ -174,7 +244,7 @@ function bouquetCreateCheckoutOrder(
         $pdo->prepare(
             'INSERT INTO bouquet_orders (order_id, bouquet_id, user_id, amount_paise, currency, status, created_at)
              VALUES (?, ?, ?, ?, ?, ?, ?)'
-        )->execute([$orderId, $id, $user['id'], $pricing['total_paise'], 'INR', 'created', $now]);
+        )->execute([$orderId, $id, $user['id'], $finalAmountPaise, 'INR', 'created', $now]);
 
         $pdo->prepare(
             'UPDATE bouquet_creations
@@ -182,7 +252,7 @@ function bouquetCreateCheckoutOrder(
              WHERE id = ? AND user_id = ?'
         )->execute([
             $pricing['piece_count'],
-            $pricing['total_paise'],
+            $finalAmountPaise,
             $pricing['custom_url_paise'],
             $orderId,
             'pending',
@@ -201,7 +271,10 @@ function bouquetCreateCheckoutOrder(
 
     return [
         'order_id' => $orderId,
-        'amount_paise' => $pricing['total_paise'],
+        'amount_paise' => $finalAmountPaise,
+        'base_amount_paise' => $baseAmountPaise,
+        'discount_paise' => $couponDiscountPaise,
+        'coupon_code' => $appliedCoupon,
         'currency' => 'INR',
         'key_id' => $keyId,
         'bouquet_id' => $id,

@@ -20,6 +20,15 @@ export interface MohitReview {
   text: string;
 }
 
+export interface MohitProductScreenshot {
+  src: string;
+  step: string;
+  title: string;
+  caption: string;
+  label: string;
+  sub: string;
+}
+
 export interface MohitProduct {
   slug: string;
   templateKey: TemplateKey;
@@ -42,6 +51,7 @@ export interface MohitProduct {
   emoji: string;
   bestFor: string[];
   highlights: string[];
+  screenshots?: MohitProductScreenshot[];
   reviews: MohitReview[];
   /** Present only for imported template packages with an active, admin-approved version. */
   pkg?: PackageListing;
@@ -955,7 +965,7 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     category: 'birthday',
     categoryLabel: 'Birthday · 3D Cake & Coupons',
     tagline:
-      'Interactive 3D birthday surprise with a dreamy keypad intro, 3D candle-blowing cake, balloon pop & redeemable birthday coupons.',
+      'Pastel 3D birthday surprise with a 4-digit secret keypad, 3D cake blowing & cutting, wax-sealed envelope, 3D rotating photo ring, capsules, balloons & redeemable coupons.',
     price: 99,
     mrp: 699,
     discountPct: 86,
@@ -971,9 +981,43 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     emoji: '🎂',
     bestFor: ['Partner', 'Best Friend', 'Sister', 'Birthday'],
     highlights: [
-      'Real-time Three.js 3D birthday cake with interactive candle blowing',
-      'Tap-to-pop birthday balloons revealing heartfelt reasons & wishes',
-      'Redeemable birthday gift coupons with instant claim state',
+      '4-digit secret keypad lock + wax-sealed envelope with sticky notes',
+      '3D pastel birthday cake with candle blowing & interactive slice cutting',
+      '3D rotating Polaroid photo ring, capsule dispenser, balloons & coupons',
+    ],
+    screenshots: [
+      {
+        src: '/screenshots/dreamy-3d-birthday/01-keypad.png',
+        step: '01 · Keypad',
+        title: 'Secret 4-Digit Keypad',
+        caption: 'Unlock with your custom 4-digit birthday code.',
+        label: 'Secret Keypad',
+        sub: 'Custom PIN unlock',
+      },
+      {
+        src: '/screenshots/dreamy-3d-birthday/02-cake.png',
+        step: '02 · 3D Cake',
+        title: 'Blow & Cut 3D Cake',
+        caption: 'Blow out all 5 glowing candles and cut a 3D slice.',
+        label: '3D Birthday Cake',
+        sub: 'Blow + slice in 3D',
+      },
+      {
+        src: '/screenshots/dreamy-3d-birthday/03-photo-ring.png',
+        step: '03 · Photo Ring',
+        title: '3D Rotating Photo Ring',
+        caption: 'Your uploaded Polaroids orbit in 3D with captions.',
+        label: '3D Photo Ring',
+        sub: 'Up to 6 custom photos',
+      },
+      {
+        src: '/screenshots/dreamy-3d-birthday/04-coupons.png',
+        step: '04 · Coupons',
+        title: 'Capsules & Gift Coupons',
+        caption: 'Grab reason capsules, pop balloons & redeem coupons.',
+        label: 'Gift Coupons',
+        sub: 'Tap-to-redeem passes',
+      },
     ],
     reviews: [],
   },

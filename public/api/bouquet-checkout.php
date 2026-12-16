@@ -16,7 +16,8 @@ try {
         requireHttpMethod(['POST']);
         $body = readJsonBody(8192);
         $bouquetId = sanitizeStringInput($body['bouquet_id'] ?? '', 32);
-        $order = bouquetCreateCheckoutOrder($pdo, $user, $bouquetId, $cfg);
+        $couponCode = sanitizeStringInput($body['coupon_code'] ?? '', 32);
+        $order = bouquetCreateCheckoutOrder($pdo, $user, $bouquetId, $cfg, null, $couponCode);
         jsonSuccess($order);
     }
 

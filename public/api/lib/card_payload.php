@@ -1327,9 +1327,32 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
         $d3Theme = (string)($rawD3['theme'] ?? 'blush');
         if (!in_array($d3Theme, $allowedThemes, true)) $d3Theme = 'blush';
         $age = sanitizeStringInput($rawD3['age'] ?? '22', 10);
+        $heroCaption = sanitizeStringInput($rawD3['heroCaption'] ?? 'my favourite person', 48);
+        $unlockPin = preg_replace('/\D+/', '', (string)($rawD3['unlockPin'] ?? '1402'));
+        $unlockPin = substr($unlockPin !== '' ? $unlockPin : '1402', 0, 4);
+        $stickyNote1 = sanitizeStringInput($rawD3['stickyNote1'] ?? "you're glowing.", 40);
+        $stickyNote2 = sanitizeStringInput($rawD3['stickyNote2'] ?? 'make a wish.', 40);
         $letterBody = sanitizeStringInput($rawD3['letterBody'] ?? 'Happy Birthday!', 800);
         if (mb_strlen($letterBody, 'UTF-8') < 5) {
             $onError(400, 'Birthday letter must be at least 5 characters', 'invalid_dreamybday_letter');
+        }
+        $photos = [];
+        foreach (array_slice(is_array($rawD3['photos'] ?? null) ? $rawD3['photos'] : [], 0, 6) as $idx => $ph) {
+            if (!is_array($ph)) continue;
+            $url = trim((string)($ph['url'] ?? ''));
+            if ($url !== '' && !isSafeImageDataUrl($url) && preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $url) !== 1) {
+                $onError(400, 'Invalid Dreamy Birthday photo URL', 'invalid_dreamybday_photo');
+            }
+            $photos[] = [
+                'id' => sanitizeStringInput($ph['id'] ?? ('p' . ($idx + 1)), 12),
+                'url' => $url,
+                'caption' => sanitizeStringInput($ph['caption'] ?? 'A favourite memory', 80),
+            ];
+        }
+        $capsules = [];
+        foreach (array_slice(is_array($rawD3['capsules'] ?? null) ? $rawD3['capsules'] : [], 0, 6) as $cap) {
+            $cv = sanitizeStringInput($cap, 140);
+            if ($cv !== '') $capsules[] = $cv;
         }
         $wishes = [];
         foreach (array_slice(is_array($rawD3['wishes'] ?? null) ? $rawD3['wishes'] : [], 0, 5) as $w) {
@@ -1350,7 +1373,13 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
         $clean['dreamybday'] = [
             'age' => $age,
             'theme' => $d3Theme,
+            'heroCaption' => $heroCaption,
+            'unlockPin' => $unlockPin,
+            'stickyNote1' => $stickyNote1,
+            'stickyNote2' => $stickyNote2,
             'letterBody' => $letterBody,
+            'photos' => $photos,
+            'capsules' => $capsules,
             'wishes' => $wishes,
             'coupons' => $coupons,
             'musicTrack' => $musicTrack,

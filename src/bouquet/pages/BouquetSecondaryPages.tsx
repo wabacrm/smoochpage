@@ -279,6 +279,62 @@ export const BouquetCheckoutPage: React.FC = () => {
   }, [id, user]);
 
   const pricing = useMemo(() => calculateBouquetPricing(config), [config]);
+  const [couponInput, setCouponInput] = useState('');
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [couponMsg, setCouponMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    type: 'percent' | 'flat';
+    value: number;
+  } | null>(null);
+
+  const discountInr = useMemo(() => {
+    if (!appliedCoupon || pricing.totalInr <= 0) return 0;
+    if (appliedCoupon.type === 'percent') {
+      const pct = Math.min(95, Math.max(0, appliedCoupon.value));
+      return Math.round((pricing.totalInr * pct) / 100);
+    }
+    return Math.min(Math.max(0, pricing.totalInr - 1), Math.max(0, appliedCoupon.value));
+  }, [appliedCoupon, pricing.totalInr]);
+
+  const finalTotalInr = Math.max(pricing.totalInr > 0 ? 1 : 0, pricing.totalInr - discountInr);
+
+  const handleApplyCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponMsg({ text: 'Enter a promo code first.', ok: false });
+      return;
+    }
+    setCouponBusy(true);
+    setCouponMsg(null);
+    try {
+      const res = await fetch('/api/admin.php?action=validate_coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, amount_inr: pricing.totalInr }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
+        setAppliedCoupon(data.coupon);
+        setCouponMsg({ text: `${data.coupon.code} applied!`, ok: true });
+      } else {
+        setAppliedCoupon(null);
+        setCouponMsg({ text: data?.error || 'Invalid or inactive promo code.', ok: false });
+      }
+    } catch {
+      setAppliedCoupon(null);
+      setCouponMsg({ text: 'Could not validate promo code. Please try again.', ok: false });
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    if (busy) return;
+    setAppliedCoupon(null);
+    setCouponInput('');
+    setCouponMsg(null);
+  };
 
   const handlePayAndPublish = async () => {
     if (!user) return;
@@ -312,7 +368,10 @@ export const BouquetCheckoutPage: React.FC = () => {
       }>('/api/bouquet-checkout.php?action=create_order', {
         method: 'POST',
         auth: true,
-        body: { bouquet_id: targetId },
+        body: {
+          bouquet_id: targetId,
+          ...(appliedCoupon?.code ? { coupon_code: appliedCoupon.code } : {}),
+        },
       });
 
       const sdkOk = await loadRazorpayScript();
@@ -406,10 +465,56 @@ export const BouquetCheckoutPage: React.FC = () => {
               <strong>₹{pricing.customUrlInr}</strong>
             </div>
           )}
+          {discountInr > 0 && appliedCoupon && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6, color: '#15803D' }}>
+              <span>Promo ({appliedCoupon.code})</span>
+              <strong>-₹{discountInr}</strong>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, paddingTop: 8, borderTop: '1px solid rgba(29,34,59,0.1)' }}>
             <strong>Total Payable</strong>
-            <strong>₹{pricing.totalInr}</strong>
+            <strong>₹{finalTotalInr}</strong>
           </div>
+        </div>
+
+        <div className="bq-section-block">
+          <h4>Promo / Discount Code</h4>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              type="text"
+              value={couponInput}
+              onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+              placeholder="Enter promo code (e.g. LOVE20)"
+              className="bq-input"
+              style={{ flex: 1, fontSize: 13 }}
+              disabled={busy || Boolean(appliedCoupon)}
+              aria-label="Promo code"
+            />
+            {appliedCoupon ? (
+              <button
+                type="button"
+                className="bq-cat-pill"
+                onClick={handleRemoveCoupon}
+                disabled={busy}
+              >
+                Remove
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="bq-cat-pill"
+                onClick={() => void handleApplyCoupon()}
+                disabled={busy || couponBusy}
+              >
+                {couponBusy ? 'Checking…' : 'Apply'}
+              </button>
+            )}
+          </div>
+          {couponMsg && (
+            <p style={{ margin: '8px 0 0', fontSize: 12.5, fontWeight: 600, color: couponMsg.ok ? '#15803D' : '#DC2626' }}>
+              {couponMsg.text}
+            </p>
+          )}
         </div>
 
         {error && (
@@ -447,7 +552,7 @@ export const BouquetCheckoutPage: React.FC = () => {
           </div>
         ) : !user ? (
           <Link to={ROUTES.auth} className="bq-navy-cta" style={{ width: '100%' }}>
-            <span>Sign in to Checkout · ₹{pricing.totalInr}</span>
+            <span>Sign in to Checkout · ₹{finalTotalInr}</span>
           </Link>
         ) : (
           <button
@@ -457,7 +562,7 @@ export const BouquetCheckoutPage: React.FC = () => {
             disabled={busy || pricing.totalPieces < 1}
             onClick={() => void handlePayAndPublish()}
           >
-            <span>{busy ? 'Opening Secure Checkout…' : `Pay ₹${pricing.totalInr} & Publish Bouquet`}</span>
+            <span>{busy ? 'Opening Secure Checkout…' : `Pay ₹${finalTotalInr} & Publish Bouquet`}</span>
           </button>
         )}
 
