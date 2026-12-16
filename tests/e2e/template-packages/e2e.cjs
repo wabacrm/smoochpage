@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PW_CORE);
 
 const E = process.argv[2];
 const B = 'http://127.0.0.1:8090';
-const PKG = process.env.PKG_DIR; // folder holding lights-on-birthday-1.0.0.zip and -1.0.1.zip
+const PKG = process.env.PKG_WORK; // prepared by run.sh: 1.0.1, a re-versioned 1.0.2, and legacy-1.0.0.zip
 const PHOTOS = path.join(__dirname, '../../../template-packages/lights-on-birthday/public/demo/photos');
 const tokens = JSON.parse(fs.readFileSync(path.join(E, 'tokens.json'), 'utf8'));
 const SHOTS = path.join(E, 'shots');
@@ -66,21 +66,24 @@ async function waitRuntime(page, timeout = 15000) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME, headless: true });
   try {
     // ---------- Admin import (API + UI) ----------
-    const unauth = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.0.zip'), tokens.customer);
+    const unauth = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.1.zip'), tokens.customer);
     check('unauthorized import (customer) is refused', unauth.status === 403, unauth.status);
-    const anon = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.0.zip'), null);
+    const anon = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.1.zip'), null);
     check('anonymous import is refused', anon.status === 401, anon.status);
+    // Regression (production incident 2026-12-16): the legacy 1.0.0 builder keeps photos as blob: previews.
+    const legacy = await uploadZip(path.join(PKG, 'legacy-1.0.0.zip'));
+    check('legacy 1.0.0 (no host upload/autosave) is refused by the host_bridge gate', legacy.status === 422 && legacy.body?.report?.checks?.host_bridge === 'FAIL', JSON.stringify(legacy.body?.report?.checks || legacy.body));
 
     const admin = await newPage(browser, 'admin');
     await admin.goto(B + '/admin');
     await admin.getByRole('button', { name: /Template Packages/ }).first().click();
     await admin.waitForSelector('[data-testid=template-packages-section]');
-    await admin.setInputFiles('[data-testid=package-upload-input]', path.join(PKG, 'lights-on-birthday-1.0.0.zip'));
+    await admin.setInputFiles('[data-testid=package-upload-input]', path.join(PKG, 'lights-on-birthday-1.0.1.zip'));
     await admin.click('[data-testid=package-upload-btn]');
     await admin.waitForSelector('[data-testid=package-detail]', { timeout: 60000 });
     const report = await admin.textContent('[data-testid=package-report]');
-    check('1.0.0 import succeeds into a draft with all gates passing', /All validation gates passed/.test(report) && !/FAIL/.test(report), report.slice(0, 200));
-    const st1 = sql("SELECT status FROM template_packages WHERE version='1.0.0'");
+    check('1.0.1 import succeeds into a draft with all gates passing', /All validation gates passed/.test(report) && !/FAIL/.test(report), report.slice(0, 200));
+    const st1 = sql("SELECT status FROM template_packages WHERE version='1.0.1'");
     check('imported package is in validated (draft) state, not active', st1 === 'validated', st1);
     check('catalogue row created inactive', sql("SELECT is_active||'/'||price_inr FROM templates WHERE slug='lights-on-birthday'") === '0/0');
     await admin.screenshot({ path: path.join(SHOTS, 'admin-01-import-report.png'), fullPage: false });
@@ -110,25 +113,25 @@ async function waitRuntime(page, timeout = 15000) {
     await admin.waitForSelector('[data-testid=package-product-preview] [data-testid=package-gallery]');
     check('admin product-page preview renders thumbnail, details and gallery', (await admin.locator('[data-testid=package-product-preview] [data-testid=package-gallery] img').count()) === 9);
 
-    // Upgrade path: 1.0.1 import, failed 1.0.2 import
-    const up = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.1.zip'));
-    check('1.0.1 imports as a new draft version', up.status === 201 && up.body?.status === 'validated', JSON.stringify(up.body?.error || up.status));
+    // Upgrade path: 1.0.2 import, failed 1.0.3 import
+    const up = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.2.zip'));
+    check('1.0.2 imports as a new draft version', up.status === 201 && up.body?.status === 'validated', JSON.stringify(up.body?.error || up.status));
     const id101 = up.body.package_id;
-    const id100 = sql("SELECT id FROM template_packages WHERE version='1.0.0'");
-    const dup = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.1.zip'));
+    const id100 = sql("SELECT id FROM template_packages WHERE version='1.0.1'");
+    const dup = await uploadZip(path.join(PKG, 'lights-on-birthday-1.0.2.zip'));
     check('re-uploading the same ZIP is idempotent', dup.status === 200 && dup.body?.duplicate === true && dup.body?.package_id === id101);
 
-    // Approve + price + activate 1.0.0 first (so the later 1.0.1 activation is a real upgrade)
+    // Approve + price + activate 1.0.1 first (so the later 1.0.2 activation is a real upgrade)
     await api('/api/template-packages.php?action=approve', { method: 'POST', body: JSON.stringify({ id: id100 }), headers: { 'Content-Type': 'application/json' } });
     const early = await api('/api/template-packages.php?action=activate', { method: 'POST', body: JSON.stringify({ id: id100 }), headers: { 'Content-Type': 'application/json' } });
     check('activation is refused until admin sets price and MRP', early.status === 409, JSON.stringify(early.body));
     const badPrice = await api('/api/template-packages.php?action=set_pricing', { method: 'POST', body: JSON.stringify({ slug: 'lights-on-birthday', price_inr: 99, mrp_inr: 10 }), headers: { 'Content-Type': 'application/json' } });
     check('MRP lower than price is refused', badPrice.status === 409);
 
-    // UI: set price and activate 1.0.0
+    // UI: set price and activate 1.0.1
     await admin.reload();
     await admin.getByRole('button', { name: /Template Packages/ }).first().click();
-    await admin.locator('tr', { hasText: '1.0.0' }).getByRole('button', { name: 'Review' }).click();
+    await admin.locator('tr', { hasText: '1.0.1' }).getByRole('button', { name: 'Review' }).click();
     await admin.waitForSelector('[data-testid=package-price]');
     await admin.fill('[data-testid=package-price]', '99');
     await admin.fill('[data-testid=package-mrp]', '199');
@@ -137,27 +140,27 @@ async function waitRuntime(page, timeout = 15000) {
     admin.once('dialog', (d) => d.accept());
     await admin.click('[data-testid=package-activate]');
     await admin.waitForTimeout(1200);
-    check('admin activation publishes 1.0.0 at ₹99 / MRP ₹199', sql("SELECT is_active||'/'||price_inr||'/'||mrp_inr FROM templates WHERE slug='lights-on-birthday'") === '1/99/199' && sql(`SELECT status FROM template_packages WHERE id='${id100}'`) === 'active');
+    check('admin activation publishes 1.0.1 at ₹99 / MRP ₹199', sql("SELECT is_active||'/'||price_inr||'/'||mrp_inr FROM templates WHERE slug='lights-on-birthday'") === '1/99/199' && sql(`SELECT status FROM template_packages WHERE id='${id100}'`) === 'active');
 
     // Failed upgrade leaves live version untouched
-    const tmp = path.join(E, 'bad-1.0.2.zip');
+    const tmp = path.join(E, 'bad-1.0.3.zip');
     execFileSync('python3', ['-I', '-c', `
 import zipfile,sys
 src=zipfile.ZipFile(sys.argv[1]); dst=zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED)
 for i in src.infolist():
     data=src.read(i.filename)
-    if i.filename=='manifest.json': data=data.replace(b'"version": "1.0.1"', b'"version": "1.0.2"')
+    if i.filename=='manifest.json': data=data.replace(b'"version": "1.0.2"', b'"version": "1.0.3"')
     if i.filename=='dist/index.html': data=data+b'<!-- tampered -->'
     dst.writestr(i.filename,data)
-dst.close()`, path.join(PKG, 'lights-on-birthday-1.0.1.zip'), tmp]);
+dst.close()`, path.join(PKG, 'lights-on-birthday-1.0.2.zip'), tmp]);
     const bad = await uploadZip(tmp);
-    check('failed upgrade (tampered 1.0.2) is rejected', bad.status === 422 && bad.body?.status === 'rejected', JSON.stringify(bad.body?.report?.errors?.slice(0, 2)));
-    check('failed upgrade leaves the published version active', sql("SELECT version FROM template_packages WHERE status='active'") === '1.0.0');
+    check('failed upgrade (tampered 1.0.3) is rejected', bad.status === 422 && bad.body?.status === 'rejected', JSON.stringify(bad.body?.report?.errors?.slice(0, 2)));
+    check('failed upgrade leaves the published version active', sql("SELECT version FROM template_packages WHERE status='active'") === '1.0.1');
 
-    // Admin creator-journey preview for 1.0.1 (current draft → recipient preview)
+    // Admin creator-journey preview for 1.0.2 (current draft → recipient preview)
     await admin.reload();
     await admin.getByRole('button', { name: /Template Packages/ }).first().click();
-    await admin.locator('tr', { hasText: '1.0.1' }).getByRole('button', { name: 'Review' }).click();
+    await admin.locator('tr', { hasText: '1.0.2' }).getByRole('button', { name: 'Review' }).click();
     await admin.waitForSelector('[data-testid=package-detail]');
     await admin.getByRole('tab', { name: 'Creator journey' }).click();
     let f = await waitRuntime(admin);
@@ -181,10 +184,10 @@ dst.close()`, path.join(PKG, 'lights-on-birthday-1.0.1.zip'), tmp]);
     check('admin recipient preview uses the current creator draft', /Meera/.test(recipText), recipText.slice(0, 120));
     await admin.screenshot({ path: path.join(SHOTS, 'admin-03-recipient-from-draft.png') });
 
-    // Approve + activate 1.0.1 (upgrade)
+    // Approve + activate 1.0.2 (upgrade)
     await api('/api/template-packages.php?action=approve', { method: 'POST', body: JSON.stringify({ id: id101 }), headers: { 'Content-Type': 'application/json' } });
     const act = await api('/api/template-packages.php?action=activate', { method: 'POST', body: JSON.stringify({ id: id101 }), headers: { 'Content-Type': 'application/json' } });
-    check('1.0.1 activation retires 1.0.0', act.status === 200 && sql(`SELECT status FROM template_packages WHERE id='${id100}'`) === 'retired');
+    check('1.0.2 activation retires 1.0.1', act.status === 200 && sql(`SELECT status FROM template_packages WHERE id='${id100}'`) === 'retired');
 
     // ---------- Customer: product page ----------
     const cust = await newPage(browser, 'customer');
@@ -394,6 +397,40 @@ dst.close()`, path.join(PKG, 'lights-on-birthday-1.0.1.zip'), tmp]);
     check('memories scene omitted when no photos', (await f.locator('[data-scene=memories]').count()) === 0);
     await r2.screenshot({ path: path.join(SHOTS, 'recip-02-reduced-motion.png') });
 
+    // Package-owned image (verified asset of the pinned package version) + forged references
+    const pkgPhoto = 'demo/photos/01-sunset.webp';
+    const card3 = await api('/api/card.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: 'lightsonbirthday', d: { recipientName: 'Ishaan', senderName: 'Tara', surpriseStart: 'straight', palette: 'blush', addPhotos: 'yes', photos: [{ src: pkgPhoto, caption: 'sample sunset' }], letter: 'Happy birthday Ishaan, here is to the best year yet for you.' } }) }, tokens.customer);
+    check('card with a package-owned image publishes', (card3.status === 200 || card3.status === 201) && Boolean(card3.body?.id), JSON.stringify(card3.body));
+    for (const [why, src] of [['traversal', '../listing/thumbnail.webp'], ['missing asset', 'demo/photos/nope.webp'], ['absolute path', '/etc/passwd'], ['external', 'https://evil.example/x.webp'], ['non-image asset', 'demo/demo-payload.json']]) {
+      const forgedPkg = await api('/api/card.php', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ k: 'lightsonbirthday', d: { recipientName: 'X', senderName: 'Y', surpriseStart: 'straight', palette: 'blush', addPhotos: 'yes', photos: [{ src, caption: '' }], letter: 'Happy birthday, this should never be stored by the server.' } }) }, tokens.customer);
+      check(`forged package image reference rejected (${why})`, forgedPkg.status === 400, JSON.stringify(forgedPkg.body));
+    }
+    const draftPkg = await api('/api/template-drafts.php?action=save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template_id: 'lights-on-birthday', payload: { recipientName: 'Ishaan', addPhotos: 'yes', photos: [{ src: pkgPhoto, caption: 'x' }] } }) }, tokens.customer);
+    const draftBack = await api('/api/template-drafts.php?action=get&template_id=lights-on-birthday', {}, tokens.customer);
+    check('draft with a package-owned image saves and resumes unchanged', draftPkg.status === 200 && draftBack.body?.draft?.payload?.photos?.[0]?.src === pkgPhoto, JSON.stringify(draftBack.body).slice(0, 200));
+    await api('/api/template-drafts.php?action=delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ template_id: 'lights-on-birthday' }) }, tokens.customer);
+    const r4 = await newPage(browser, null, { viewport: { width: 390, height: 780 }, reducedMotion: 'reduce' });
+    await r4.goto(`${B}/lightsonbirthday/#c=${card3.body.id}`);
+    f = await waitRuntime(r4);
+    await f.waitForSelector('[data-testid=template-ready]', { timeout: 15000 });
+    await f.click('[data-testid=open-gift]');
+    await f.waitForSelector('[data-scene=banner]', { timeout: 8000 });
+    await f.click('[data-testid=banner-next]');
+    await f.waitForSelector('[data-scene=cake]');
+    await f.click('[data-testid=cake-next]').catch(async () => {
+      const cut = f.locator('button:has-text("Cut")');
+      if (await cut.count()) await cut.first().click();
+      await f.click('[data-testid=cake-next]');
+    });
+    await f.waitForSelector('[data-scene=wish]');
+    await f.click('[data-testid=blow-all]');
+    await f.click('[data-testid=made-wish]');
+    await r4.waitForTimeout(800);
+    await f.click('[data-testid=wish-next]');
+    await f.waitForSelector('[data-scene=memories]', { timeout: 8000 });
+    const pkgImg = await f.$eval('[data-scene=memories] img', async (i) => { if (!i.complete) await new Promise((r) => { i.onload = r; i.onerror = r; }); return { src: i.getAttribute('src'), w: i.naturalWidth }; });
+    check('recipient renders the package-owned image from the pinned package version', pkgImg.src === pkgPhoto && pkgImg.w > 0, JSON.stringify(pkgImg));
+
     // ---------- Kill switch, rollback, retired versions ----------
     const dis = await api('/api/template-packages.php?action=disable', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id101 }) });
     check('disable works', dis.status === 200 && sql("SELECT is_active FROM templates WHERE slug='lights-on-birthday'") === '0');
@@ -404,10 +441,10 @@ dst.close()`, path.join(PKG, 'lights-on-birthday-1.0.1.zip'), tmp]);
     const runtimeGone = await fetch(`${B}/api/template-files.php/${id101}/dist/index.html`);
     check('disabled version files are no longer served', runtimeGone.status === 410, runtimeGone.status);
     const rb = await api('/api/template-packages.php?action=rollback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: id100 }) });
-    check('rollback re-activates 1.0.0', rb.status === 200 && sql("SELECT version FROM template_packages WHERE status='active'") === '1.0.0');
+    check('rollback re-activates 1.0.1', rb.status === 200 && sql("SELECT version FROM template_packages WHERE status='active'") === '1.0.1');
     const pub = await api('/api/templates.php', {}, null);
     const t = (pub.body?.templates || []).find((x) => x.slug === 'lights-on-birthday');
-    check('catalogue lists the rolled-back version', t && t.package && t.package.version === '1.0.0');
+    check('catalogue lists the rolled-back version', t && t.package && t.package.version === '1.0.1');
     const audit = sql("SELECT group_concat(action, ',') FROM template_package_events");
     check('audit log records the full lifecycle', ['imported', 'import_rejected', 'approved', 'pricing_set', 'activated', 'disabled', 'rolled_back'].every((a) => audit.includes(a)), audit);
 

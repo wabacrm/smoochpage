@@ -12,6 +12,12 @@ cp $HERE/schema.sql $E/schema.sql
 [ -f $E/key.pem ] || openssl req -x509 -newkey rsa:2048 -nodes -keyout $E/key.pem -out $E/cert.pem -days 2 -subj "/CN=e2e" 2>/dev/null
 (cd $REPO && VITE_E2E_AUTH=1 npx vite build --outDir $E/site --emptyOutDir >/dev/null)
 rm -f $E/site/api/config.php
+# Package fixtures: 1.0.1 (current), a re-versioned 1.0.2 for upgrade/rollback, and the legacy 1.0.0 (must be refused).
+mkdir -p $E/pkgs
+cp $PKG_DIR/lights-on-birthday-1.0.1.zip $E/pkgs/
+cp $PKG_DIR/lights-on-birthday-1.0.0.zip $E/pkgs/legacy-1.0.0.zip
+python3 -I $HERE/reversion.py $PKG_DIR/lights-on-birthday-1.0.1.zip $E/pkgs/lights-on-birthday-1.0.2.zip 1.0.1 1.0.2
+export PKG_WORK=$E/pkgs
 php $HERE/setup.php $E $E/site
 TMPDIR=$E/tmp/ SMOOCHPAGE_CONFIG_PATH=$E/config.php E2E_DOCROOT=$E/site php -d upload_max_filesize=64M -d post_max_size=70M -S 127.0.0.1:8090 -t $E/site $HERE/router.php > $E/server.log 2>&1 &
 SERVER=$!

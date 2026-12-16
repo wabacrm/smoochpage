@@ -1,4 +1,4 @@
-# Test results (2026-12-15, local, actual runs)
+# Test results (2026-12-15, local, actual runs; updated 2026-12-16 after the photo-save fix: PHP 160/160, browser 73/73, see incident doc)
 
 ## Summary
 | Suite | Result |

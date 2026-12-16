@@ -52,7 +52,7 @@ if ($action === 'save') {
     $body = readJsonBody(TPL_LIMITS['max_payload_bytes'] + 4096);
     $pkg = $templateFrom($body);
     $manifest = json_decode((string)$pkg['manifest_json'], true) ?: [];
-    $res = tplValidatePayload($pdo, $manifest, $body['payload'] ?? null, $userId, 'draft');
+    $res = tplValidatePayload($pdo, $manifest, $body['payload'] ?? null, $userId, 'draft', $pkg);
     if (isset($res['errors']['_'])) {
         jsonError(400, $res['errors']['_'], 'invalid_template_payload');
     }

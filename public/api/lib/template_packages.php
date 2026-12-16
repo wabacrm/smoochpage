@@ -869,8 +869,38 @@ function tplInspectZip(string $zipPath, array $limits = TPL_LIMITS): array {
     if ($externalHosts) $warnings[] = 'Bundled code mentions external hosts (' . implode(', ', array_slice(array_keys($externalHosts), 0, 10)) . '); all network access outside the package is blocked at runtime by CSP';
     $checks['network_policy'] = $nErrors === 0 ? 'PASS' : 'FAIL';
 
+    // 14. Host bridge conformance. In SmoochPage the package runs in an opaque-origin sandbox with no storage,
+    // so a builder must autosave through the host and customer images must be uploaded through the host.
+    // A package that keeps photos as local blob:/data: previews can never be saved or published.
+    $hbErrors = [];
+    $modes = (array)($manifest['runtime']['modes'] ?? []);
+    if (in_array('builder', $modes, true)) {
+        $bundle = '';
+        foreach ($files as $path => $meta) {
+            if (str_starts_with($path, 'dist/') && in_array($meta['kind'], ['html', 'script'], true)) $bundle .= (string)$read($path) . "\n";
+        }
+        $needs = ['draft-saved' => 'autosave drafts through the host (draft / draft-saved)', 'publish-request' => 'publish through the host (publish-request / publish-result)'];
+        if (tplManifestHasFieldType((array)($manifest['fields'] ?? []), 'image-upload')) {
+            $needs['media-upload-request'] = 'upload customer images through the host (media-upload-request)';
+        }
+        foreach ($needs as $token => $what) {
+            if (!str_contains($bundle, $token)) $hbErrors[] = "Builder does not {$what}";
+        }
+    }
+    foreach ($hbErrors as $he) $errors[] = 'Host bridge: ' . $he . ' as required by smoochpage-template/3.0';
+    $checks['host_bridge'] = $hbErrors === [] ? 'PASS' : 'FAIL';
+
     $zip->close();
     return $result();
+}
+
+function tplManifestHasFieldType(array $fields, string $type): bool {
+    foreach ($fields as $f) {
+        if (!is_array($f)) continue;
+        if (($f['type'] ?? '') === $type) return true;
+        if (tplManifestHasFieldType((array)($f['repeatableFields'] ?? []), $type)) return true;
+    }
+    return false;
 }
 
 /** Built-in card keys a package may never take over (mirrors ALLOWED_CARD_TEMPLATE_KEYS in card_payload.php). */
@@ -1324,13 +1354,37 @@ function tplStoredFilePath(array $pkg, string $path, ?string $storageRoot = null
 const TPL_MEDIA_URL_PATTERN = '#^/uploads/tplmedia/[a-f0-9]{16}/tm_[a-f0-9]{16}\.(webp|jpg|png)$#';
 
 /**
+ * Package-owned image reference: a path relative to the package entrypoint folder (as the package itself uses it,
+ * e.g. "demo/photos/01-sunset.webp"). No scheme, no leading slash, no dot segments.
+ */
+const TPL_PACKAGE_ASSET_PATTERN = '#^[A-Za-z0-9][A-Za-z0-9_-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)*\.(webp|png|jpe?g)$#';
+const TPL_IMAGE_MIMES = ['image/webp', 'image/png', 'image/jpeg'];
+
+/**
+ * True only when $ref names an image file that was verified (checksummed) and stored as part of this exact,
+ * admin-reviewed package version, inside its entrypoint folder. The recipient runtime is pinned to that version,
+ * so the relative path resolves to the same file through template-files.php.
+ */
+function tplIsPackageImageAsset(?array $pkg, string $ref): bool {
+    if ($pkg === null || strlen($ref) > 200 || preg_match(TPL_PACKAGE_ASSET_PATTERN, $ref) !== 1) return false;
+    if (tplPathProblem($ref) !== null) return false;
+    $manifest = json_decode((string)($pkg['manifest_json'] ?? ''), true);
+    $files = json_decode((string)($pkg['files_json'] ?? ''), true);
+    if (!is_array($manifest) || !is_array($files)) return false;
+    $entryDir = dirname((string)($manifest['entrypoint'] ?? 'dist/index.html'));
+    if ($entryDir === '.' || $entryDir === '') return false;
+    $path = $entryDir . '/' . $ref;
+    return isset($files[$path]) && in_array((string)($files[$path]['mime'] ?? ''), TPL_IMAGE_MIMES, true);
+}
+
+/**
  * Validates a customer payload against the manifest's declared fields.
  * Unknown keys are dropped; hidden (visibleWhen=false) fields are dropped; image URLs must be host media.
  * In "publish" mode required fields are enforced and image ownership is verified.
  *
  * @return array{payload: array, errors: array<string, string>, media_urls: string[]}
  */
-function tplValidatePayload(PDO $pdo, array $manifest, mixed $raw, string $userId, string $mode = 'publish'): array {
+function tplValidatePayload(PDO $pdo, array $manifest, mixed $raw, string $userId, string $mode = 'publish', ?array $pkg = null): array {
     $errors = [];
     $clean = [];
     $mediaUrls = [];
@@ -1343,7 +1397,7 @@ function tplValidatePayload(PDO $pdo, array $manifest, mixed $raw, string $userI
     $strict = $mode === 'publish';
     $templateId = (string)($manifest['template']['id'] ?? '');
 
-    $validateValue = static function (array $f, mixed $v, string $label) use (&$errors, &$mediaUrls, $strict, $pdo, $userId, $templateId, &$validateValue): mixed {
+    $validateValue = static function (array $f, mixed $v, string $label) use (&$errors, &$mediaUrls, $strict, $pdo, $userId, $templateId, $pkg, &$validateValue): mixed {
         $type = (string)$f['type'];
         $name = (string)$f['name'];
         switch ($type) {
@@ -1387,6 +1441,10 @@ function tplValidatePayload(PDO $pdo, array $manifest, mixed $raw, string $userI
                 if (!is_string($v) || preg_match('/^#[0-9a-fA-F]{6}$/', $v) !== 1) { $errors[$label] = 'must be a #RRGGBB colour'; return null; }
                 return $v;
             case 'image-upload':
+                // Package-owned images: verified files of this exact package version (no ownership row needed).
+                if (is_string($v) && $pkg !== null && (string)($pkg['template_id'] ?? '') === $templateId && tplIsPackageImageAsset($pkg, $v)) {
+                    return $v;
+                }
                 if (!is_string($v) || preg_match(TPL_MEDIA_URL_PATTERN, $v) !== 1) { $errors[$label] = 'must be an image uploaded through SmoochPage'; return null; }
                 if ($strict) {
                     $q = $pdo->prepare('SELECT user_id, template_id FROM template_media WHERE url = ? AND deleted_at IS NULL LIMIT 1');
@@ -1569,7 +1627,7 @@ function tplCardFromRequest(PDO $pdo, array $raw, string $userId): ?array {
         return null;
     }
     $manifest = json_decode((string)$pkg['manifest_json'], true) ?: [];
-    $res = tplValidatePayload($pdo, $manifest, $raw['d'] ?? null, $userId, 'publish');
+    $res = tplValidatePayload($pdo, $manifest, $raw['d'] ?? null, $userId, 'publish', $pkg);
     if ($res['errors']) {
         $first = array_key_first($res['errors']);
         throw new InvalidArgumentException(($first === '_' ? '' : $first . ' ') . $res['errors'][$first]);

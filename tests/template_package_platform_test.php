@@ -87,7 +87,9 @@ function syntheticPackage(?callable $mutateManifest = null): array {
     if ($mutateManifest) $m = $mutateManifest($m);
     $files = [];
     $files['dist/index.html'] = '<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><script type="module" crossorigin src="./assets/index-test.js"></script><link rel="stylesheet" href="./assets/index-test.css"></head><body><div id="root"></div></body></html>';
-    $files['dist/assets/index-test.js'] = 'console.log("tpl");';
+    // Minimal stand-in for a 3.0 builder: references the host bridge messages the importer requires.
+    $files['dist/assets/index-test.js'] = 'const t=["draft","draft-saved","publish-request","media-upload-request"];console.log(t);';
+    $files['dist/demo/photos/sample.webp'] = webpOf(64, 64);
     $files['dist/assets/index-test.css'] = 'body{margin:0}';
     $files['dist/demo/demo-payload.json'] = (string)file_get_contents($fx . '/preview/demo-payload.json');
     $sf = $m['storefront'];
@@ -173,6 +175,9 @@ $malicious = [
     'meta_refresh' => [['dist/index.html' => '<meta http-equiv="refresh" content="0;url=https://x">'], 'meta refresh'],
     'css_import' => [['dist/assets/index-test.css' => '@import url(https://evil.example/a.css);'], 'external host'],
     'non_utf8' => [['dist/assets/z.js' => "\xff\xfe\x00bad"], 'UTF-8'],
+    // Regression (production incident 2026-12-16): a builder that keeps photos as local blob: previews and
+    // never uploads or autosaves through the host must not pass import.
+    'legacy_builder_no_host_bridge' => [['dist/assets/index-test.js' => 'parent.postMessage({type:"publish-request"},"*");URL.createObjectURL(f);'], 'Host bridge'],
 ];
 foreach ($malicious as $label => [$extra, $needle]) {
     $files = $base;
@@ -396,6 +401,37 @@ check(tplValidatePayload($pdo, $manifest, $bad, 'user_1', 'draft')['errors'] ===
 $noPh = $good; $noPh['addPhotos'] = 'no';
 $vv = tplValidatePayload($pdo, $manifest, $noPh, 'user_1', 'publish');
 check($vv['errors'] === [] && !isset($vv['payload']['photos']), 'hidden photo group is dropped when photos are switched off');
+// Package-owned images (verified files of this exact package version) vs. everything else.
+$pkgImg = $good; $pkgImg['photos'][0]['src'] = 'demo/photos/sample.webp';
+$pv = tplValidatePayload($pdo, $manifest, $pkgImg, 'user_1', 'publish', $pkgA);
+check($pv['errors'] === [] && $pv['payload']['photos'][0]['src'] === 'demo/photos/sample.webp' && $pv['media_urls'] === [], 'package-owned image accepted (no ownership row, not collected as customer media)');
+check(tplValidatePayload($pdo, $manifest, $pkgImg, 'user_1', 'draft', $pkgA)['errors'] === [], 'package-owned image accepted in drafts');
+check(tplValidatePayload($pdo, $manifest, $pkgImg, 'user_1', 'publish')['errors'] !== [], 'package image reference without package context is rejected (fail closed)');
+foreach ([
+    'missing package file' => 'demo/photos/nope.webp',
+    'traversal' => 'demo/../../listing/thumbnail.webp',
+    'dot segment' => './demo/photos/sample.webp',
+    'absolute runtime path' => '/api/template-files.php/' . $pkgA['id'] . '/dist/demo/photos/sample.webp',
+    'non-image package file' => 'demo/demo-payload.json',
+    'outside entry folder' => '../listing/thumbnail.webp',
+    'script disguised' => 'assets/index-test.js',
+    'scheme' => 'data:image/webp;base64,AAAA',
+    'external URL' => 'https://evil.example/demo/photos/sample.webp',
+    'backslash' => 'demo\\photos\\sample.webp',
+] as $why => $src) {
+    $forged = $good; $forged['photos'][0]['src'] = $src;
+    check(tplValidatePayload($pdo, $manifest, $forged, 'user_1', 'publish', $pkgA)['errors'] !== [], "forged package asset rejected ({$why})");
+}
+$otherPkg = $pkgA; $otherPkg['template_id'] = 'another-template';
+check(tplValidatePayload($pdo, $manifest, $pkgImg, 'user_1', 'publish', $otherPkg)['errors'] !== [], "another template's package cannot vouch for an asset");
+$missing = $good; $missing['photos'][0]['src'] = '';
+check(tplValidatePayload($pdo, $manifest, $missing, 'user_1', 'publish', $pkgA)['errors'] !== [], 'photo with a missing image is rejected at publish');
+check(tplValidatePayload($pdo, $manifest, $stolen, 'user_1', 'publish', $pkgA)['errors'] !== [], "another customer's photo still rejected with package context");
+check(tplValidatePayload($pdo, $manifest, $ext, 'user_1', 'publish', $pkgA)['errors'] !== [], 'external URL still rejected with package context');
+$mixed = $good; $mixed['photos'][] = ['src' => 'demo/photos/sample.webp', 'caption' => 'sample'];
+$mv = tplValidatePayload($pdo, $manifest, $mixed, 'user_1', 'publish', $pkgA);
+check($mv['errors'] === [] && $mv['media_urls'] === ['/uploads/tplmedia/0123456789abcdef/tm_aaaaaaaaaaaaaaaa.webp'], 'uploaded + package images together: only the upload is ownership-tracked');
+
 $big = $good; $big['letter'] = str_repeat('a', 70000);
 check(isset(tplValidatePayload($pdo, $manifest, $big, 'user_1', 'publish')['errors']['_']), 'oversized payload rejected');
 check(isset(tplValidatePayload($pdo, $manifest, 'string', 'user_1', 'publish')['errors']['_']), 'non-object payload rejected');
@@ -450,6 +486,13 @@ if ($real !== '' && is_file($real)) {
     check($mp4 && abs((float)tplMp4Duration((string)file_get_contents($mp4['path'])) - 38.5) < 0.6, 'real package: stored MP4 duration verified');
     tplRemoveTree($storage . '-real');
     echo "Real package acceptance: included\n";
+}
+$legacy = getenv('TPL_LEGACY_ZIP') ?: '';
+if ($legacy !== '' && is_file($legacy)) {
+    // The exact 1.0.0 ZIP that was activated in production: photos stay local blob: previews, so it must be refused.
+    $lr = tplInspectZip($legacy);
+    check(!$lr['ok'] && ($lr['checks']['host_bridge'] ?? '') === 'FAIL', 'legacy 1.0.0 package (no host upload/autosave) is rejected by the host_bridge gate');
+    echo "Legacy package regression: included\n";
 } else {
     echo "Real package acceptance: skipped (pass the ZIP path to include it)\n";
 }

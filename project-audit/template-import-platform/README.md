@@ -18,6 +18,7 @@ touched. The branch now changes this so only an administrator import (flag on) c
 | [security-findings.md](security-findings.md) | Threat model, controls, residual risks, open verifications |
 | [test-results.md](test-results.md) | Actual results of every suite and the browser acceptance run |
 | [deployment-and-enablement.md](deployment-and-enablement.md) | Backup, deploy, production verification, enablement, rollback |
+| [incident-2026-12-16-photo-save.md](incident-2026-12-16-photo-save.md) | Live photo-save failure: root cause, fix, tests |
 
 First real package used as the acceptance fixture: **Lights-On Birthday Surprise** (`lights-on-birthday`),
 versions 1.0.0 (original) and 1.0.1 (adds host draft/upload/publish bridge). Nothing about this template is
