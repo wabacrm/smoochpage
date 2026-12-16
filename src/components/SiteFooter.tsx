@@ -1,27 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from './BrandLogo';
 
 export const SiteFooter: React.FC = () => {
   return (
     <footer className="site-footer">
       <div className="footer-brand">
-        <span
-          style={{
-            width: 24,
-            height: 24,
-            borderRadius: 7,
-            background: 'linear-gradient(135deg, #F4527E, #C8385A)',
-            color: '#fff',
-            fontFamily: 'Poppins, sans-serif',
-            fontWeight: 700,
-            fontSize: 10.5,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          sp.
-        </span>
+        <BrandLogo size={26} alt="" />
         <span>
           <strong>SmoochPage</strong> · smoochpage.store
         </span>

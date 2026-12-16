@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useCatalog } from '../data/catalog';
 import { logout, useAuth } from '../../lib/auth';
+import { BrandLogo } from '../../components/BrandLogo';
 import { MohitAuthModal } from './MohitAuthModal';
 import { formatAbsoluteTime, formatRelativeTime, resolveNotificationLink, useNotifications } from '../../lib/notifications';
 import { ROUTES, templatesCategoryPath, templatePath } from '../../routes';
@@ -92,7 +93,9 @@ export const MohitNavbar: React.FC = () => {
 
           {/* Brand (Centered on mobile, Left on desktop) */}
           <Link to={ROUTES.home} className="m-brand">
-            <span className="m-brand-icon">sp.</span>
+            <span className="m-brand-icon">
+              <BrandLogo alt="" />
+            </span>
             <span className="m-brand-word">smoochpage</span>
           </Link>
 
@@ -218,7 +221,9 @@ export const MohitNavbar: React.FC = () => {
           <aside className="m-drawer-panel" onClick={(e) => e.stopPropagation()}>
             <div className="m-drawer-head">
               <Link to={ROUTES.home} className="m-brand" onClick={() => setDrawerOpen(false)}>
-                <span className="m-brand-icon">sp.</span>
+                <span className="m-brand-icon">
+                  <BrandLogo alt="" />
+                </span>
                 <span className="m-brand-word">smoochpage</span>
               </Link>
               <button

@@ -1,12 +1,13 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { BrandLogo } from '../../components/BrandLogo';
 
 export const MohitFooter: React.FC = () => {
   return (
     <footer className="m-short-footer">
       <div className="m-sf-brand">
-        <span className="m-brand-icon" style={{ width: 26, height: 26, fontSize: 11, borderRadius: 8 }}>
-          sp.
+        <span className="m-brand-icon" style={{ width: 28, height: 28 }}>
+          <BrandLogo alt="" />
         </span>
         <span>
           <strong>SmoochPage</strong> · smoochpage.store

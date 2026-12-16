@@ -8,6 +8,7 @@ import {
   type AppUser,
 } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
+import { BrandLogo } from '../../components/BrandLogo';
 
 interface MohitAuthModalProps {
   open: boolean;
@@ -94,8 +95,8 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
           <button type="button" className="m-auth-close" aria-label="Close" onClick={onClose}>
             <X size={16} />
           </button>
-          <span className="m-brand-icon" style={{ margin: '0 auto' }}>
-            sp.
+          <span className="m-brand-icon" style={{ width: 48, height: 48, margin: '0 auto' }}>
+            <BrandLogo alt="SmoochPage" />
           </span>
           <h2>SmoochPage ✦</h2>
           <p>

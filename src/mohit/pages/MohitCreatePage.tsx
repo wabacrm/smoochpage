@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
+import { BrandLogo } from '../../components/BrandLogo';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
 import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest } from '../../lib/api';
@@ -299,8 +300,8 @@ export const MohitCreatePage: React.FC = () => {
           >
             <ArrowLeft size={16} />
           </Link>
-          <Link to={templatePath(product.slug)} className="m-brand-icon" style={{ textDecoration: 'none', flexShrink: 0 }}>
-            sp.
+          <Link to={templatePath(product.slug)} className="m-brand-icon" style={{ width: 30, height: 30, textDecoration: 'none', flexShrink: 0 }} aria-label={`Back to ${product.title}`}>
+            <BrandLogo alt="" />
           </Link>
         </div>
 
