@@ -20,7 +20,8 @@ export type TemplateKey =
   | 'bestieworld'
   | 'dilsefm'
   | 'littleworld'
-  | 'ourlittleworld';
+  | 'ourlittleworld'
+  | 'supposedtobehere';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -265,6 +266,17 @@ export interface CardPayload {
     secretNote: string;
     afterHoursNote: string;
     musicTrack: 'warm-lofi' | 'soft-piano' | 'silent';
+  };
+  /** TPL-008 You Were Supposed To Be Here structured payload */
+  supposedtobehere?: {
+    theme: 'daylight' | 'golden' | 'twilight';
+    openingSubtitle: string;
+    unsentDrafts: string[];
+    wouldHaveTold: string[];
+    ifYouWereHere: string;
+    keepsakeNote: string;
+    goodnightLine: string;
+    musicTrack: 'soft-piano' | 'rainy-lofi' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

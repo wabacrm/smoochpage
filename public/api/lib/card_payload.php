@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1033,6 +1033,53 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'cassetteNote' => $cassetteNote,
             'secretNote' => $secretNote,
             'afterHoursNote' => $afterHoursNote,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'supposedtobehere') {
+        $rawS = is_array($data['supposedtobehere'] ?? null) ? $data['supposedtobehere'] : [];
+        $allowedThemes = ['daylight', 'golden', 'twilight'];
+        $sTheme = (string)($rawS['theme'] ?? 'daylight');
+        if (!in_array($sTheme, $allowedThemes, true)) {
+            $sTheme = 'daylight';
+        }
+        $openingSubtitle = sanitizeStringInput($rawS['openingSubtitle'] ?? 'Today was just another day.', 160);
+        $rawDrafts = is_array($rawS['unsentDrafts'] ?? null) ? $rawS['unsentDrafts'] : [];
+        $safeDrafts = [];
+        foreach (array_slice($rawDrafts, 0, 6) as $d) {
+            $dt = sanitizeStringInput($d, 200);
+            if ($dt !== '') $safeDrafts[] = $dt;
+        }
+        if (count($safeDrafts) < 2) {
+            $onError(400, 'Requires at least 2 unsent text drafts', 'invalid_supposedtobehere_drafts');
+        }
+        $rawTold = is_array($rawS['wouldHaveTold'] ?? null) ? $rawS['wouldHaveTold'] : [];
+        $safeTold = [];
+        foreach (array_slice($rawTold, 0, 6) as $t) {
+            $tt = sanitizeStringInput($t, 200);
+            if ($tt !== '') $safeTold[] = $tt;
+        }
+        $ifYouWereHere = sanitizeStringInput($rawS['ifYouWereHere'] ?? 'We would have stayed out past sunset.', 260);
+        $keepsakeNote = sanitizeStringInput($rawS['keepsakeNote'] ?? 'Missing you always.', 1000);
+        if (mb_strlen($keepsakeNote, 'UTF-8') < 5) {
+            $onError(400, 'Keepsake note must be at least 5 characters', 'invalid_supposedtobehere_note');
+        }
+        $goodnightLine = sanitizeStringInput($rawS['goodnightLine'] ?? 'Goodnight.', 200);
+        $allowedTracks = ['soft-piano', 'rainy-lofi', 'silent'];
+        $musicTrack = (string)($rawS['musicTrack'] ?? 'soft-piano');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'soft-piano';
+        }
+        $clean['m'] = mb_substr($keepsakeNote, 0, 400, 'UTF-8');
+        $clean['supposedtobehere'] = [
+            'theme' => $sTheme,
+            'openingSubtitle' => $openingSubtitle,
+            'unsentDrafts' => $safeDrafts,
+            'wouldHaveTold' => $safeTold,
+            'ifYouWereHere' => $ifYouWereHere,
+            'keepsakeNote' => $keepsakeNote,
+            'goodnightLine' => $goodnightLine,
             'musicTrack' => $musicTrack,
         ];
     }

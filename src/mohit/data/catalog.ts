@@ -745,6 +745,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'you-were-supposed-to-be-here',
+    templateKey: 'supposedtobehere',
+    title: 'You Were Supposed To Be Here',
+    category: 'romance',
+    categoryLabel: 'I Miss You · Story',
+    tagline:
+      'Sunrise-to-midnight emotional pacing with unsent text drafts, golden-hour thoughts, keepsake box & starry goodnight.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · I Miss You',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FDE68A 0%, #312E81 100%)',
+    accent: '#9A3412',
+    emoji: '🌅',
+    bestFor: ['Long Distance', 'Partner', 'Missing You', 'Late Night'],
+    highlights: [
+      'Dynamic sunrise → afternoon → golden hour → midnight sky progression',
+      'Interactive unsent text drafts you can "Send it anyway"',
+      'Keepsake box reveal & starry goodnight replay',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

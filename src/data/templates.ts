@@ -762,6 +762,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Explore our moments, saved chats, cassette & After Hours note!'],
     },
   },
+  {
+    key: 'supposedtobehere',
+    category: 'romance',
+    accent: '#9A3412',
+    badge: '🌅',
+    title: {
+      hinglish: 'You Were Supposed To Be Here',
+      english: 'You Were Supposed To Be Here',
+    },
+    subtitle: {
+      hinglish: 'Sunrise-to-midnight miss-you story & unsent texts',
+      english: 'Sunrise-to-midnight miss-you story & unsent texts',
+    },
+    envelopeTitle: {
+      hinglish: 'You Were Supposed To Be Here 🌅🌙',
+      english: 'You Were Supposed To Be Here 🌅🌙',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne aaj ka poora din tumhe miss karte hue likha hai.',
+      english: 'wrote a sunrise-to-midnight story about missing you today.',
+    },
+    waIntro: {
+      hinglish: 'Aaj ka din tumhare bina adhoora tha — ye dekho 🌅🌙👇',
+      english: 'Today felt incomplete without you — open this 🌅🌙👇',
+    },
+    presets: {
+      hinglish: ['Subah se raat tak ke unsent messages aur keepsake box kholo!'],
+      english: ['Read the unsent drafts and open the midnight keepsake box!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

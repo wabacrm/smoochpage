@@ -479,8 +479,9 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     dilsefm: 49,
     littleworld: 99,
     ourlittleworld: 99,
+    supposedtobehere: 99,
   };
-  assert.equal(MOHIT_PRODUCTS.length, 22);
+  assert.equal(MOHIT_PRODUCTS.length, 23);
   for (const p of MOHIT_PRODUCTS) {
     assert.equal(p.price, expected[p.templateKey], `Unexpected price for ${p.templateKey}`);
   }
