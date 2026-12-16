@@ -80,6 +80,7 @@ import {
 } from '../admin/components/AdminSections';
 import { EmailAutomationCenter } from '../admin/components/EmailAutomationCenter';
 import { TemplatePackagesSection } from '../admin/components/TemplatePackagesSection';
+import { BouquetAdminSection } from '../admin/components/BouquetAdminSection';
 
 const DEFAULT_CONFIG: AdminConfig = {
   announcement: '',
@@ -114,6 +115,7 @@ const NAV_GROUPS: {
     items: [
       { id: 'templates', title: 'Templates', icon: <Layers size={16} /> },
       { id: 'packages', title: 'Template Packages', icon: <Package size={16} /> },
+      { id: 'bouquets', title: '3D Bouquets', icon: <Sparkles size={16} /> },
       { id: 'purchases', title: 'Template Ownership', icon: <Sparkles size={16} /> },
       { id: 'subscriptions', title: 'Subscriptions', icon: <Activity size={16} /> },
       { id: 'coupons', title: 'Coupons', icon: <Tag size={16} /> },
@@ -836,6 +838,8 @@ export const AdminPage: React.FC = () => {
           )}
 
           {activeSection === 'packages' && <TemplatePackagesSection />}
+
+          {activeSection === 'bouquets' && <BouquetAdminSection />}
 
           {activeSection === 'purchases' && (
             <PurchasesSection

@@ -10,6 +10,8 @@
 export const ROUTES = {
   home: '/',
   templates: '/templates',
+  bouquet: '/bouquet',
+  bouquetCreate: '/bouquet/create',
   auth: '/auth',
   start: '/start',
   account: '/account',
@@ -29,6 +31,9 @@ export const templatesCategoryPath = (category: string): string =>
 export const templatePath = (slug: string): string => `${ROUTES.templates}/${encodeURIComponent(slug)}`;
 export const demoPath = (slug: string): string => `/demo/${encodeURIComponent(slug)}`;
 export const createPath = (slug: string): string => `/create/${encodeURIComponent(slug)}`;
+export const bouquetPreviewPath = (id: string): string => `/bouquet/preview/${encodeURIComponent(id)}`;
+export const bouquetCheckoutPath = (id: string): string => `/bouquet/checkout/${encodeURIComponent(id)}`;
+export const bouquetRecipientPath = (slug: string): string => `/b/${encodeURIComponent(slug)}`;
 export const analyticsPath = (id: string): string => `/analytics/${encodeURIComponent(id)}`;
 export const accountPath = (params?: { tab?: string; order?: string }): string => {
   const qs = new URLSearchParams();
@@ -54,7 +59,7 @@ export const authPath = (opts: { next?: string; back?: string; mode?: 'auth' | '
  * Keep in sync with RESERVED_TEMPLATE_KEYS in public/api/lib/catalog.php.
  */
 export const RESERVED_ROOT_SEGMENTS: readonly string[] = [
-  'templates', 'demo', 'create', 'auth', 'start', 'account', 'analytics', 'notifications',
+  'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'analytics', 'notifications',
   'old', 'mohit', 'admin', 'api', 'assets',
   'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
 ];

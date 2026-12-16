@@ -171,6 +171,11 @@ const MohitHomePage = lazyWithRetry(() => import('./mohit/pages/MohitHomePage').
 const MohitProductPage = lazyWithRetry(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
 const MohitTemplatesPage = lazyWithRetry(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
 const MohitNotificationsPage = lazyWithRetry(() => import('./mohit/pages/MohitNotificationsPage').then((m) => ({ default: m.MohitNotificationsPage })));
+const BouquetLandingPage = lazyWithRetry(() => import('./bouquet/pages/BouquetLandingPage').then((m) => ({ default: m.BouquetLandingPage })));
+const BouquetCreatePage = lazyWithRetry(() => import('./bouquet/pages/BouquetCreatePage').then((m) => ({ default: m.BouquetCreatePage })));
+const BouquetPreviewPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetPreviewPage })));
+const BouquetCheckoutPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetCheckoutPage })));
+const BouquetRecipientPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetRecipientPage })));
 
 /**
  * Client-side fallback for legacy /mohit/* URLs (the server issues a 301 via .htaccess first).
@@ -208,6 +213,12 @@ export const App: React.FC = () => {
           <Route path="/templates/:slug" element={<MohitProductPage />} />
           <Route path="/demo/:slug" element={<MohitDemoPage />} />
           <Route path="/create/:slug" element={<MohitCreatePage />} />
+          {/* Independent 3D Bouquet Studio */}
+          <Route path="/bouquet" element={<BouquetLandingPage />} />
+          <Route path="/bouquet/create" element={<BouquetCreatePage />} />
+          <Route path="/bouquet/preview/:id" element={<BouquetPreviewPage />} />
+          <Route path="/bouquet/checkout/:id" element={<BouquetCheckoutPage />} />
+          <Route path="/b/:slug" element={<BouquetRecipientPage />} />
           <Route path="/auth" element={<MohitAuthPage mode="auth" />} />
           <Route path="/start" element={<MohitAuthPage mode="start" />} />
           <Route path="/account" element={<MohitAccountPage />} />

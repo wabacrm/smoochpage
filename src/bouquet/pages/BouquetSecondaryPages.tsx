@@ -1,0 +1,755 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Check, Copy, Lock, RotateCw, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { apiRequest } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
+import { bouquetCheckoutPath, bouquetRecipientPath, ROUTES } from '../../routes';
+import { loadRazorpayScript } from '../../utils/payment';
+import { getAddonById, getVarietyById, STATIONERY_PAPERS } from '../catalog/bouquetCatalog';
+import { BouquetStage3D, type CameraPreset } from '../components/BouquetStage3D';
+import { calculateBouquetPricing, createDefaultBouquetConfig } from '../pricing';
+import type { BouquetConfig, FlowerInstance } from '../types';
+import '../bouquet.css';
+
+function loadSessionBouquet(): BouquetConfig {
+  try {
+    const raw = sessionStorage.getItem('smooch_bouquet_draft_v1');
+    if (raw) {
+      const parsed = JSON.parse(raw) as BouquetConfig;
+      if (parsed && Array.isArray(parsed.flowers) && parsed.flowers.length > 0) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return createDefaultBouquetConfig();
+}
+
+export const BouquetPreviewPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [config, setConfig] = useState<BouquetConfig>(() => loadSessionBouquet());
+  const [selectedFlower, setSelectedFlower] = useState<FlowerInstance | null>(null);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('angle');
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [testGateOpen, setTestGateOpen] = useState(false);
+
+  useEffect(() => {
+    if (!id || id === 'session' || !user) return;
+    let cancelled = false;
+    void apiRequest<{ ok?: boolean; bouquet?: { id: string; config: BouquetConfig } }>(
+      `/api/bouquet.php?action=get_draft&id=${encodeURIComponent(id)}`,
+      { auth: true }
+    )
+      .then((res) => {
+        if (!cancelled && res?.ok && res.bouquet?.config) {
+          setConfig({ ...res.bouquet.config, id: res.bouquet.id });
+        }
+      })
+      .catch(() => {
+        // Session draft fallback remains active
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, user]);
+
+  const pricing = useMemo(() => calculateBouquetPricing(config), [config]);
+  const stationery =
+    STATIONERY_PAPERS.find((s) => s.id === config.messages.stationeryId) ?? STATIONERY_PAPERS[0];
+
+  const groupedFlowers = useMemo(() => {
+    const map = new Map<string, { name: string; count: number }>();
+    for (const f of config.flowers) {
+      const v = getVarietyById(f.varietyId);
+      const key = f.varietyId;
+      const prev = map.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(key, { name: v?.name || f.varietyId, count: 1 });
+      }
+    }
+    return Array.from(map.values());
+  }, [config.flowers]);
+
+  if (testGateOpen) {
+    return (
+      <div className="bq-twilight">
+        <span style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#E4A5B5', fontWeight: 700 }}>
+          PREVIEW · RECIPIENT REVEAL GATE
+        </span>
+        <h1>Someone picked every flower with you in mind...</h1>
+        <button type="button" className="bq-rose-cta" onClick={() => setTestGateOpen(false)}>
+          Open My Surprise ♡
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bq-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      <header className="bq-landing-nav" style={{ width: '100%' }}>
+        <Link
+          to={`${ROUTES.bouquetCreate}${id && id !== 'session' ? `?id=${encodeURIComponent(id)}` : ''}`}
+          className="bq-back-link"
+        >
+          <ArrowLeft size={15} />
+          <span>Back to Editor</span>
+        </Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="bq-back-link" style={{ cursor: 'pointer' }} onClick={() => setTestGateOpen(true)}>
+            <Sparkles size={14} />
+            <span>Test Reveal Gate</span>
+          </button>
+          <span className="bq-back-link" style={{ background: '#FEF3C7', color: '#92400E', borderColor: '#FDE68A' }}>
+            Preview Mode — Not Yet Published
+          </span>
+        </div>
+      </header>
+
+      <main
+        style={{
+          maxWidth: 1200,
+          width: '100%',
+          margin: '0 auto',
+          padding: '8px 20px 40px',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
+          gap: 20,
+          alignItems: 'start',
+        }}
+      >
+        {/* Interactive 3D Preview Stage */}
+        <div className="bq-landing-stage-card" style={{ height: 480 }}>
+          <div className="bq-hud-top">
+            <div className="bq-hud-group">
+              {(['front', 'top', 'angle'] as const).map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`bq-hud-pill ${cameraPreset === preset ? 'active' : ''}`}
+                  onClick={() => setCameraPreset(preset)}
+                >
+                  {preset[0].toUpperCase() + preset.slice(1)}
+                </button>
+              ))}
+              <button
+                type="button"
+                className={`bq-hud-pill ${autoRotate ? 'active' : ''}`}
+                onClick={() => setAutoRotate((r) => !r)}
+              >
+                <RotateCw size={13} />
+                <span>Spin</span>
+              </button>
+            </div>
+          </div>
+
+          <BouquetStage3D
+            config={config}
+            cameraPreset={cameraPreset}
+            autoRotate={autoRotate}
+            selectedInstanceId={selectedFlower?.instanceId ?? null}
+            onSelectFlower={(f) => setSelectedFlower(f)}
+          />
+
+          {selectedFlower && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 14,
+                left: 14,
+                right: 14,
+                zIndex: 20,
+                background: 'rgba(255,255,255,0.96)',
+                padding: '10px 14px',
+                borderRadius: 14,
+                border: '1px solid rgba(29,34,59,0.12)',
+                fontSize: 13,
+              }}
+            >
+              <strong>{getVarietyById(selectedFlower.varietyId)?.name || selectedFlower.varietyId}:</strong>{' '}
+              {selectedFlower.secretMessage
+                ? selectedFlower.secretMessage
+                : 'No secret note attached to this bloom yet.'}
+            </div>
+          )}
+        </div>
+
+        {/* Dedication Card & Itemized Breakdown */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              background: stationery.bgHex,
+              border: `1.5px solid ${stationery.borderHex}`,
+              borderRadius: 20,
+              padding: 20,
+              color: stationery.id === 'midnight-gold' ? '#FFFFFF' : '#1D223B',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.7 }}>
+              Dedication Card · {stationery.name}
+            </div>
+            <h2 style={{ fontFamily: 'var(--bq-serif)', fontSize: 22, margin: '6px 0 8px' }}>
+              {config.messages.recipientName ? `For ${config.messages.recipientName}` : 'For Someone Special'}
+            </h2>
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-wrap' }}>
+              {config.messages.dedication || 'Add a dedication note in the Messages tab of the editor.'}
+            </p>
+            <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>
+              {config.messages.senderName ? `— With love, ${config.messages.senderName}` : '— From your secret admirer'}
+            </div>
+          </div>
+
+          <div className="bq-section-block" style={{ marginBottom: 0 }}>
+            <h4>Itemized Bouquet ({pricing.totalPieces} pieces · ₹{pricing.totalInr})</h4>
+            {groupedFlowers.length === 0 ? (
+              <p style={{ fontSize: 12.5, color: '#64667A', margin: 0 }}>No blooms added yet.</p>
+            ) : (
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+                {groupedFlowers.map((g) => (
+                  <li key={g.name} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{g.name} × {g.count}</span>
+                    <strong>₹{g.count}</strong>
+                  </li>
+                ))}
+                {config.addons.map((a) => (
+                  <li key={a.addonId} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span>{getAddonById(a.addonId)?.name || a.addonId} × {a.quantity}</span>
+                    <strong>₹{a.quantity}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <Link
+            to={bouquetCheckoutPath(id || config.id || 'session')}
+            className="bq-navy-cta"
+            style={{ width: '100%' }}
+          >
+            <span>Proceed to Checkout · ₹{pricing.totalInr}</span>
+          </Link>
+        </div>
+      </main>
+    </div>
+  );
+};
+
+export const BouquetCheckoutPage: React.FC = () => {
+  const { id } = useParams<{ id: string }>();
+  const { user } = useAuth();
+  const [config, setConfig] = useState<BouquetConfig>(() => loadSessionBouquet());
+  const [bouquetId, setBouquetId] = useState<string | null>(id && id !== 'session' ? id : config.id);
+  const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!id || id === 'session' || !user) return;
+    let cancelled = false;
+    void apiRequest<{
+      ok?: boolean;
+      bouquet?: {
+        id: string;
+        config: BouquetConfig;
+        payment_status?: string;
+        is_published?: boolean;
+        recipient_slug?: string | null;
+      };
+    }>(`/api/bouquet.php?action=get_draft&id=${encodeURIComponent(id)}`, { auth: true })
+      .then((res) => {
+        if (cancelled || !res?.ok || !res.bouquet) return;
+        setBouquetId(res.bouquet.id);
+        if (res.bouquet.config) {
+          setConfig({ ...res.bouquet.config, id: res.bouquet.id });
+        }
+        if (res.bouquet.payment_status === 'paid' && res.bouquet.is_published && res.bouquet.recipient_slug) {
+          setPublishedSlug(res.bouquet.recipient_slug);
+        }
+      })
+      .catch(() => {
+        // Keep session fallback
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, user]);
+
+  const pricing = useMemo(() => calculateBouquetPricing(config), [config]);
+
+  const handlePayAndPublish = async () => {
+    if (!user) return;
+    if (pricing.totalPieces < 1) {
+      setError('Add at least 1 flower or add-on before checkout.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      let targetId = bouquetId && bouquetId !== 'session' ? bouquetId : config.id;
+      if (!targetId || targetId === 'session') {
+        const saved = await apiRequest<{ ok?: boolean; id?: string }>('/api/bouquet.php?action=save_draft', {
+          method: 'POST',
+          auth: true,
+          body: { id: null, config },
+        });
+        if (!saved?.ok || !saved.id) {
+          throw new Error('Could not save your bouquet draft before checkout.');
+        }
+        targetId = saved.id;
+        setBouquetId(targetId);
+      }
+
+      const order = await apiRequest<{
+        ok: boolean;
+        order_id: string;
+        amount_paise: number;
+        currency: string;
+        key_id: string;
+      }>('/api/bouquet-checkout.php?action=create_order', {
+        method: 'POST',
+        auth: true,
+        body: { bouquet_id: targetId },
+      });
+
+      const sdkOk = await loadRazorpayScript();
+      const RazorpayCtor = (
+        window as unknown as { Razorpay?: new (opts: Record<string, unknown>) => { open: () => void } }
+      ).Razorpay;
+      if (!sdkOk || !RazorpayCtor) {
+        throw new Error('Could not load Razorpay checkout. Please check your connection and retry.');
+      }
+
+      const rzp = new RazorpayCtor({
+        key: order.key_id,
+        amount: order.amount_paise,
+        currency: order.currency,
+        name: 'SmoochPage 3D Bouquet Studio',
+        description: `${pricing.totalPieces} pieces custom 3D bouquet`,
+        order_id: order.order_id,
+        prefill: {
+          name: user.name || config.messages.senderName || '',
+          email: user.email || '',
+        },
+        theme: { color: '#C8385A' },
+        handler: async (resp: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const verified = await apiRequest<{
+              ok: boolean;
+              recipient_slug: string;
+            }>('/api/bouquet-checkout.php?action=verify', {
+              method: 'POST',
+              auth: true,
+              body: resp,
+            });
+            if (verified?.ok && verified.recipient_slug) {
+              setPublishedSlug(verified.recipient_slug);
+            } else {
+              setError('Payment verification did not return a published link.');
+            }
+          } catch (ve) {
+            setError(ve instanceof Error ? ve.message : 'Payment verification failed.');
+          } finally {
+            setBusy(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setBusy(false),
+        },
+      });
+      rzp.open();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Checkout could not be started.');
+      setBusy(false);
+    }
+  };
+
+  const shareUrl = publishedSlug ? `${window.location.origin}${bouquetRecipientPath(publishedSlug)}` : '';
+
+  return (
+    <div className="bq-root" style={{ padding: '24px 16px', minHeight: '100vh' }}>
+      <div style={{ maxWidth: 540, margin: '0 auto', background: '#FFFFFF', borderRadius: 24, padding: 24, border: '1px solid rgba(29,34,59,0.1)' }}>
+        <Link
+          to={`${ROUTES.bouquetCreate}${bouquetId && bouquetId !== 'session' ? `?id=${encodeURIComponent(bouquetId)}` : ''}`}
+          className="bq-back-link"
+          style={{ marginBottom: 16 }}
+        >
+          <ArrowLeft size={15} />
+          <span>Back to Bouquet Editor</span>
+        </Link>
+
+        <h1 className="bq-drawer-title" style={{ marginTop: 8 }}>Bouquet Checkout</h1>
+        <p className="bq-drawer-sub">
+          Draft reference: <code>{bouquetId || 'session'}</code>
+        </p>
+
+        <div className="bq-section-block">
+          <h4>Server-Verified Piece Summary</h4>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6 }}>
+            <span>Flowers ({pricing.flowerCount} × ₹1)</span>
+            <strong>₹{pricing.flowerCount}</strong>
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6 }}>
+            <span>Greenery &amp; Accents ({pricing.addonCount} × ₹1)</span>
+            <strong>₹{pricing.addonCount}</strong>
+          </div>
+          {pricing.customUrlInr > 0 && (
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 6 }}>
+              <span>Custom URL (/b/{config.customSlug})</span>
+              <strong>₹{pricing.customUrlInr}</strong>
+            </div>
+          )}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 15, paddingTop: 8, borderTop: '1px solid rgba(29,34,59,0.1)' }}>
+            <strong>Total Payable</strong>
+            <strong>₹{pricing.totalInr}</strong>
+          </div>
+        </div>
+
+        {error && (
+          <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', borderRadius: 12, padding: '10px 12px', fontSize: 13, marginBottom: 12 }}>
+            {error}
+          </div>
+        )}
+
+        {publishedSlug ? (
+          <div className="bq-section-block" style={{ background: '#ECFDF5', borderColor: '#A7F3D0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, fontWeight: 700, color: '#065F46', marginBottom: 8 }}>
+              <Sparkles size={16} />
+              <span>Your 3D Bouquet Is Live!</span>
+            </div>
+            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#047857' }}>
+              Share this private link with {config.messages.recipientName || 'your recipient'}:
+            </p>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+              <input type="text" readOnly value={shareUrl} className="bq-input" style={{ flex: 1, fontSize: 12.5 }} />
+              <button
+                type="button"
+                className="bq-cat-pill"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(shareUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+              >
+                {copied ? <Check size={14} /> : <Copy size={14} />}
+              </button>
+            </div>
+            <Link to={bouquetRecipientPath(publishedSlug)} className="bq-navy-cta" style={{ width: '100%' }}>
+              <span>Open Recipient Experience →</span>
+            </Link>
+          </div>
+        ) : !user ? (
+          <Link to={ROUTES.auth} className="bq-navy-cta" style={{ width: '100%' }}>
+            <span>Sign in to Checkout · ₹{pricing.totalInr}</span>
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="bq-navy-cta"
+            style={{ width: '100%' }}
+            disabled={busy || pricing.totalPieces < 1}
+            onClick={() => void handlePayAndPublish()}
+          >
+            <span>{busy ? 'Opening Secure Checkout…' : `Pay ₹${pricing.totalInr} & Publish Bouquet`}</span>
+          </button>
+        )}
+
+        <p style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: '#64667A', margin: '12px 0 0' }}>
+          <ShieldCheck size={14} color="#16A34A" />
+          <span>Verified by Razorpay HMAC signature &amp; webhook reconciliation.</span>
+        </p>
+      </div>
+    </div>
+  );
+};
+
+interface PublicBouquetResponse {
+  ok: boolean;
+  locked?: boolean;
+  id?: string;
+  slug?: string;
+  config?: BouquetConfig;
+  audio_url?: string | null;
+  published_at?: number | null;
+}
+
+export const BouquetRecipientPage: React.FC = () => {
+  const { slug } = useParams<{ slug: string }>();
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [pin, setPin] = useState('');
+  const [pinErr, setPinErr] = useState<string | null>(null);
+  const [unlockToken, setUnlockToken] = useState('');
+  const [bouquetData, setBouquetData] = useState<{
+    id: string;
+    slug: string;
+    config: BouquetConfig;
+    audio_url: string | null;
+    published_at: number | null;
+  } | null>(null);
+  const [opened, setOpened] = useState(false);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('top');
+  const [selectedFlower, setSelectedFlower] = useState<FlowerInstance | null>(null);
+  const [muted, setMuted] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const loadRecipient = useCallback(
+    async (token = unlockToken) => {
+      if (!slug) {
+        setNotFound(true);
+        setLoading(false);
+        return;
+      }
+      setLoading(true);
+      setNotFound(false);
+      try {
+        const qs = new URLSearchParams({ action: 'recipient', slug });
+        if (token) qs.set('token', token);
+        const res = await apiRequest<PublicBouquetResponse>(`/api/bouquet.php?${qs.toString()}`, {
+          auth: false,
+        });
+        if (res?.locked) {
+          setLocked(true);
+          setBouquetData(null);
+        } else if (res?.ok && res.config && res.id) {
+          setLocked(false);
+          setBouquetData({
+            id: res.id,
+            slug: res.slug || slug,
+            config: res.config,
+            audio_url: res.audio_url ?? null,
+            published_at: res.published_at ?? null,
+          });
+        } else {
+          setNotFound(true);
+        }
+      } catch {
+        setNotFound(true);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [slug, unlockToken]
+  );
+
+  useEffect(() => {
+    void loadRecipient();
+  }, [loadRecipient]);
+
+  const handleUnlock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slug || !pin.trim()) return;
+    setPinErr(null);
+    try {
+      const res = await apiRequest<{ ok: boolean; token?: string }>('/api/bouquet.php?action=unlock', {
+        method: 'POST',
+        auth: false,
+        body: { slug, pin: pin.trim() },
+      });
+      if (res?.ok && res.token) {
+        setUnlockToken(res.token);
+        await loadRecipient(res.token);
+      }
+    } catch (err) {
+      setPinErr(err instanceof Error ? err.message : 'Incorrect PIN. Please try again.');
+    }
+  };
+
+  const handleOpenSurprise = () => {
+    setOpened(true);
+    setTimeout(() => setCameraPreset('front'), 320);
+    if (bouquetData?.audio_url && audioRef.current) {
+      audioRef.current.volume = 0.7;
+      void audioRef.current.play().catch(() => {
+        // Autoplay fallback handled by mute/play toggle
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="bq-twilight">
+        <h1>Preparing your bouquet…</h1>
+      </div>
+    );
+  }
+
+  if (notFound) {
+    return (
+      <div className="bq-twilight">
+        <h1>This bouquet link is unavailable</h1>
+        <p style={{ color: 'rgba(255,255,255,0.72)', maxWidth: 380, textAlign: 'center', fontSize: 14 }}>
+          It may have been unpublished or the address may be incorrect.
+        </p>
+        <Link to={ROUTES.bouquetCreate} className="bq-rose-cta" style={{ textDecoration: 'none' }}>
+          Create Your Own Bouquet →
+        </Link>
+      </div>
+    );
+  }
+
+  if (locked) {
+    return (
+      <div className="bq-twilight">
+        <Lock size={28} color="#E4A5B5" style={{ marginBottom: 12 }} />
+        <h1>Enter Secret PIN</h1>
+        <p style={{ color: 'rgba(255,255,255,0.75)', fontSize: 14, marginBottom: 18 }}>
+          This bouquet is privately locked for its recipient.
+        </p>
+        <form onSubmit={(e) => void handleUnlock(e)} style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 280 }}>
+          <input
+            type="password"
+            maxLength={12}
+            value={pin}
+            onChange={(e) => setPin(e.target.value)}
+            placeholder="Enter PIN"
+            className="bq-input"
+            style={{ textAlign: 'center', letterSpacing: '0.2em' }}
+          />
+          {pinErr && <div style={{ color: '#FCA5A5', fontSize: 12.5, textAlign: 'center' }}>{pinErr}</div>}
+          <button type="submit" className="bq-rose-cta">
+            Unlock Bouquet
+          </button>
+        </form>
+      </div>
+    );
+  }
+
+  if (!bouquetData) return null;
+
+  const cfg = bouquetData.config;
+  const stationery =
+    STATIONERY_PAPERS.find((s) => s.id === cfg.messages.stationeryId) ?? STATIONERY_PAPERS[0];
+
+  if (!opened) {
+    return (
+      <div className="bq-twilight">
+        {bouquetData.audio_url && <audio ref={audioRef} src={bouquetData.audio_url} loop muted={muted} />}
+        <span style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#E4A5B5', fontWeight: 700 }}>
+          SMOOCHPAGE · 3D BOUQUET
+        </span>
+        <h1>
+          {cfg.messages.recipientName
+            ? `${cfg.messages.recipientName}, someone picked every flower with you in mind...`
+            : 'Someone picked every flower with you in mind...'}
+        </h1>
+        <button type="button" className="bq-rose-cta" onClick={handleOpenSurprise}>
+          OPEN MY SURPRISE ♡
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bq-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+      {bouquetData.audio_url && <audio ref={audioRef} src={bouquetData.audio_url} loop muted={muted} />}
+      <header className="bq-landing-nav" style={{ width: '100%' }}>
+        <span style={{ fontWeight: 700, fontSize: 14 }}>
+          {cfg.messages.recipientName ? `For ${cfg.messages.recipientName}` : 'Your 3D Bouquet'}
+        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {bouquetData.audio_url && (
+            <button
+              type="button"
+              className="bq-hud-pill"
+              onClick={() => {
+                setMuted((m) => !m);
+                if (audioRef.current && audioRef.current.paused) {
+                  void audioRef.current.play().catch(() => {});
+                }
+              }}
+              aria-label={muted ? 'Unmute music' : 'Mute music'}
+            >
+              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+            </button>
+          )}
+          <Link to={ROUTES.bouquetCreate} className="bq-back-link">
+            Create Your Own Bouquet →
+          </Link>
+        </div>
+      </header>
+
+      <main className="bq-preview-grid">
+        <div className="bq-preview-stage">
+          <BouquetStage3D
+            config={cfg}
+            cameraPreset={cameraPreset}
+            autoRotate
+            selectedInstanceId={selectedFlower?.instanceId ?? null}
+            onSelectFlower={(f) => setSelectedFlower(f)}
+          />
+          {selectedFlower && (
+            <div
+              style={{
+                position: 'absolute',
+                bottom: 14,
+                left: 14,
+                right: 14,
+                zIndex: 20,
+                background: 'rgba(255,255,255,0.96)',
+                padding: '10px 14px',
+                borderRadius: 14,
+                border: '1px solid rgba(29,34,59,0.12)',
+                fontSize: 13,
+              }}
+            >
+              <strong>{getVarietyById(selectedFlower.varietyId)?.name || selectedFlower.varietyId}:</strong>{' '}
+              {selectedFlower.secretMessage || 'Picked especially for this bouquet.'}
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              background: stationery.bgHex,
+              border: `1.5px solid ${stationery.borderHex}`,
+              borderRadius: 20,
+              padding: 20,
+              color: stationery.id === 'midnight-gold' ? '#FFFFFF' : '#1D223B',
+            }}
+          >
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.7 }}>
+              Dedication Card
+            </div>
+            <h2 style={{ fontFamily: 'var(--bq-serif)', fontSize: 22, margin: '6px 0 8px' }}>
+              {cfg.messages.recipientName ? `For ${cfg.messages.recipientName}` : 'For You'}
+            </h2>
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-wrap' }}>
+              {cfg.messages.dedication || 'Sent with love and gratitude.'}
+            </p>
+            <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>
+              {cfg.messages.senderName ? `— ${cfg.messages.senderName}` : '— With love'}
+            </div>
+          </div>
+
+          <div className="bq-section-block" style={{ marginBottom: 0 }}>
+            <h4>Tap any bloom in 3D to read its secret note ({cfg.flowers.length} blooms)</h4>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+              {cfg.flowers.map((f, i) => (
+                <li key={f.instanceId} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>#{i + 1} {getVarietyById(f.varietyId)?.name || f.varietyId}</span>
+                  <span style={{ color: '#64667A' }}>{f.secretMessage ? 'Has note' : 'Bloom'}</span>
+                </li>
+              ))}
+              {cfg.addons.map((a) => (
+                <li key={a.addonId} style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>{getAddonById(a.addonId)?.name || a.addonId} × {a.quantity}</span>
+                  <span style={{ color: '#64667A' }}>Accent</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+};

@@ -23,7 +23,7 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(lib|logs|vendor|cards|orders|storage)(/|$) - [F,L,NC]
+  RewriteRule ^(lib|logs|vendor|cards|orders|storage|migrations)(/|$) - [F,L,NC]
 </IfModule>
 
 # Isolated template runtime: the PHP script sets its own sandboxing CSP and framing policy per file.

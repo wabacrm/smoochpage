@@ -13,7 +13,7 @@ declare(strict_types=1);
  * Keep in sync with RESERVED_ROOT_SEGMENTS in src/routes.ts.
  */
 const RESERVED_TEMPLATE_KEYS = [
-    'templates', 'demo', 'create', 'auth', 'start', 'account', 'analytics', 'notifications',
+    'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'analytics', 'notifications',
     'old', 'mohit', 'admin', 'api', 'assets',
     'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
 ];
