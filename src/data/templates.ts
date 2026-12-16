@@ -492,6 +492,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Answer every question carefully — Hug Tokens & dares await!'],
     },
   },
+  {
+    key: 'openwhen',
+    category: 'romance',
+    accent: '#9F1239',
+    badge: '✉️',
+    title: {
+      hinglish: 'Open When Letters',
+      english: 'Open When Letters',
+    },
+    subtitle: {
+      hinglish: 'Ribbon-tied wax-sealed letters',
+      english: 'Ribbon-tied wax-sealed letters',
+    },
+    envelopeTitle: {
+      hinglish: 'Open When Letters ✉️❤️',
+      english: 'Open When Letters ✉️❤️',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye sealed letters ka bundle bheja hai.',
+      english: 'tied a bundle of sealed letters just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye Open When Letters ka bundle banaya hai ✉️💖👇',
+      english: 'I made a bundle of Open When Letters for you ✉️💖👇',
+    },
+    presets: {
+      hinglish: ['Har mood ke liye ek sealed khat — jab zaroorat ho tab kholna.'],
+      english: ['A sealed letter for every mood — open each one when you need it.'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

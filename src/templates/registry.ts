@@ -3,6 +3,7 @@ import { RESERVED_ROOT_SEGMENTS } from '../routes';
 import type { TemplateExperienceProps, TemplateManifest, TemplateRegistryEntry } from './types';
 import { STARLIGHT_MANIFEST } from './starlight/manifest';
 import { BOARDEXAM_MANIFEST } from './boardexam/manifest';
+import { OPENWHEN_MANIFEST } from './openwhen/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -77,6 +78,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./boardexam/BoardExamExperience').then((m) => ({
       default: m.BoardExamExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: OPENWHEN_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./openwhen/OpenWhenBuilder').then((m) => ({ default: m.OpenWhenBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./openwhen/OpenWhenExperience').then((m) => ({
+      default: m.OpenWhenExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

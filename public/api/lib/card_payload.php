@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -504,6 +504,65 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'certificateTitle' => $certTitle,
             'passMessage' => $passMsg,
             'hugTokenReward' => $hugReward,
+        ];
+    }
+
+    if ($tplKey === 'openwhen') {
+        $rawOw = is_array($data['openwhen'] ?? null) ? $data['openwhen'] : [];
+        $allowedThemes = ['kraft', 'blush', 'midnight'];
+        $owTheme = (string)($rawOw['theme'] ?? 'kraft');
+        if (!in_array($owTheme, $allowedThemes, true)) {
+            $owTheme = 'kraft';
+        }
+        $introNote = sanitizeStringInput($rawOw['introNote'] ?? 'Sealed letters for every kind of day.', 280);
+        $closingNote = sanitizeStringInput($rawOw['closingNote'] ?? 'No matter what day it is, I am always right here with you.', 400);
+        $allowedTracks = ['warm-acoustic', 'soft-piano', 'rainy-lofi', 'silent'];
+        $musicTrack = (string)($rawOw['musicTrack'] ?? 'warm-acoustic');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'warm-acoustic';
+        }
+        $rawLetters = is_array($rawOw['letters'] ?? null) ? $rawOw['letters'] : [];
+        if (count($rawLetters) < 3 || count($rawLetters) > 20) {
+            $onError(400, 'Open When Letters requires between 3 and 20 letters', 'invalid_openwhen_letters');
+        }
+        $safeLetters = [];
+        foreach ($rawLetters as $idx => $ltr) {
+            if (!is_array($ltr)) {
+                $onError(400, 'Invalid letter entry', 'invalid_openwhen_letters');
+            }
+            $prompt = sanitizeStringInput($ltr['prompt'] ?? '', 80);
+            $body = sanitizeStringInput($ltr['body'] ?? '', 1200);
+            if (mb_strlen($prompt, 'UTF-8') < 3) {
+                $onError(400, 'Each envelope prompt must be at least 3 characters', 'invalid_openwhen_letters');
+            }
+            if (mb_strlen($body, 'UTF-8') < 5) {
+                $onError(400, 'Each letter body must be at least 5 characters', 'invalid_openwhen_letters');
+            }
+            $unlockDate = trim((string)($ltr['unlockDate'] ?? ''));
+            if ($unlockDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $unlockDate) !== 1) {
+                $unlockDate = '';
+            }
+            $lid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($ltr['id'] ?? ('ltr_' . ($idx + 1))));
+            if ($lid === '') {
+                $lid = 'ltr_' . ($idx + 1);
+            }
+            $entry = [
+                'id' => $lid,
+                'prompt' => $prompt,
+                'body' => $body,
+            ];
+            if ($unlockDate !== '') {
+                $entry['unlockDate'] = $unlockDate;
+            }
+            $safeLetters[] = $entry;
+        }
+        $clean['m'] = mb_substr($introNote !== '' ? $introNote : $closingNote, 0, 400, 'UTF-8');
+        $clean['openwhen'] = [
+            'theme' => $owTheme,
+            'introNote' => $introNote,
+            'closingNote' => $closingNote,
+            'musicTrack' => $musicTrack,
+            'letters' => $safeLetters,
         ];
     }
 

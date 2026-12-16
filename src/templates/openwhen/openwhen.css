@@ -1,0 +1,296 @@
+/* Scoped styles for TPL-012: Open When Letters */
+.ow-root {
+  min-height: 100vh;
+  overflow-x: clip;
+  font-family: 'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background 0.3s ease;
+}
+
+.ow-root.theme-kraft {
+  background: radial-gradient(circle at 50% 0%, #c8a87e 0%, #a88459 55%, #735434 100%);
+  color: #2f2014;
+}
+
+.ow-root.theme-blush {
+  background: radial-gradient(circle at 50% 0%, #fff1f5 0%, #fce7f3 60%, #f5d0fe 100%);
+  color: #3b1728;
+}
+
+.ow-root.theme-midnight {
+  background: radial-gradient(circle at 50% 0%, #1e294a 0%, #11182d 65%, #090d1a 100%);
+  color: #f1f5f9;
+}
+
+.ow-stage {
+  min-height: 100vh;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 24px 16px 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ow-stage.is-preview {
+  min-height: 100%;
+  padding: 18px 12px 48px;
+}
+
+.ow-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.78;
+}
+
+.ow-serif-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(28px, 5.5vw, 40px);
+  font-weight: 700;
+  margin: 6px 0 8px;
+  line-height: 1.1;
+}
+
+.ow-bundle-wrap {
+  position: relative;
+  width: 100%;
+  max-width: 310px;
+  margin: 26px auto 22px;
+  padding: 20px 18px;
+  border-radius: 14px;
+  background: #f5ead6;
+  color: #2f2014;
+  border: 1px solid rgba(47, 32, 20, 0.2);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.24), 8px 8px 0 rgba(235, 220, 194, 0.85), 14px 14px 0 rgba(218, 199, 168, 0.7);
+}
+
+.theme-blush .ow-bundle-wrap {
+  background: #fff9fb;
+  color: #3b1728;
+  box-shadow: 0 18px 36px rgba(131, 24, 67, 0.14), 8px 8px 0 rgba(252, 231, 243, 0.9);
+}
+
+.theme-midnight .ow-bundle-wrap {
+  background: #1d2948;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.3);
+  box-shadow: 0 18px 36px rgba(0, 0, 0, 0.45), 8px 8px 0 rgba(30, 41, 74, 0.9);
+}
+
+.ow-ribbon-v {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 10px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #8b6844, #b08a5d, #8b6844);
+}
+
+.ow-ribbon-h {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 10px;
+  transform: translateY(-50%);
+  background: linear-gradient(180deg, #8b6844, #b08a5d, #8b6844);
+}
+
+.theme-blush .ow-ribbon-v,
+.theme-blush .ow-ribbon-h {
+  background: linear-gradient(90deg, #db2777, #f472b6, #db2777);
+}
+
+.theme-midnight .ow-ribbon-v,
+.theme-midnight .ow-ribbon-h {
+  background: linear-gradient(90deg, #64748b, #cbd5e1, #64748b);
+}
+
+.ow-bow-badge {
+  position: relative;
+  z-index: 2;
+  width: 54px;
+  height: 54px;
+  margin: 18px auto;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+}
+
+.theme-blush .ow-bow-badge {
+  background: #d97706;
+}
+
+.theme-midnight .ow-bow-badge {
+  background: #475569;
+}
+
+.ow-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.ow-env-card {
+  position: relative;
+  text-align: left;
+  min-height: 132px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  background: #fbf3e4;
+  color: #2f2014;
+  border: 1.5px solid rgba(47, 32, 20, 0.18);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transition: transform 0.16s ease;
+}
+
+.ow-env-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.ow-env-card:disabled {
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+.theme-blush .ow-env-card {
+  background: #ffffff;
+  color: #3b1728;
+  border-color: rgba(219, 39, 119, 0.2);
+}
+
+.theme-midnight .ow-env-card {
+  background: #1e294a;
+  color: #f8fafc;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.ow-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.ow-status-chip.is-sealed {
+  background: rgba(185, 28, 28, 0.12);
+  color: #b91c1c;
+}
+
+.ow-status-chip.is-opened {
+  background: rgba(22, 163, 74, 0.14);
+  color: #15803d;
+}
+
+.ow-status-chip.is-locked {
+  background: rgba(100, 116, 139, 0.16);
+  color: #475569;
+}
+
+.theme-midnight .ow-status-chip.is-sealed {
+  background: rgba(248, 113, 113, 0.2);
+  color: #fecaca;
+}
+
+.theme-midnight .ow-status-chip.is-opened {
+  background: rgba(74, 222, 128, 0.2);
+  color: #bbf7d0;
+}
+
+.ow-paper-sheet {
+  width: 100%;
+  background: #fffdf8;
+  color: #2f2014;
+  border-radius: 18px;
+  padding: 26px 22px;
+  border: 1px solid rgba(47, 32, 20, 0.16);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.22);
+}
+
+.theme-midnight .ow-paper-sheet {
+  background: #1a2442;
+  color: #f1f5f9;
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.ow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 12px 22px;
+  border-radius: 999px;
+  border: none;
+  background: #9f1239;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+}
+
+.ow-btn.is-secondary {
+  background: rgba(255, 255, 255, 0.9);
+  color: #1d223b;
+  border: 1px solid rgba(29, 34, 59, 0.18);
+  box-shadow: none;
+}
+
+.ow-music-fab {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.92);
+  color: #9f1239;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  z-index: 30;
+}
+
+.ow-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.58);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 50;
+}
+
+.ow-modal-card {
+  width: 100%;
+  max-width: 380px;
+  background: #fffdf8;
+  color: #1d223b;
+  border-radius: 20px;
+  padding: 22px;
+  text-align: center;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.3);
+}

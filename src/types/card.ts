@@ -11,7 +11,8 @@ export type TemplateKey =
   | 'diwali'
   | 'dinner'
   | 'starlight'
-  | 'boardexam';
+  | 'boardexam'
+  | 'openwhen';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -143,6 +144,19 @@ export interface CardPayload {
     certificateTitle: string;
     passMessage: string;
     hugTokenReward: string;
+  };
+  /** TPL-012 Open When Letters structured payload */
+  openwhen?: {
+    theme: 'kraft' | 'blush' | 'midnight';
+    introNote: string;
+    closingNote: string;
+    musicTrack: 'warm-acoustic' | 'soft-piano' | 'rainy-lofi' | 'silent';
+    letters: {
+      id: string;
+      prompt: string;
+      body: string;
+      unlockDate?: string;
+    }[];
   };
   /** Creator account email for DB sync */
   ue?: string;

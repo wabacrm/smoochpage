@@ -470,8 +470,9 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     loveos: 149,
     starlight: 0,
     boardexam: 49,
+    openwhen: 99,
   };
-  assert.equal(MOHIT_PRODUCTS.length, 13);
+  assert.equal(MOHIT_PRODUCTS.length, 14);
   for (const p of MOHIT_PRODUCTS) {
     assert.equal(p.price, expected[p.templateKey], `Unexpected price for ${p.templateKey}`);
   }

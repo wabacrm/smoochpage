@@ -484,6 +484,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'open-when-letters',
+    templateKey: 'openwhen',
+    title: 'Open When Letters',
+    category: 'romance',
+    categoryLabel: 'Sealed Letters · 5 to 20',
+    tagline:
+      'A ribbon-tied bundle of wax-sealed envelopes for every mood — open when you miss me, when we fight, or on a locked future date.',
+    price: 99,
+    mrp: 299,
+    discountPct: 67,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Sealed Bundle',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #F5E6D3 0%, #E7C9A9 100%)',
+    accent: '#9F1239',
+    emoji: '✉️',
+    bestFor: ['Long Distance', 'Partner', 'Best Friend', 'Anniversary'],
+    highlights: [
+      'Ribbon-tied envelope bundle with Kraft, Blush & Midnight stationery',
+      '3 to 20 wax-sealed letters with optional future unlock dates',
+      'Interactive seal-breaking reveal, closing note & quick replies',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -4,6 +4,7 @@ import type { MohitProduct } from '../data/catalog';
 import { getRegisteredTemplate } from '../../templates/registry';
 import { BOARDEXAM_DEFAULT_DATA } from '../../templates/boardexam/manifest';
 import { STARLIGHT_DEFAULT_DATA } from '../../templates/starlight/manifest';
+import { OPENWHEN_DEFAULT_DATA } from '../../templates/openwhen/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -22,6 +23,7 @@ const CLASSIC_IFRAME_KEYS = new Set([
 const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   boardexam: BOARDEXAM_DEFAULT_DATA as unknown as Record<string, unknown>,
   starlight: STARLIGHT_DEFAULT_DATA as unknown as Record<string, unknown>,
+  openwhen: OPENWHEN_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {
