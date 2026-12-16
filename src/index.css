@@ -2930,7 +2930,7 @@ textarea {
   height: 46px;
   border: none;
   border-radius: 12px;
-  background: linear-gradient(135deg, #e63973, #c8385a);
+  background: #d4342a;
   color: #ffffff;
   font-size: 14.5px;
   font-weight: 700;
@@ -2939,12 +2939,12 @@ textarea {
   justify-content: center;
   gap: 8px;
   cursor: pointer;
-  box-shadow: 0 8px 20px rgba(200, 56, 90, 0.25);
-  transition: transform 0.12s ease, opacity 0.14s ease;
+  box-shadow: 0 8px 20px rgba(212, 52, 42, 0.24);
+  transition: transform 0.12s ease, background-color 0.14s ease;
 }
 
 .sp-co-pay-btn:hover:not(:disabled) {
-  opacity: 0.96;
+  background: #bf2c23;
 }
 
 .sp-co-pay-btn:active:not(:disabled) {

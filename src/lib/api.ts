@@ -20,6 +20,12 @@ export interface ApiRequestOptions {
 }
 
 export async function getFreshIdToken(forceRefresh = false): Promise<string | null> {
+  // Local end-to-end harness only. VITE_E2E_AUTH is never set for production builds, so this branch is
+  // removed at build time (tests/template_package_frontend_test.mjs checks the production bundle).
+  if (import.meta.env?.VITE_E2E_AUTH === '1') {
+    const e2eToken = sessionStorage.getItem('smooch_e2e_token');
+    if (e2eToken) return e2eToken;
+  }
   const auth = getFirebaseAuth();
   if (auth && typeof (auth as { authStateReady?: () => Promise<void> }).authStateReady === 'function') {
     try {

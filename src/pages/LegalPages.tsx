@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
+import { MohitFooter } from '../mohit/components/MohitFooter';
+import { MohitNavbar } from '../mohit/components/MohitNavbar';
+import '../mohit/mohit.css';
 import { ROUTES } from '../routes';
 
 const PageShell: React.FC<{ title: string; subtitle: string; children: React.ReactNode }> = ({
@@ -61,83 +64,188 @@ export const AboutPage: React.FC = () => (
 
 export const PricingPage: React.FC = () => {
   return (
-    <PageShell
-      title="Pricing & Digital Plans"
-      subtitle="Transparent individual template ownership & monthly Creator plans on smoochpage.store"
-    >
-      <div className="pricing-grid">
-        <div className="price-tier">
-          <div className="tier-badge">Free Templates</div>
-          <h3>Free Interactive Cards</h3>
-          <div className="tier-amt">₹0</div>
-          <ul>
-            <li>Birthday Special, Seal &amp; Forgive Me, Thank You Note &amp; Cheer Up Hug</li>
-            <li>No subscription or payment required</li>
-            <li>Interactive mini-games, wax-seal reveal &amp; instant share link</li>
-            <li>Published links stay accessible permanently</li>
-          </ul>
-          <Link to={ROUTES.templates} className="btn soft full link-btn">
-            Explore Free Templates
-          </Link>
-        </div>
+    <div className="mohit-root m-fade-in">
+      <div className="mohit-container">
+        <MohitNavbar />
 
-        <div className="price-tier featured">
-          <div className="tier-badge pro">One-Time Purchase</div>
-          <h3>Individual Paid Templates</h3>
-          <div className="tier-amt">₹25 – ₹149</div>
-          <ul>
-            <li>Pay once per template at its displayed catalog price</li>
-            <li>Permanent ownership — never expires &amp; no recurring fee</li>
-            <li>Includes LoveFlix, Sweet Proposal, For My Princess, Memory Book &amp; more</li>
-            <li>Published recipient cards remain live forever</li>
-          </ul>
-          <Link to={ROUTES.templates} className="btn primary full link-btn">
-            Browse All 11 Templates ✨
-          </Link>
-        </div>
+        <section className="m-pricing-hero">
+          <span className="m-pricing-eyebrow">
+            <Sparkles size={12} /> Transparent Pricing
+          </span>
+          <h1>Simple pricing for unforgettable gifts</h1>
+          <p>
+            Start free, own individual paid templates forever with zero recurring fees, or save up to 25% with a monthly Creator membership.
+          </p>
+        </section>
+
+        <section className="m-pricing-top-grid" aria-label="Core plans">
+          <div className="m-pricing-card">
+            <div className="m-pricing-card-head">
+              <span className="m-pricing-badge">Free Templates</span>
+              <h2>Free Interactive Cards</h2>
+              <div className="m-pricing-amt">
+                <strong>₹0</strong>
+                <span>forever</span>
+              </div>
+            </div>
+            <ul className="m-pricing-list">
+              <li>
+                <Check size={15} />
+                <span>Birthday Special, Seal &amp; Forgive Me, Thank You Note &amp; Cheer Up Hug</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>No subscription or payment required</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>Interactive mini-games, wax-seal reveal &amp; instant share link</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>Published links stay accessible permanently</span>
+              </li>
+            </ul>
+            <Link to={ROUTES.templates} className="m-outline-pill m-pricing-btn">
+              Explore Free Templates
+            </Link>
+          </div>
+
+          <div className="m-pricing-card featured">
+            <div className="m-pricing-card-head">
+              <div className="m-pricing-badge-row">
+                <span className="m-pricing-badge accent">One-Time Purchase</span>
+                <span className="m-pricing-pop">Most Popular</span>
+              </div>
+              <h2>Individual Paid Templates</h2>
+              <div className="m-pricing-amt">
+                <strong>₹25 – ₹149</strong>
+                <span>per template</span>
+              </div>
+            </div>
+            <ul className="m-pricing-list">
+              <li>
+                <Check size={15} />
+                <span>Pay once per template at its displayed catalog price</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>Permanent ownership — never expires &amp; no recurring fee</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>Includes LoveFlix, Sweet Proposal, For My Princess, Memory Book &amp; more</span>
+              </li>
+              <li>
+                <Check size={15} />
+                <span>Published recipient cards remain live forever</span>
+              </li>
+            </ul>
+            <Link to={ROUTES.templates} className="m-crimson-btn m-pricing-btn">
+              <span>Browse All Templates</span>
+              <ArrowRight size={15} style={{ marginLeft: 6 }} />
+            </Link>
+          </div>
+        </section>
+
+        <section className="m-pricing-subs-section" aria-label="Creator discount memberships">
+          <div className="m-pricing-subs-head">
+            <h2>Monthly Creator Discount Memberships</h2>
+            <p>Ideal if you send surprises often — save on every paid template purchase.</p>
+          </div>
+
+          <div className="m-pricing-sub-grid">
+            <div className="m-pricing-card">
+              <div className="m-pricing-card-head">
+                <span className="m-pricing-badge">Monthly</span>
+                <h3>Creator Starter</h3>
+                <div className="m-pricing-amt">
+                  <strong>₹99</strong>
+                  <span>/ mo</span>
+                </div>
+              </div>
+              <ul className="m-pricing-list">
+                <li>
+                  <Check size={15} />
+                  <span>15% off individual paid templates</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Up to 5 discounted purchases / month</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Monthly limit resets cleanly (no rollover)</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="m-pricing-card featured">
+              <div className="m-pricing-card-head">
+                <div className="m-pricing-badge-row">
+                  <span className="m-pricing-badge accent">Monthly</span>
+                  <span className="m-pricing-pop">Recommended</span>
+                </div>
+                <h3>Creator Pro</h3>
+                <div className="m-pricing-amt">
+                  <strong>₹249</strong>
+                  <span>/ mo</span>
+                </div>
+              </div>
+              <ul className="m-pricing-list">
+                <li>
+                  <Check size={15} />
+                  <span>20% off individual paid templates</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Up to 20 discounted purchases / month</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Monthly limit resets cleanly (no rollover)</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="m-pricing-card">
+              <div className="m-pricing-card-head">
+                <span className="m-pricing-badge">Monthly</span>
+                <h3>Creator Premium</h3>
+                <div className="m-pricing-amt">
+                  <strong>₹599</strong>
+                  <span>/ mo</span>
+                </div>
+              </div>
+              <ul className="m-pricing-list">
+                <li>
+                  <Check size={15} />
+                  <span>25% off individual paid templates</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Up to 75 discounted purchases / month</span>
+                </li>
+                <li>
+                  <Check size={15} />
+                  <span>Monthly limit resets cleanly (no rollover)</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <p className="m-pricing-note">
+            <ShieldCheck size={15} />
+            <span>
+              Monthly maximum discount caps are configurable per plan by SmoochPage administration.
+              Published recipient cards remain accessible permanently even if a membership expires.
+            </span>
+          </p>
+        </section>
+
+        <MohitFooter />
       </div>
-
-      <h3 style={{ marginTop: 28, marginBottom: 12 }}>Monthly Creator Discount Memberships</h3>
-      <div className="pricing-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
-        <div className="price-tier">
-          <div className="tier-badge">Monthly</div>
-          <h3>Creator Starter</h3>
-          <div className="tier-amt">₹99 <span>/ mo</span></div>
-          <ul>
-            <li>15% off individual paid templates</li>
-            <li>Up to 5 discounted purchases / month</li>
-            <li>Monthly limit resets cleanly (no rollover)</li>
-          </ul>
-        </div>
-
-        <div className="price-tier featured">
-          <div className="tier-badge pro">Monthly</div>
-          <h3>Creator Pro</h3>
-          <div className="tier-amt">₹249 <span>/ mo</span></div>
-          <ul>
-            <li>20% off individual paid templates</li>
-            <li>Up to 20 discounted purchases / month</li>
-            <li>Monthly limit resets cleanly (no rollover)</li>
-          </ul>
-        </div>
-
-        <div className="price-tier">
-          <div className="tier-badge">Monthly</div>
-          <h3>Creator Premium</h3>
-          <div className="tier-amt">₹599 <span>/ mo</span></div>
-          <ul>
-            <li>25% off individual paid templates</li>
-            <li>Up to 75 discounted purchases / month</li>
-            <li>Monthly limit resets cleanly (no rollover)</li>
-          </ul>
-        </div>
-      </div>
-
-      <p className="legal-note">
-        <ShieldCheck size={14} /> Monthly maximum discount caps are configurable per plan by SmoochPage
-        administration. Published recipient cards remain accessible permanently even if a membership expires.
-      </p>
-    </PageShell>
+    </div>
   );
 };
 

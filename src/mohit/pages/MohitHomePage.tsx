@@ -27,8 +27,9 @@ const HERO_SLIDES = [
     italic: 'Celebrations',
     sub: 'Craft interactive Diwali diyas, bestie boxes & cards for your special day.',
     to: templatesCategoryPath('festive'),
-    bg: 'linear-gradient(135deg, #F5F0FF 0%, #E3D7FF 100%)',
-    color: '#1A0A0F',
+    bg: 'linear-gradient(135deg, #4B2C5E 0%, #2D1B3D 100%)',
+    bgImage: '/hero-festive.jpg',
+    color: '#FFFFFF',
     emoji: '🪔',
   },
   {
