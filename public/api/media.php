@@ -13,10 +13,12 @@ $uploadBaseDir = dirname(__DIR__) . '/uploads/media/' . $userDirHash;
 
 function ensureUserMediaDir(string $dir): void {
     if (!is_dir($dir)) {
-        if (!@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        if (!@mkdir($dir, 0755, true) && !is_dir($dir)) {
             jsonError(500, 'Unable to initialize media directory', 'media_dir_failed');
         }
     }
+    @chmod(dirname($dir), 0755);
+    @chmod($dir, 0755);
 }
 
 if ($action === 'upload') {

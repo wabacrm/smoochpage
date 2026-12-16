@@ -10,7 +10,7 @@ export const MohitFooter: React.FC = () => {
           <BrandLogo alt="" />
         </span>
         <span>
-          <strong>SmoochPage</strong> · smoochpage.store
+          <strong>SmoochPage</strong>
         </span>
       </div>
 

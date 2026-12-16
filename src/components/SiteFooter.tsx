@@ -8,7 +8,7 @@ export const SiteFooter: React.FC = () => {
       <div className="footer-brand">
         <BrandLogo size={26} alt="" />
         <span>
-          <strong>SmoochPage</strong> · smoochpage.store
+          <strong>SmoochPage</strong>
         </span>
       </div>
       <nav className="footer-links" aria-label="Footer navigation">

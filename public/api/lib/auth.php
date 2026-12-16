@@ -201,10 +201,40 @@ function verifyFirebaseToken(?string $token = null, ?array $overrideKeys = null)
     }
 }
 
+function ensureUsersPhotoColumn(PDO $pdo): void {
+    static $checked = [];
+    $key = spl_object_id($pdo);
+    if (!empty($checked[$key])) {
+        return;
+    }
+    $checked[$key] = true;
+    $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    try {
+        if ($driver === 'sqlite') {
+            $cols = $pdo->query('PRAGMA table_info(users)')->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($cols as $c) {
+                if (($c['name'] ?? '') === 'photo_url') {
+                    return;
+                }
+            }
+            $pdo->exec('ALTER TABLE users ADD COLUMN photo_url VARCHAR(500) DEFAULT NULL');
+            return;
+        }
+        $stmt = $pdo->query("SHOW COLUMNS FROM users LIKE 'photo_url'");
+        if ($stmt && $stmt->fetch()) {
+            return;
+        }
+        $pdo->exec('ALTER TABLE users ADD COLUMN photo_url VARCHAR(500) DEFAULT NULL');
+    } catch (Throwable $e) {
+        // Ignore if concurrent request already added the column
+    }
+}
+
 function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
     $uid = (string)$claims->sub;
     $email = strtolower(sanitizeStringInput($claims->email ?? '', 190));
     $name = sanitizeStringInput($claims->name ?? '', 120);
+    $claimsPicture = sanitizeStringInput($claims->picture ?? '', 500);
     $providerRaw = $claims->firebase->sign_in_provider ?? 'password';
     $provider = sanitizeStringInput($providerRaw, 32) ?: 'password';
     $now = time();
@@ -212,6 +242,8 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
     if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new AuthVerificationException('Verified email is required on account', 401, 'email_required');
     }
+
+    ensureUsersPhotoColumn($pdo);
 
     $dispName = $name !== '' ? $name : explode('@', $email)[0];
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -224,17 +256,19 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
 
     try {
         $stmt = $pdo->prepare(
-            "SELECT id, firebase_uid, auth_provider, name, email, is_pro, role FROM users WHERE firebase_uid = ? LIMIT 1{$forUpdate}"
+            "SELECT id, firebase_uid, auth_provider, name, email, photo_url, is_pro, role FROM users WHERE firebase_uid = ? LIMIT 1{$forUpdate}"
         );
         $stmt->execute([$uid]);
         $user = $stmt->fetch();
 
         if ($user) {
             $newName = $name !== '' ? $name : (string)$user['name'];
+            $existingPhoto = trim((string)($user['photo_url'] ?? ''));
+            $effectivePhoto = $existingPhoto !== '' ? $existingPhoto : $claimsPicture;
             $upd = $pdo->prepare(
-                'UPDATE users SET email = ?, name = ?, auth_provider = ?, last_login = ? WHERE id = ?'
+                'UPDATE users SET email = ?, name = ?, auth_provider = ?, photo_url = ?, last_login = ? WHERE id = ?'
             );
-            $upd->execute([$email, $newName, $provider, $now, $user['id']]);
+            $upd->execute([$email, $newName, $provider, $effectivePhoto !== '' ? $effectivePhoto : null, $now, $user['id']]);
 
             if ($startedTx) {
                 $pdo->commit();
@@ -246,6 +280,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
                 'name' => $newName,
                 'email' => $email,
                 'auth_provider' => $provider,
+                'photo_url' => $effectivePhoto !== '' ? $effectivePhoto : null,
                 'role' => (string)$user['role'],
                 'is_pro' => (bool)$user['is_pro'],
                 'is_new_user' => false,
@@ -254,7 +289,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
 
         // Link legacy pre-Firebase user only if firebase_uid is currently empty
         $emailStmt = $pdo->prepare(
-            "SELECT id, firebase_uid, auth_provider, name, email, is_pro, role FROM users WHERE email = ? LIMIT 1{$forUpdate}"
+            "SELECT id, firebase_uid, auth_provider, name, email, photo_url, is_pro, role FROM users WHERE email = ? LIMIT 1{$forUpdate}"
         );
         $emailStmt->execute([$email]);
         $legacy = $emailStmt->fetch();
@@ -264,10 +299,12 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
                 throw new AuthVerificationException('Email is already linked to another account', 409, 'account_conflict');
             }
             $newName = $name !== '' ? $name : (string)$legacy['name'];
+            $existingPhoto = trim((string)($legacy['photo_url'] ?? ''));
+            $effectivePhoto = $existingPhoto !== '' ? $existingPhoto : $claimsPicture;
             $upd = $pdo->prepare(
-                'UPDATE users SET firebase_uid = ?, auth_provider = ?, name = ?, last_login = ? WHERE id = ?'
+                'UPDATE users SET firebase_uid = ?, auth_provider = ?, name = ?, photo_url = ?, last_login = ? WHERE id = ?'
             );
-            $upd->execute([$uid, $provider, $newName, $now, $legacy['id']]);
+            $upd->execute([$uid, $provider, $newName, $effectivePhoto !== '' ? $effectivePhoto : null, $now, $legacy['id']]);
 
             if ($startedTx) {
                 $pdo->commit();
@@ -279,6 +316,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
                 'name' => $newName,
                 'email' => $email,
                 'auth_provider' => $provider,
+                'photo_url' => $effectivePhoto !== '' ? $effectivePhoto : null,
                 'role' => (string)$legacy['role'],
                 'is_pro' => (bool)$legacy['is_pro'],
                 'is_new_user' => false,
@@ -287,10 +325,10 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
 
         $newId = 'usr_' . substr(bin2hex(random_bytes(5)), 0, 10);
         $ins = $pdo->prepare(
-            'INSERT INTO users (id, firebase_uid, auth_provider, name, email, phone, password_hash, is_pro, role, created_at, last_login)
-             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)'
+            'INSERT INTO users (id, firebase_uid, auth_provider, name, email, photo_url, phone, password_hash, is_pro, role, created_at, last_login)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)'
         );
-        $ins->execute([$newId, $uid, $provider, $dispName, $email, '', '', 'customer', $now, $now]);
+        $ins->execute([$newId, $uid, $provider, $dispName, $email, $claimsPicture !== '' ? $claimsPicture : null, '', '', 'customer', $now, $now]);
 
         if ($startedTx) {
             $pdo->commit();
@@ -302,6 +340,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
             'name' => $dispName,
             'email' => $email,
             'auth_provider' => $provider,
+            'photo_url' => $claimsPicture !== '' ? $claimsPicture : null,
             'role' => 'customer',
             'is_pro' => false,
             'is_new_user' => true,

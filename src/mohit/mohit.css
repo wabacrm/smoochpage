@@ -143,6 +143,27 @@
   cursor: wait;
 }
 
+.m-crop-stage {
+  position: relative;
+  width: 240px;
+  height: 240px;
+  margin: 0 auto;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid #C8385A;
+  background: #FAF7F5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 8px 24px rgba(26, 10, 15, 0.12);
+}
+
+.m-crop-stage:active {
+  cursor: grabbing;
+}
+
 .m-brand {
   display: inline-flex;
   align-items: center;

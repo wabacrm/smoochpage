@@ -3,11 +3,20 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Camera, Check, Copy, CreditCard, Home, LogOut, QrCode, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
+import { AvatarCropModal } from '../../components/AvatarCropModal';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { UserAvatar } from '../../components/UserAvatar';
 import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest, getFreshIdToken } from '../../lib/api';
-import { logout, sendVerificationEmail, updateLocalUserProfile, updateUserPhoto, useAuth } from '../../lib/auth';
+import {
+  logout,
+  refreshAuthUser,
+  sendVerificationEmail,
+  updateLocalUserProfile,
+  updateUserPhoto,
+  useAuth,
+  type AppUser,
+} from '../../lib/auth';
 import {
   PRO_PLANS,
   SUBSCRIPTION_PLANS,
@@ -73,8 +82,10 @@ export const MohitAccountPage: React.FC = () => {
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name || '');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const [photoStatus, setPhotoStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const [sendingVerify, setSendingVerify] = useState(false);
+  const [verifySent, setVerifySent] = useState(false);
   const [verifyStatus, setVerifyStatus] = useState<{ text: string; ok: boolean } | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -94,6 +105,7 @@ export const MohitAccountPage: React.FC = () => {
     try {
       const d = await apiRequest<{
         ok?: boolean;
+        user?: Partial<AppUser>;
         gifts?: GiftItem[];
         orders?: OrderRecord[];
         entitlements?: UserEntitlements;
@@ -101,6 +113,14 @@ export const MohitAccountPage: React.FC = () => {
       if (!d || !d.ok) {
         setAccountError('Could not load your account details right now.');
         return;
+      }
+      if (d.user) {
+        updateLocalUserProfile({
+          name: d.user.name ?? user.name,
+          photo_url: d.user.photo_url ?? user.photo_url ?? null,
+          is_pro: d.user.is_pro ?? user.is_pro,
+          role: d.user.role ?? user.role,
+        });
       }
       if (Array.isArray(d.gifts)) {
         const serverGifts = d.gifts.map((g) => ({
@@ -219,7 +239,7 @@ export const MohitAccountPage: React.FC = () => {
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   hidden
-                  onChange={async (e) => {
+                  onChange={(e) => {
                     const file = e.target.files?.[0];
                     e.target.value = '';
                     if (!file) return;
@@ -227,35 +247,8 @@ export const MohitAccountPage: React.FC = () => {
                       setPhotoStatus({ text: 'Image must be 5 MB or smaller.', ok: false });
                       return;
                     }
-                    setUploadingPhoto(true);
                     setPhotoStatus(null);
-                    try {
-                      const token = await getFreshIdToken(false);
-                      if (!token) throw new Error('Please sign in again to upload a photo.');
-                      const fd = new FormData();
-                      fd.append('file', file);
-                      const resp = await fetch('/api/media.php?action=upload', {
-                        method: 'POST',
-                        headers: { Authorization: `Bearer ${token}` },
-                        body: fd,
-                      });
-                      const json = (await resp.json()) as { ok?: boolean; url?: string; error?: string };
-                      if (!resp.ok || !json.ok || !json.url) {
-                        throw new Error(json.error || 'Could not upload profile photo.');
-                      }
-                      const absoluteUrl = json.url.startsWith('http')
-                        ? json.url
-                        : `${window.location.origin}${json.url}`;
-                      await updateUserPhoto(absoluteUrl);
-                      setPhotoStatus({ text: 'Profile photo updated.', ok: true });
-                    } catch (err) {
-                      setPhotoStatus({
-                        text: err instanceof Error ? err.message : 'Could not update profile photo.',
-                        ok: false,
-                      });
-                    } finally {
-                      setUploadingPhoto(false);
-                    }
+                    setCropFile(file);
                   }}
                 />
               </div>
@@ -328,7 +321,7 @@ export const MohitAccountPage: React.FC = () => {
                 ) : (
                   <>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#FEF3C7', color: '#92400E', padding: '2px 9px', borderRadius: 9999, fontWeight: 600 }}>
-                      <ShieldAlert size={12} /> Email Unverified
+                      <ShieldAlert size={12} /> Unverified
                     </span>
                     <button
                       type="button"
@@ -338,10 +331,11 @@ export const MohitAccountPage: React.FC = () => {
                         setVerifyStatus(null);
                         try {
                           await sendVerificationEmail();
-                          setVerifyStatus({ text: 'Verification link sent — check your inbox.', ok: true });
+                          setVerifySent(true);
+                          setVerifyStatus({ text: 'Verification link sent — check your inbox (and spam).', ok: true });
                         } catch (err) {
                           setVerifyStatus({
-                            text: err instanceof Error ? err.message : 'Could not send verification email.',
+                            text: err instanceof Error ? err.message : 'Could not send verification link.',
                             ok: false,
                           });
                         } finally {
@@ -350,8 +344,28 @@ export const MohitAccountPage: React.FC = () => {
                       }}
                       style={{ background: '#FFF0F3', color: '#C8385A', border: 'none', borderRadius: 9999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
                     >
-                      {sendingVerify ? 'Sending…' : 'Verify email'}
+                      {sendingVerify ? 'Sending…' : 'Verify now'}
                     </button>
+                    {verifySent && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            const updated = await refreshAuthUser();
+                            if (updated?.email_verified) {
+                              setVerifyStatus({ text: 'Email verified!', ok: true });
+                            } else {
+                              setVerifyStatus({ text: 'Not verified yet — click the link in your email first.', ok: false });
+                            }
+                          } catch {
+                            setVerifyStatus({ text: 'Could not refresh verification status.', ok: false });
+                          }
+                        }}
+                        style={{ background: '#ECFDF5', color: '#15803D', border: 'none', borderRadius: 9999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
+                      >
+                        Refresh status
+                      </button>
+                    )}
                   </>
                 )}
               </div>
@@ -679,6 +693,44 @@ export const MohitAccountPage: React.FC = () => {
         )}
 
         <MohitFooter />
+
+        <AvatarCropModal
+          file={cropFile}
+          uploading={uploadingPhoto}
+          onCancel={() => {
+            if (!uploadingPhoto) setCropFile(null);
+          }}
+          onConfirm={async (blob) => {
+            setUploadingPhoto(true);
+            setPhotoStatus(null);
+            try {
+              const token = await getFreshIdToken(false);
+              if (!token) throw new Error('Please sign in again to upload a photo.');
+              const fd = new FormData();
+              const ext = blob.type === 'image/png' ? 'png' : 'webp';
+              fd.append('file', new File([blob], `avatar.${ext}`, { type: blob.type || 'image/webp' }));
+              const resp = await fetch('/api/media.php?action=upload', {
+                method: 'POST',
+                headers: { Authorization: `Bearer ${token}` },
+                body: fd,
+              });
+              const json = (await resp.json()) as { ok?: boolean; url?: string; error?: string };
+              if (!resp.ok || !json.ok || !json.url) {
+                throw new Error(json.error || 'Could not upload profile photo.');
+              }
+              await updateUserPhoto(json.url);
+              setCropFile(null);
+              setPhotoStatus({ text: 'Profile photo updated.', ok: true });
+            } catch (err) {
+              setPhotoStatus({
+                text: err instanceof Error ? err.message : 'Could not update profile photo.',
+                ok: false,
+              });
+            } finally {
+              setUploadingPhoto(false);
+            }
+          }}
+        />
       </div>
 
       {qrUrl && (

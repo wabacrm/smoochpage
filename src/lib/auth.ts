@@ -128,7 +128,7 @@ async function syncWithBackend(fbUser: FirebaseUser, forceTokenRefresh = false):
     }
     const enrichedUser: AppUser = {
       ...res.user,
-      photo_url: fbUser.photoURL || res.user.photo_url || null,
+      photo_url: res.user.photo_url || fbUser.photoURL || null,
       email_verified: Boolean(fbUser.emailVerified),
       member_since: fbUser.metadata?.creationTime || res.user.member_since || null,
     };
@@ -309,8 +309,24 @@ export async function updateUserPhoto(photoUrl: string): Promise<void> {
   if (!auth?.currentUser) {
     throw new Error('Please sign in again to update your profile photo.');
   }
-  await updateProfile(auth.currentUser, { photoURL: photoUrl });
+  await apiRequest<{ ok: boolean; photo_url: string | null }>('/api/account.php?action=update_photo', {
+    method: 'POST',
+    auth: true,
+    body: { photo_url: photoUrl },
+  });
+  try {
+    await updateProfile(auth.currentUser, { photoURL: photoUrl });
+  } catch {
+    // Non-fatal: DB is authoritative
+  }
   updateLocalUserProfile({ photo_url: photoUrl });
+}
+
+export async function refreshAuthUser(): Promise<AppUser | null> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) return null;
+  await auth.currentUser.reload();
+  return syncWithBackend(auth.currentUser, true);
 }
 
 export async function sendVerificationEmail(): Promise<void> {

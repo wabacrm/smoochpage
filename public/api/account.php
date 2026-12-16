@@ -82,6 +82,20 @@ if ($action === 'update_name') {
     jsonSuccess(['name' => $name]);
 }
 
+if ($action === 'update_photo') {
+    requireHttpMethod(['POST']);
+    $user = requireFirebaseUser($pdo);
+    $body = readJsonBody(16384);
+    $photoUrl = sanitizeStringInput($body['photo_url'] ?? '', 500);
+    if ($photoUrl !== '' && !preg_match('#^(/uploads/media/[a-f0-9]+/med_[a-f0-9]+\.(webp|jpg|png)|https://)#i', $photoUrl)) {
+        jsonError(400, 'Invalid photo URL', 'invalid_photo_url');
+    }
+
+    ensureUsersPhotoColumn($pdo);
+    $pdo->prepare('UPDATE users SET photo_url = ? WHERE id = ?')->execute([$photoUrl !== '' ? $photoUrl : null, $user['id']]);
+    jsonSuccess(['photo_url' => $photoUrl !== '' ? $photoUrl : null]);
+}
+
 if ($action === 'analytics') {
     requireHttpMethod(['GET']);
     $user = requireFirebaseUser($pdo);
