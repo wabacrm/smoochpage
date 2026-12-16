@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -686,6 +686,63 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'memories' => $safeMemories,
             'prizes' => $safePrizes,
             'finaleNote' => $finaleNote,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'bdaycountdown') {
+        $rawBc = is_array($data['bdaycountdown'] ?? null) ? $data['bdaycountdown'] : [];
+        $allowedThemes = ['blush', 'peach', 'midnight', 'lavender'];
+        $bcTheme = (string)($rawBc['theme'] ?? 'blush');
+        if (!in_array($bcTheme, $allowedThemes, true)) {
+            $bcTheme = 'blush';
+        }
+        $birthdayDate = trim((string)($rawBc['birthdayDate'] ?? ''));
+        if ($birthdayDate !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $birthdayDate) !== 1) {
+            $birthdayDate = '';
+        }
+        $introLine = sanitizeStringInput($rawBc['introLine'] ?? 'A 7-day birthday countdown of little surprises for you.', 200);
+        $rawDays = is_array($rawBc['days'] ?? null) ? $rawBc['days'] : [];
+        if (count($rawDays) < 3 || count($rawDays) > 14) {
+            $onError(400, 'Birthday Countdown requires between 3 and 14 days', 'invalid_bdaycountdown_days');
+        }
+        $allowedReveals = ['gift', 'scratch', 'envelope', 'balloon', 'polaroid'];
+        $safeDays = [];
+        foreach ($rawDays as $idx => $dItem) {
+            if (!is_array($dItem)) continue;
+            $msg = sanitizeStringInput($dItem['message'] ?? '', 260);
+            if ($msg === '') {
+                $onError(400, 'Each countdown day needs a surprise message', 'invalid_bdaycountdown_days');
+            }
+            $rType = (string)($dItem['revealType'] ?? 'gift');
+            if (!in_array($rType, $allowedReveals, true)) {
+                $rType = 'gift';
+            }
+            $safeDays[] = [
+                'day' => (int)($dItem['day'] ?? ($idx + 1)),
+                'title' => sanitizeStringInput($dItem['title'] ?? ('Day ' . ($idx + 1)), 60),
+                'revealType' => $rType,
+                'message' => $msg,
+            ];
+        }
+        $finaleTitle = sanitizeStringInput($rawBc['finaleTitle'] ?? 'Happy Birthday!', 90);
+        $finaleLetter = sanitizeStringInput($rawBc['finaleLetter'] ?? 'Have the happiest birthday ever!', 1000);
+        if (mb_strlen($finaleLetter, 'UTF-8') < 5) {
+            $onError(400, 'Grand Finale letter must be at least 5 characters', 'invalid_bdaycountdown_letter');
+        }
+        $allowedTracks = ['warm-chime', 'party-sparkle', 'silent'];
+        $musicTrack = (string)($rawBc['musicTrack'] ?? 'warm-chime');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'warm-chime';
+        }
+        $clean['m'] = mb_substr($finaleLetter, 0, 400, 'UTF-8');
+        $clean['bdaycountdown'] = [
+            'birthdayDate' => $birthdayDate,
+            'theme' => $bcTheme,
+            'introLine' => $introLine,
+            'days' => $safeDays,
+            'finaleTitle' => $finaleTitle,
+            'finaleLetter' => $finaleLetter,
             'musicTrack' => $musicTrack,
         ];
     }

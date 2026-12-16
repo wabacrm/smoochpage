@@ -571,6 +571,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'birthday-countdown',
+    templateKey: 'bdaycountdown',
+    title: 'Birthday Countdown',
+    category: 'birthday',
+    categoryLabel: 'Birthday · 7-Day Advent',
+    tagline:
+      'One surprise a day leading up to their birthday, culminating in an interactive cake & candles Grand Finale.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · 7-Day Countdown',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFF1F2 0%, #FDE68A 100%)',
+    accent: '#E11D48',
+    emoji: '📅',
+    bestFor: ['Partner', 'Best Friend', 'Long Distance', 'Birthday Week'],
+    highlights: [
+      '7 customizable daily surprise cards (gift, envelope, scratch, balloon, Polaroid)',
+      '4 soft palettes (Blush Cream, Warm Peach, Soft Lilac & Starry Night)',
+      'Grand Birthday Finale with interactive candles & personal letter',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

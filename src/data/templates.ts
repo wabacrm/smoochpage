@@ -582,6 +582,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Just 3 seconds to midnight — tap the clock to start the party!'],
     },
   },
+  {
+    key: 'bdaycountdown',
+    category: 'celebration',
+    accent: '#E11D48',
+    badge: '📅',
+    title: {
+      hinglish: 'Birthday Countdown',
+      english: 'Birthday Countdown',
+    },
+    subtitle: {
+      hinglish: '7 daily surprises leading to cake & candles',
+      english: '7 daily surprises leading to cake & candles',
+    },
+    envelopeTitle: {
+      hinglish: 'Ek 7-Day Birthday Countdown 📅🎁',
+      english: 'A 7-Day Birthday Countdown 📅🎁',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare birthday tak har din ke liye ek surprise rakha hai.',
+      english: 'prepared 7 days of birthday surprises leading up to your cake.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare birthday tak har din ek naya surprise khulega 📅🎂👇',
+      english: 'A new surprise every day until your birthday 🎂📅👇',
+    },
+    presets: {
+      hinglish: ['Roz ek surprise kholo aur birthday pe Grand Finale cake dekho!'],
+      english: ['Open one daily surprise leading up to your Grand Birthday Finale!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

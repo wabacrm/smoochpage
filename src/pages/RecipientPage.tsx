@@ -258,6 +258,36 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'bdaycountdown' && payload.bdaycountdown) {
+      const bc = payload.bdaycountdown;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              birthdayDate: bc.birthdayDate,
+              theme: bc.theme,
+              introLine: bc.introLine,
+              days: bc.days,
+              finaleTitle: bc.finaleTitle,
+              finaleLetter: bc.finaleLetter,
+              musicTrack: bc.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Birthday Countdown`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'midnightbday' && payload.midnightbday) {
       const mb = payload.midnightbday;
       return (

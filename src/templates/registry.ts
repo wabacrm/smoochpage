@@ -6,6 +6,7 @@ import { BOARDEXAM_MANIFEST } from './boardexam/manifest';
 import { OPENWHEN_MANIFEST } from './openwhen/manifest';
 import { PHOTOPUZZLE_MANIFEST } from './photopuzzle/manifest';
 import { MIDNIGHTBDAY_MANIFEST } from './midnightbday/manifest';
+import { BDAYCOUNTDOWN_MANIFEST } from './bdaycountdown/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -116,6 +117,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./midnightbday/MidnightBdayExperience').then((m) => ({
       default: m.MidnightBdayExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: BDAYCOUNTDOWN_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./bdaycountdown/BdayCountdownBuilder').then((m) => ({ default: m.BdayCountdownBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./bdaycountdown/BdayCountdownExperience').then((m) => ({
+      default: m.BdayCountdownExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

@@ -14,7 +14,8 @@ export type TemplateKey =
   | 'boardexam'
   | 'openwhen'
   | 'photopuzzle'
-  | 'midnightbday';
+  | 'midnightbday'
+  | 'bdaycountdown';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -187,6 +188,22 @@ export interface CardPayload {
     prizes: string[];
     finaleNote: string;
     musicTrack: 'midnight-chime' | 'party-sparkle' | 'silent';
+  };
+  /** TPL-015 Birthday Countdown structured payload */
+  bdaycountdown?: {
+    birthdayDate: string;
+    theme: 'blush' | 'peach' | 'midnight' | 'lavender';
+    introLine: string;
+    days: {
+      day: number;
+      title: string;
+      revealType: 'gift' | 'scratch' | 'envelope' | 'balloon' | 'polaroid';
+      message: string;
+      photoUrl?: string;
+    }[];
+    finaleTitle: string;
+    finaleLetter: string;
+    musicTrack: 'warm-chime' | 'party-sparkle' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;
