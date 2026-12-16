@@ -552,6 +552,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Piece the memory together to unlock the story behind it.'],
     },
   },
+  {
+    key: 'midnightbday',
+    category: 'celebration',
+    accent: '#F43F5E',
+    badge: '🎂',
+    title: {
+      hinglish: 'Midnight Birthday Bash',
+      english: 'Midnight Birthday Bash',
+    },
+    subtitle: {
+      hinglish: 'Midnight alarm, balloons, cake, wheel & fireworks',
+      english: 'Midnight alarm, balloons, cake, wheel & fireworks',
+    },
+    envelopeTitle: {
+      hinglish: '12 Baje Ka Birthday Bash 🎂✨',
+      english: 'A Midnight Birthday Bash 🎂✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne 12 baje ke liye ek midnight party tayyar ki hai.',
+      english: 'set up a midnight alarm, cake, and fireworks just for you.',
+    },
+    waIntro: {
+      hinglish: '12 baje se pehle ye Midnight Birthday Bash kholna 🎂🎆👇',
+      english: 'Open your Midnight Birthday Bash right before twelve 🎂🎆👇',
+    },
+    presets: {
+      hinglish: ['11:59:57 pe alarm bajne wala hai — tap karo aur party shuru karo!'],
+      english: ['Just 3 seconds to midnight — tap the clock to start the party!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

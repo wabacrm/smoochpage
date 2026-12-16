@@ -5,6 +5,7 @@ import { STARLIGHT_MANIFEST } from './starlight/manifest';
 import { BOARDEXAM_MANIFEST } from './boardexam/manifest';
 import { OPENWHEN_MANIFEST } from './openwhen/manifest';
 import { PHOTOPUZZLE_MANIFEST } from './photopuzzle/manifest';
+import { MIDNIGHTBDAY_MANIFEST } from './midnightbday/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -103,6 +104,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./photopuzzle/PhotoPuzzleExperience').then((m) => ({
       default: m.PhotoPuzzleExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: MIDNIGHTBDAY_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./midnightbday/MidnightBdayBuilder').then((m) => ({ default: m.MidnightBdayBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./midnightbday/MidnightBdayExperience').then((m) => ({
+      default: m.MidnightBdayExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

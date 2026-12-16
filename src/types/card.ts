@@ -13,7 +13,8 @@ export type TemplateKey =
   | 'starlight'
   | 'boardexam'
   | 'openwhen'
-  | 'photopuzzle';
+  | 'photopuzzle'
+  | 'midnightbday';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -172,6 +173,20 @@ export interface CardPayload {
     noLabel: string;
     finalReply: string;
     musicTrack: 'dreamy-chime' | 'warm-piano' | 'silent';
+  };
+  /** TPL-014 Midnight Birthday Bash structured payload */
+  midnightbday?: {
+    age: string;
+    theme: 'midnight' | 'rose' | 'noir' | 'cream';
+    alarmSubtitle: string;
+    wishes: string[];
+    cakeWishPrompt: string;
+    letterTitle: string;
+    letterBody: string;
+    memories: { id: string; caption: string; photoUrl: string }[];
+    prizes: string[];
+    finaleNote: string;
+    musicTrack: 'midnight-chime' | 'party-sparkle' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

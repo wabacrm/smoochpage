@@ -542,6 +542,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'midnight-birthday-bash',
+    templateKey: 'midnightbday',
+    title: 'Midnight Birthday Bash',
+    category: 'birthday',
+    categoryLabel: 'Birthday · Interactive Party',
+    tagline:
+      '11:59:57 midnight alarm clock, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Midnight Party',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #1E164B 0%, #9F1239 100%)',
+    accent: '#F43F5E',
+    emoji: '🎂',
+    bestFor: ['Partner', 'Best Friend', 'Sister', '12 AM Surprise'],
+    highlights: [
+      '11:59:57 midnight alarm clock countdown into birthday celebration',
+      'Interactive wish balloons, candle cake, & 3 developable Polaroids',
+      'Customizable 6-prize birthday wheel & tap-the-sky fireworks finale',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -611,6 +611,81 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'yesLabel' => $yesLabel !== '' ? $yesLabel : 'Yes!',
             'noLabel' => $noLabel !== '' ? $noLabel : 'Wait...',
             'finalReply' => $finalReply,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'midnightbday') {
+        $rawMb = is_array($data['midnightbday'] ?? null) ? $data['midnightbday'] : [];
+        $allowedThemes = ['midnight', 'rose', 'noir', 'cream'];
+        $mbTheme = (string)($rawMb['theme'] ?? 'midnight');
+        if (!in_array($mbTheme, $allowedThemes, true)) {
+            $mbTheme = 'midnight';
+        }
+        $age = sanitizeStringInput($rawMb['age'] ?? '22', 6);
+        $alarmSubtitle = sanitizeStringInput($rawMb['alarmSubtitle'] ?? "Don't fall asleep yet... just 3 seconds to go!", 120);
+        $rawWishes = is_array($rawMb['wishes'] ?? null) ? $rawMb['wishes'] : [];
+        $safeWishes = [];
+        foreach (array_slice($rawWishes, 0, 9) as $w) {
+            $wt = sanitizeStringInput($w, 160);
+            if ($wt !== '') {
+                $safeWishes[] = $wt;
+            }
+        }
+        if (count($safeWishes) < 3) {
+            $onError(400, 'Midnight Birthday Bash requires at least 3 balloon wishes', 'invalid_midnightbday_wishes');
+        }
+        $cakeWishPrompt = sanitizeStringInput($rawMb['cakeWishPrompt'] ?? 'Close your eyes, tap the candles, and make your biggest birthday wish.', 200);
+        $letterTitle = sanitizeStringInput($rawMb['letterTitle'] ?? 'A midnight note for you', 80);
+        $letterBody = sanitizeStringInput($rawMb['letterBody'] ?? 'Happy Birthday! Here is to your brightest chapter yet.', 1000);
+        $rawMemories = is_array($rawMb['memories'] ?? null) ? $rawMb['memories'] : [];
+        $safeMemories = [];
+        foreach (array_slice($rawMemories, 0, 6) as $idx => $mem) {
+            if (!is_array($mem)) continue;
+            $cap = sanitizeStringInput($mem['caption'] ?? '', 80);
+            $pUrl = trim((string)($mem['photoUrl'] ?? ''));
+            if ($pUrl !== '') {
+                $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $pUrl) === 1;
+                $isSvgData = str_starts_with($pUrl, 'data:image/svg+xml');
+                if (!$isServerMedia && !$isSvgData && !isSafeImageDataUrl($pUrl)) {
+                    $onError(400, 'Invalid Midnight Birthday memory photo URL', 'invalid_midnightbday_photo');
+                }
+            }
+            $safeMemories[] = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($mem['id'] ?? ('mem_' . ($idx + 1)))),
+                'caption' => $cap !== '' ? $cap : ('Memory #' . ($idx + 1)),
+                'photoUrl' => $pUrl,
+            ];
+        }
+        $rawPrizes = is_array($rawMb['prizes'] ?? null) ? $rawMb['prizes'] : [];
+        $safePrizes = [];
+        foreach (array_slice($rawPrizes, 0, 8) as $p) {
+            $pt = sanitizeStringInput($p, 50);
+            if ($pt !== '') {
+                $safePrizes[] = $pt;
+            }
+        }
+        if (count($safePrizes) < 4) {
+            $onError(400, 'Midnight Birthday Bash requires at least 4 wheel prizes', 'invalid_midnightbday_prizes');
+        }
+        $finaleNote = sanitizeStringInput($rawMb['finaleNote'] ?? 'Happy Birthday! Tap anywhere in the sky to light up your midnight fireworks.', 240);
+        $allowedTracks = ['midnight-chime', 'party-sparkle', 'silent'];
+        $musicTrack = (string)($rawMb['musicTrack'] ?? 'midnight-chime');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'midnight-chime';
+        }
+        $clean['m'] = mb_substr($letterBody !== '' ? $letterBody : $finaleNote, 0, 400, 'UTF-8');
+        $clean['midnightbday'] = [
+            'age' => $age,
+            'theme' => $mbTheme,
+            'alarmSubtitle' => $alarmSubtitle,
+            'wishes' => $safeWishes,
+            'cakeWishPrompt' => $cakeWishPrompt,
+            'letterTitle' => $letterTitle,
+            'letterBody' => $letterBody,
+            'memories' => $safeMemories,
+            'prizes' => $safePrizes,
+            'finaleNote' => $finaleNote,
             'musicTrack' => $musicTrack,
         ];
     }

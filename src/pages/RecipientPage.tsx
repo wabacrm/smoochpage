@@ -258,6 +258,40 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'midnightbday' && payload.midnightbday) {
+      const mb = payload.midnightbday;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              age: mb.age,
+              theme: mb.theme,
+              alarmSubtitle: mb.alarmSubtitle,
+              wishes: mb.wishes,
+              cakeWishPrompt: mb.cakeWishPrompt,
+              letterTitle: mb.letterTitle,
+              letterBody: mb.letterBody,
+              memories: mb.memories,
+              prizes: mb.prizes,
+              finaleNote: mb.finaleNote,
+              musicTrack: mb.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Midnight Birthday Bash`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'photopuzzle' && payload.photopuzzle) {
       const pp = payload.photopuzzle;
       return (
