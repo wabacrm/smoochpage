@@ -156,6 +156,24 @@ function tplSigningSecret(): string {
  * ---------------------------------------------------------------------------------------------- */
 
 /** Creates the package platform tables (new tables only; no existing table is altered). */
+/**
+ * True once the package tables exist. Tables are only ever created by an administrator import
+ * (fail-closed flag on), so public, customer and catalogue paths never change the schema.
+ */
+function tplTablesExist(PDO $pdo): bool {
+    static $cache = [];
+    $key = spl_object_id($pdo);
+    if (!empty($cache[$key])) {
+        return true;
+    }
+    try {
+        $pdo->query('SELECT 1 FROM template_packages LIMIT 1');
+        return $cache[$key] = true;
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
 function tplEnsureTables(PDO $pdo): void {
     static $done = [];
     $key = spl_object_id($pdo);
@@ -255,7 +273,7 @@ function tplRecordEvent(PDO $pdo, ?string $packageId, string $templateId, string
 }
 
 function tplGetPackage(PDO $pdo, string $packageId): ?array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) return null;
     $stmt = $pdo->prepare('SELECT * FROM template_packages WHERE id = ? LIMIT 1');
     $stmt->execute([$packageId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -263,7 +281,7 @@ function tplGetPackage(PDO $pdo, string $packageId): ?array {
 }
 
 function tplActivePackageForTemplate(PDO $pdo, string $templateIdOrSlugOrKey): ?array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) return null;
     $stmt = $pdo->prepare(
         "SELECT * FROM template_packages WHERE status = 'active' AND (template_id = ? OR slug = ? OR template_key = ?) ORDER BY activated_at DESC LIMIT 1"
     );
@@ -1081,7 +1099,7 @@ function tplRejectPackage(PDO $pdo, string $packageId, string $actorId, ?string 
 }
 
 function tplSetPricing(PDO $pdo, string $slug, int $priceInr, int $mrpInr, string $actorId): array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) throw new RuntimeException('No package template with this slug');
     $own = $pdo->prepare("SELECT template_id FROM template_packages WHERE slug = ? AND status <> 'rejected' LIMIT 1");
     $own->execute([$slug]);
     $templateId = $own->fetchColumn();
@@ -1125,7 +1143,10 @@ function tplActivatePackage(PDO $pdo, string $packageId, string $actorId): array
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $e;
     }
-    $action = $previous && tplSemverCompare((string)$pkg['version'], (string)$previous['version']) < 0 ? 'rolled_back' : 'activated';
+    // Re-activating a version that was live before (retired), or a lower version than the one replaced, is a rollback.
+    $isRollback = (string)$pkg['status'] === 'retired'
+        || ($previous && tplSemverCompare((string)$pkg['version'], (string)$previous['version']) < 0);
+    $action = $isRollback ? 'rolled_back' : 'activated';
     tplRecordEvent($pdo, $packageId, (string)$pkg['template_id'], $action, $actorId, ['version' => $pkg['version'], 'previous' => $previous['version'] ?? null]);
     return tplRequirePackage($pdo, $packageId);
 }
@@ -1150,7 +1171,7 @@ function tplDisablePackage(PDO $pdo, string $packageId, string $actorId): array 
 }
 
 function tplListPackages(PDO $pdo): array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) return [];
     $rows = $pdo->query('SELECT id, template_id, template_key, slug, version, status, sha256, size_bytes, file_count, uploaded_by, approved_by, approved_at, activated_at, created_at, updated_at FROM template_packages ORDER BY created_at DESC')->fetchAll(PDO::FETCH_ASSOC);
     $prices = [];
     foreach ($pdo->query('SELECT slug, price_inr, mrp_inr, is_active FROM templates')->fetchAll(PDO::FETCH_ASSOC) as $t) $prices[$t['slug']] = $t;
@@ -1161,7 +1182,7 @@ function tplListPackages(PDO $pdo): array {
 }
 
 function tplListEvents(PDO $pdo, string $templateId = '', int $limit = 100): array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) return [];
     if ($templateId !== '') {
         $stmt = $pdo->prepare('SELECT * FROM template_package_events WHERE template_id = ? ORDER BY created_at DESC LIMIT ' . max(1, min(500, $limit)));
         $stmt->execute([$templateId]);
@@ -1254,7 +1275,8 @@ function tplRuntimeHeaders(string $ref, string $path, array $fileMeta): array {
     if (tplExt($path) === 'html') {
         $ancestors = implode(' ', tplHostOrigins());
         $headers['Content-Security-Policy'] = implode('; ', [
-            'sandbox allow-scripts',
+            // allow-forms only lets in-page form submit handlers run; form-action 'none' blocks any submission.
+            'sandbox allow-scripts allow-forms',
             "default-src 'none'",
             "script-src {$base}",
             "style-src {$base} 'unsafe-inline'",
@@ -1499,7 +1521,7 @@ function tplImageRequirement(array $manifest, ?string $fieldName = null): ?array
 
 /** Deletes unattached customer media older than the retention window and files of soft-deleted media. */
 function tplCleanupMedia(PDO $pdo, string $uploadsRoot, ?int $now = null): array {
-    tplEnsureTables($pdo);
+    if (!tplTablesExist($pdo)) return ['removed' => 0];
     $now = $now ?? time();
     $cutoff = $now - TPL_LIMITS['media_retention_days'] * 86400;
     $stmt = $pdo->prepare('SELECT id, url FROM template_media WHERE (card_id IS NULL AND created_at < ?) OR (deleted_at IS NOT NULL AND deleted_at < ?)');
@@ -1535,7 +1557,6 @@ function tplCardFromRequest(PDO $pdo, array $raw, string $userId): ?array {
         return null;
     }
     try {
-        tplEnsureTables($pdo);
         $pkg = tplActivePackageForTemplate($pdo, $key);
     } catch (Throwable $e) {
         logApiError('template_card_lookup_failed', $e);

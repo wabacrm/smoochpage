@@ -19,7 +19,9 @@ $pdo = requireDbConnection();
 $user = requireFirebaseUser($pdo);
 $userId = (string)$user['id'];
 $action = sanitizeStringInput($_GET['action'] ?? 'upload', 16);
-tplEnsureTables($pdo);
+if (!tplTablesExist($pdo)) {
+    jsonError(404, 'This template is not available', 'template_unavailable');
+}
 
 /** The package a customer is building with: the active version, or any reviewable version for administrators. */
 function tplMediaPackageFor(PDO $pdo, string $templateId, array $user): array {

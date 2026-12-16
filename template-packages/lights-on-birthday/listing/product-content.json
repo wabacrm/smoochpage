@@ -1,0 +1,45 @@
+{
+  "shortDescription": "An interactive birthday surprise: they switch on the lights, cut the cake, blow out the candles, flip through your photos and read your letter.",
+  "description": "Lights-On Birthday Surprise turns a birthday message into a small, playful journey. Your person unwraps a gift, finds the room dark and flips the switch to reveal a party with their name on the banner. They swipe to cut the cake, tap to blow out each candle and make a wish, flip through your photos as polaroids, and finish with a handwritten-style letter from you. Original music and gentle sound effects start only after their first tap and can be turned off at any time. Making one takes about five minutes: two names, an optional date, a few photos and your letter.",
+  "gallery": [
+    { "path": "listing/gallery/01-opening.webp", "role": "opening", "caption": "A gift waiting with their name on it", "alt": "Phone screen showing a wrapped pink gift with the text 'Something's wrapped up for you' and an Unwrap it button.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/02-builder-memories.webp", "role": "builder", "caption": "Add photos and captions in a few taps", "alt": "Builder step titled 'Your memories' with photo thumbnails, caption fields and reorder buttons.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/03-lights-on.webp", "role": "interaction", "caption": "They switch on the lights", "alt": "A hanging bulb glowing with warm light rays filling a pink room.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/04-banner.webp", "role": "personalization", "caption": "Their name, date and age on the banner", "alt": "Bunting and balloons around the text 'Happy Birthday, Aarav' with chips for 28 September and Your 25th.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/05-cake-cut.webp", "role": "interaction", "caption": "Swipe to make the first cut", "alt": "A three-tier birthday cake split down the middle with confetti and the heading 'Perfect slice!'.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/06-wish.webp", "role": "recipient-scene", "caption": "Blow out the candles and make a wish", "alt": "Screen reading 'Your wish is on its way' with a shooting star.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/07-memories.webp", "role": "recipient-scene", "caption": "Your photos as a polaroid stack", "alt": "A stack of polaroid photos with a handwritten-style caption and a Next photo button.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/08-letter.webp", "role": "recipient-scene", "caption": "A letter from you to finish", "alt": "A letter card beginning 'Dear Aarav' with a decorative drop cap.", "width": 900, "height": 1500 },
+    { "path": "listing/gallery/09-finale.webp", "role": "finale", "caption": "Confetti, and they can replay it", "alt": "Confetti over the text 'Happy birthday, Aarav!' signed by Riya with a Replay button.", "width": 900, "height": 1500 }
+  ],
+  "sections": {
+    "overviewHeading": "A birthday they get to unwrap, one tap at a time",
+    "highlights": [
+      { "title": "Lights-off reveal", "description": "They flip the switch and the room fills with light, bunting and balloons. Prefer to skip it? Choose 'Straight to the party'." },
+      { "title": "Cut the cake, blow the candles", "description": "Swipe down to cut the cake and tap each flame to make a wish. Every gesture also has a simple button." },
+      { "title": "Your photos as polaroids", "description": "Add up to 6 photos with captions. They flip through them like a little stack of prints." },
+      { "title": "A letter in your words", "description": "Your letter is the last thing they read, set like a handwritten note with your sign-off." },
+      { "title": "Original music and sound", "description": "A music-box waltz and soft effects made for this template. Nothing plays until they tap, and music and effects can be muted separately." },
+      { "title": "Three colour moods", "description": "Blush, lavender or sunshine, applied across every scene." }
+    ],
+    "howItWorks": [
+      { "title": "Add two names", "description": "Theirs and yours. The birthday date and age are optional." },
+      { "title": "Pick the opening and colours", "description": "Lights-off reveal or straight to the party, plus a colour mood." },
+      { "title": "Add photos (optional)", "description": "Up to 6 JPG, PNG or WebP photos with short captions, in the order you like." },
+      { "title": "Write your letter", "description": "Up to 1,200 characters. Your draft saves automatically as you go." },
+      { "title": "Preview and share", "description": "Play the full surprise exactly as they will see it, then publish and send the link." }
+    ],
+    "whatsIncluded": [
+      { "title": "8 interactive scenes", "description": "Gift, lights-off room, birthday banner, cake cutting, candles and wish, memories, letter and finale." },
+      { "title": "Guided builder", "description": "Step-by-step editor with autosave, resume, inline checks and a final review." },
+      { "title": "Music and sound effects", "description": "Two original tracks and eight sound effects with separate on/off controls." },
+      { "title": "Phone, tablet and desktop", "description": "Responsive layout, keyboard support and a calmer mode for people who prefer reduced motion." }
+    ],
+    "faq": [
+      { "question": "Do I have to add photos?", "answer": "No. If you skip photos, the memories scene is left out and the journey goes straight from the wish to your letter." },
+      { "question": "Will it play sound automatically?", "answer": "No. Music starts only after they tap to unwrap the gift. They can turn music and sound effects off separately, and the experience works fully without sound." },
+      { "question": "Is the year of the birthday shown?", "answer": "No. Only the day and month appear on the banner. The age appears only if you choose to mention it." },
+      { "question": "Can I change it after I start?", "answer": "Yes. Your draft saves automatically, and the review step lets you jump back to any part to edit it." }
+    ]
+  }
+}

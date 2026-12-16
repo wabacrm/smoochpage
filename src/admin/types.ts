@@ -2,6 +2,7 @@ export type AdminSection =
   | 'overview'
   | 'customers'
   | 'templates'
+  | 'packages'
   | 'purchases'
   | 'orders'
   | 'payments'

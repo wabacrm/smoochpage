@@ -45,6 +45,21 @@ function testDb(): PDO {
     return $pdo;
 }
 
+/* ---------- read-only paths never create tables (production safety) ---------- */
+(static function (): void {
+    $fresh = new PDO('sqlite::memory:');
+    $fresh->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $fresh->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    check(tplGetPackage($fresh, 'tpk_0000000000000000') === null, 'runtime lookup without tables returns nothing');
+    check(tplResolveRuntimeRef($fresh, 'tpk_0000000000000000') === null, 'runtime ref without tables returns nothing');
+    check(tplActivePackageForTemplate($fresh, 'anything') === null, 'active lookup without tables returns nothing');
+    check(tplActiveListingsBySlug($fresh) === [] && tplListPackages($fresh) === [] && tplListEvents($fresh) === [], 'listings without tables are empty');
+    check(tplCardFromRequest($fresh, ['k' => 'unknownkey'], 'u1') === null, 'card lookup without tables is a no-op');
+    check(tplCleanupMedia($fresh, sys_get_temp_dir())['removed'] === 0, 'cleanup without tables is a no-op');
+    $tables = $fresh->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'")->fetchColumn();
+    check((int)$tables === 0, 'no table was created by read-only calls');
+})();
+
 /* ---------- synthetic package builder ---------- */
 
 function webpOf(int $w, int $h): string {

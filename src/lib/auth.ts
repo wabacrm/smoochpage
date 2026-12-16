@@ -152,6 +152,18 @@ export function initAuthListener(): void {
   if (listenerAttached) return;
   listenerAttached = true;
 
+  // Local end-to-end harness only (compile-time flag; absent from production bundles).
+  if (import.meta.env.VITE_E2E_AUTH === '1') {
+    const e2eToken = sessionStorage.getItem('smooch_e2e_token');
+    if (e2eToken) {
+      emit({ loading: true, error: null });
+      void apiRequest<AuthSyncResponse>('/api/auth-sync.php', { method: 'POST', auth: false, headers: { Authorization: `Bearer ${e2eToken}` } })
+        .then((res) => emit({ user: res.user ?? null, loading: false, error: null, initialized: true }))
+        .catch(() => emit({ user: null, loading: false, error: 'E2E sign-in failed', initialized: true }));
+      return;
+    }
+  }
+
   const auth = getFirebaseAuth();
   if (!auth) {
     clearLegacyLocalUser();

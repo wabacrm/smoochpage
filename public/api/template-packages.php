@@ -16,7 +16,7 @@ $pdo = requireDbConnection();
 $admin = requireAdminUser($pdo);
 $adminId = (string)$admin['id'];
 $action = sanitizeStringInput($_GET['action'] ?? 'list', 32);
-tplEnsureTables($pdo);
+// Tables are created by the first (flag-gated) import, never by read-only admin calls.
 
 $importEnabled = tplConfig()['import_enabled'];
 $requireEnabled = static function () use ($importEnabled): void {

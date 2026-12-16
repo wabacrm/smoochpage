@@ -18,7 +18,9 @@ $user = requireFirebaseUser($pdo);
 $userId = (string)$user['id'];
 $method = requireHttpMethod(['GET', 'POST']);
 $action = sanitizeStringInput($_GET['action'] ?? ($method === 'GET' ? 'get' : 'save'), 16);
-tplEnsureTables($pdo);
+if (!tplTablesExist($pdo)) {
+    jsonError(404, 'This template is not available', 'template_unavailable');
+}
 
 $templateFrom = static function (array $src) use ($pdo, $user): array {
     $templateId = preg_replace('/[^a-z0-9-]/', '', strtolower((string)($src['template_id'] ?? '')));

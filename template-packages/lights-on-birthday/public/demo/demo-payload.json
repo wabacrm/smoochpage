@@ -1,0 +1,20 @@
+{
+  "recipientName": "Aarav",
+  "senderName": "Riya",
+  "birthdayDate": "2026-09-28",
+  "showAge": true,
+  "age": 25,
+  "surpriseStart": "lights",
+  "palette": "blush",
+  "addPhotos": "yes",
+  "photos": [
+    { "src": "demo/photos/01-sunset.webp", "caption": "that beach sunset" },
+    { "src": "demo/photos/02-picnic.webp", "caption": "the picnic we planned for weeks" },
+    { "src": "demo/photos/03-city-lights.webp", "caption": "late night drives" },
+    { "src": "demo/photos/04-hilltop.webp", "caption": "top of the world" }
+  ],
+  "letter": "Happy birthday, you wonderful human.\nI wanted to make you something that felt a little like you: warm, a bit silly, and full of tiny surprises.\nThank you for every late-night talk, every terrible joke, and every time you showed up without being asked.\nWhatever you wished for back there, I hope it finds you soon. Today is all yours.",
+  "signoff": "with love,",
+  "wishLine": "",
+  "finaleLine": ""
+}

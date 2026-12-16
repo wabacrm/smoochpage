@@ -29,6 +29,7 @@ import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
 import { ROUTES, templatePath, demoPath, createPath, authPath } from '../../routes';
+import { PackageDemo, PackageDetails, PackageHeroMedia, PackageScreens } from '../../templates/packages/PackageProductSections';
 
 export const MohitProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -425,7 +426,12 @@ export const MohitProductPage: React.FC = () => {
               <Heart size={17} fill={liked ? '#C8385A' : 'none'} color={liked ? '#C8385A' : '#1A0A0F'} />
             </button>
 
-            {/* Layered Editorial Card Preview */}
+            {/* Layered Editorial Card Preview (imported packages show their approved thumbnail) */}
+            {product.pkg ? (
+              <div style={{ width: '100%', padding: '18px 14px' }}>
+                <PackageHeroMedia pkg={product.pkg} />
+              </div>
+            ) : (
             <div className="m-stage-mockup">
               <div className="m-mockup-back" />
               <div className="m-mockup-front">
@@ -436,6 +442,7 @@ export const MohitProductPage: React.FC = () => {
                 <div className="m-mockup-preview-pill">Interactive · Tap to Play</div>
               </div>
             </div>
+            )}
           </div>
 
           <div className="m-prod-info">
@@ -607,6 +614,9 @@ export const MohitProductPage: React.FC = () => {
         <div className="m-prod-lower">
           <div>
             {/* Editorial Feature Grid (No AI-looking emoji boxes) */}
+            {product.pkg ? (
+              <PackageDetails pkg={product.pkg} bestFor={product.bestFor} />
+            ) : (
             <section id="details" className="m-editorial-panel">
               <h2 className="m-editorial-h2">
                 Designed for what happens <em>after</em> they open it
@@ -667,6 +677,7 @@ export const MohitProductPage: React.FC = () => {
                 ))}
               </div>
             </section>
+            )}
 
             {/* App-Store-Style Screenshots / Inside Preview Gallery */}
             <section id="screenshots" style={{ marginBottom: 40 }}>
@@ -687,6 +698,9 @@ export const MohitProductPage: React.FC = () => {
               <p className="m-panel-lead" style={{ marginBottom: 14 }}>
                 Swipe through the key moments your recipient unlocks on their phone.
               </p>
+              {product.pkg ? (
+                <PackageScreens pkg={product.pkg} />
+              ) : (
               <div className="m-shots-strip">
                 {screenshotSlides.map((s, idx) => (
                   <button
@@ -711,6 +725,7 @@ export const MohitProductPage: React.FC = () => {
                   </button>
                 ))}
               </div>
+              )}
             </section>
 
             {/* Interactive Phone Live Demo */}
@@ -727,6 +742,9 @@ export const MohitProductPage: React.FC = () => {
               <p className="m-panel-lead" style={{ marginBottom: 18 }}>
                 Tap through the actual experience below before you create yours.
               </p>
+              {product.pkg ? (
+                <PackageDemo pkg={product.pkg} title={product.title} />
+              ) : (
               <div className="m-device-frame" style={{ maxWidth: 360, height: 550, position: 'relative' }}>
                 {!iframeLoaded && (
                   <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
@@ -738,6 +756,7 @@ export const MohitProductPage: React.FC = () => {
                   style={{ width: '100%', height: '100%', border: 'none' }}
                 />
               </div>
+              )}
             </section>
 
             {/* Customer Reviews with Rating Breakdown */}

@@ -20,6 +20,7 @@ import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
+import { PackageCreate } from '../../templates/packages/PackageCreate';
 import { getTemplateByKey } from '../../data/templates';
 import type {
   CardPayload,
@@ -285,6 +286,10 @@ export const MohitCreatePage: React.FC = () => {
         </div>
       </div>
     );
+  }
+
+  if (product.pkg) {
+    return <PackageCreate product={product} />;
   }
 
   return (

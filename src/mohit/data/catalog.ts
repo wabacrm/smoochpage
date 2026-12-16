@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest } from '../../lib/api';
 import type { TemplateKey } from '../../types/card';
+import { normalizePackageListing, type PackageListing } from '../../templates/packages/types';
 
 export type MohitCategory =
   | 'all'
@@ -42,6 +43,8 @@ export interface MohitProduct {
   bestFor: string[];
   highlights: string[];
   reviews: MohitReview[];
+  /** Present only for imported template packages with an active, admin-approved version. */
+  pkg?: PackageListing;
 }
 
 export const MOHIT_CATEGORIES: { key: MohitCategory; label: string; emoji: string }[] = [
@@ -480,6 +483,7 @@ export interface ServerTemplateDto {
   is_pro?: boolean;
   is_active?: boolean;
   sort_order?: number;
+  package?: unknown;
 }
 
 export interface CatalogState {
@@ -550,6 +554,7 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
         ? dto.highlights
         : (localMatch?.highlights ?? []),
     reviews: [],
+    pkg: normalizePackageListing(dto.package),
   };
 }
 

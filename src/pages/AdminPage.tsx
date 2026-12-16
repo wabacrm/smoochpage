@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Heart,
   Layers,
+  Package,
   Lock,
   LogOut,
   Mail,
@@ -78,6 +79,7 @@ import {
   TemplatesSection,
 } from '../admin/components/AdminSections';
 import { EmailAutomationCenter } from '../admin/components/EmailAutomationCenter';
+import { TemplatePackagesSection } from '../admin/components/TemplatePackagesSection';
 
 const DEFAULT_CONFIG: AdminConfig = {
   announcement: '',
@@ -111,6 +113,7 @@ const NAV_GROUPS: {
     label: 'Catalog & Monetisation',
     items: [
       { id: 'templates', title: 'Templates', icon: <Layers size={16} /> },
+      { id: 'packages', title: 'Template Packages', icon: <Package size={16} /> },
       { id: 'purchases', title: 'Template Ownership', icon: <Sparkles size={16} /> },
       { id: 'subscriptions', title: 'Subscriptions', icon: <Activity size={16} /> },
       { id: 'coupons', title: 'Coupons', icon: <Tag size={16} /> },
@@ -831,6 +834,8 @@ export const AdminPage: React.FC = () => {
               onEdit={(tpl) => setEditingTemplate(tpl)}
             />
           )}
+
+          {activeSection === 'packages' && <TemplatePackagesSection />}
 
           {activeSection === 'purchases' && (
             <PurchasesSection

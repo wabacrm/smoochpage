@@ -35,6 +35,7 @@ import {
 import { downloadKeepsakePng } from '../utils/snapshot';
 import { sound } from '../utils/sound';
 import { ROUTES } from '../routes';
+import { PackageRecipient } from '../templates/packages/PackageRecipient';
 
 type ScreenStep = 'envelope' | 'game' | 'letter' | 'ending';
 
@@ -47,7 +48,21 @@ const VALID_TEMPLATE_KEYS = new Set<string>([
   'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight',
 ]);
 
-export const RecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
+/**
+ * Cards made with imported template packages use their own keys (not in VALID_TEMPLATE_KEYS) and are always
+ * server-stored; they render in the isolated package runtime. Everything else keeps the legacy renderer.
+ */
+export const RecipientPage: React.FC<RecipientPageProps> = (props) => {
+  const { templateParam } = useParams<{ templateParam: string }>();
+  const location = useLocation();
+  const cardId = extractCardIdFromHash(location.hash);
+  if (!props.forcedTemplate && templateParam && !VALID_TEMPLATE_KEYS.has(templateParam) && /^[a-z0-9]{3,24}$/.test(templateParam) && cardId) {
+    return <PackageRecipient cardId={cardId} templateKey={templateParam} />;
+  }
+  return <LegacyRecipientPage {...props} />;
+};
+
+const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
   const { templateParam } = useParams<{ templateParam: string }>();
   const location = useLocation();
 

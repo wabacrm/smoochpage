@@ -8,6 +8,7 @@ import { getMohitProduct, useCatalog } from '../data/catalog';
 import { useAuth } from '../../lib/auth';
 import '../mohit.css';
 import { templatePath, demoPath, createPath, authPath } from '../../routes';
+import { PackageFrame } from '../../templates/packages/PackageFrame';
 
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -83,6 +84,17 @@ export const MohitDemoPage: React.FC = () => {
             background: '#fff',
           }}
         >
+          {product.pkg ? (
+            <PackageFrame
+              entry={product.pkg.entry}
+              templateId={product.pkg.template_id}
+              mode="preview"
+              title={`${product.title} Demo`}
+              payload={null}
+              style={{ width: '100%', height: '100%', borderRadius: 24, overflow: 'hidden' }}
+            />
+          ) : (
+          <>
           {!iframeLoaded && (
             <div
               className="m-skeleton"
@@ -96,6 +108,8 @@ export const MohitDemoPage: React.FC = () => {
             onLoad={() => setIframeLoaded(true)}
             style={{ width: '100%', height: '100%', border: 'none' }}
           />
+          </>
+          )}
         </div>
       </main>
 
