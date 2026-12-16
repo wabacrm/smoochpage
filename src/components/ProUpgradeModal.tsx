@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Check, CheckCircle2, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { Check, CheckCircle2, Lock, ShieldCheck, X } from 'lucide-react';
 import { useAuth } from '../lib/auth';
 import {
   computeSubscriptionDiscountPreview,
@@ -183,21 +183,28 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const modalContent = (
     <div className="modal-backdrop" onClick={handleRequestClose}>
       <div
-        className="modal-card pro-checkout-modal"
+        className="modal-card pro-checkout-modal sp-co-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="pro-modal-title"
         aria-busy={loading}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-head">
-          <h3 id="pro-modal-title">
-            <Sparkles size={17} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-            {isTemplatePurchase ? `Unlock ${templateTitle || 'Template'}` : 'Unlock SmoochPage Pro'}
-          </h3>
+        <div className="sp-co-header">
+          <div className="sp-co-header-left">
+            <span className="sp-co-lock-badge" aria-hidden="true">
+              <Lock size={13} />
+            </span>
+            <div>
+              <span className="sp-co-eyebrow">Secure Checkout</span>
+              <h3 id="pro-modal-title" className="sp-co-title">
+                {isTemplatePurchase ? templateTitle || 'Unlock Template' : 'SmoochPage Pro'}
+              </h3>
+            </div>
+          </div>
           <button
             type="button"
-            className="modal-close"
+            className="sp-co-close"
             aria-label="Close"
             disabled={loading}
             onClick={handleRequestClose}
@@ -206,7 +213,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="sp-co-body">
           {receipt ? (
             <div className="pro-receipt-box">
               <CheckCircle2 size={36} color="#15803D" />
@@ -228,7 +235,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
               <button
                 type="button"
-                className="btn-primary"
+                className="sp-co-pay-btn"
                 onClick={() => (onContinue ? onContinue() : onClose())}
               >
                 {onContinue ? 'Continue →' : 'Done'}
@@ -237,33 +244,49 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
           ) : (
             <>
               {isTemplatePurchase ? (
-                <div className="pro-plan-grid" style={{ gridTemplateColumns: '1fr' }}>
-                  <div className="pro-plan-card active" style={{ textAlign: 'left', cursor: 'default' }}>
-                    <span className="pro-plan-badge">Permanent Ownership · Never Expires</span>
-                    <strong>{templateTitle || templateSlug}</strong>
-                    <span className="pro-plan-price">
-                      {(subPreview?.eligible && !appliedCoupon) || appliedCoupon ? (
-                        <>
-                          <s style={{ opacity: 0.55, marginRight: 6, fontSize: 13 }}>₹{basePrice}</s>
-                          ₹{finalPrice}
-                        </>
-                      ) : (
-                        <>₹{basePrice}</>
+                <div className="sp-co-summary">
+                  <div className="sp-co-summary-top">
+                    <div className="sp-co-summary-info">
+                      <span className="sp-co-item-name">{templateTitle || templateSlug}</span>
+                      <span className="sp-co-item-meta">One-time purchase · Lifetime access</span>
+                    </div>
+                    <div className="sp-co-price-col">
+                      {((subPreview?.eligible && !appliedCoupon) || appliedCoupon) && (
+                        <s className="sp-co-price-strike">₹{basePrice}</s>
                       )}
-                    </span>
-                    {entitlements.subscription && (
-                      <div style={{ fontSize: 12, marginTop: 6, color: '#64748B' }}>
-                        {appliedCoupon
-                          ? `Promotional coupon applied (cannot stack with ${entitlements.subscription.name} discount).`
-                          : subPreview?.eligible
-                            ? `${entitlements.subscription.name}: ${entitlements.subscription.discount_percent}% off (${entitlements.subscription.redemptions_remaining} redemptions left)`
-                            : subPreview?.reason === 'redemptions_exhausted'
-                              ? 'Monthly discounted-purchase limit reached — normal catalog price applies.'
-                              : subPreview?.reason === 'cap_reached'
-                                ? 'Monthly maximum discount cap reached — normal catalog price applies.'
-                                : 'Normal catalog price applies.'}
+                      <span className="sp-co-price-main">₹{finalPrice}</span>
+                    </div>
+                  </div>
+
+                  {entitlements.subscription && (
+                    <div className="sp-co-sub-note">
+                      {appliedCoupon
+                        ? `Promo code applied (cannot stack with ${entitlements.subscription.name}).`
+                        : subPreview?.eligible
+                          ? `${entitlements.subscription.name}: ${entitlements.subscription.discount_percent}% off (${entitlements.subscription.redemptions_remaining} left)`
+                          : subPreview?.reason === 'redemptions_exhausted'
+                            ? 'Monthly discounted limit reached — catalog price applies.'
+                            : subPreview?.reason === 'cap_reached'
+                              ? 'Monthly discount cap reached — catalog price applies.'
+                              : 'Standard catalog price applies.'}
+                    </div>
+                  )}
+
+                  <div className="sp-co-breakdown">
+                    <div className="sp-co-line">
+                      <span>Template price</span>
+                      <span>₹{basePrice}</span>
+                    </div>
+                    {finalPrice < basePrice && (
+                      <div className="sp-co-line discount">
+                        <span>{appliedCoupon ? `Promo (${appliedCoupon.code})` : 'Member discount'}</span>
+                        <span>−₹{Number((basePrice - finalPrice).toFixed(2))}</span>
                       </div>
                     )}
+                    <div className="sp-co-line total">
+                      <span>Total due</span>
+                      <span>₹{finalPrice}</span>
+                    </div>
                   </div>
                 </div>
               ) : (
@@ -288,21 +311,17 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 </div>
               )}
 
-              <ul className="pro-perks-list">
+              <div className="sp-co-perks">
                 {(isTemplatePurchase
-                  ? [
-                      'One-time payment — no recurring subscription required',
-                      'Permanent ownership of this template on your account',
-                      'Published recipient links stay live permanently',
-                    ]
+                  ? ['Permanent ownership', 'No subscription', 'Links stay live forever']
                   : PRO_PLANS[selectedPlan].perks
                 ).map((perk) => (
-                  <li key={perk}>
-                    <Check size={14} color="#8E2F43" />
+                  <span key={perk} className="sp-co-perk-pill">
+                    <Check size={12} color="#16A34A" />
                     <span>{perk}</span>
-                  </li>
+                  </span>
                 ))}
-              </ul>
+              </div>
 
               {!user && (
                 <p className="pro-error-msg" style={{ background: '#FFF7ED', color: '#9A3412', borderColor: '#FED7AA' }}>
@@ -310,29 +329,33 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 </p>
               )}
 
-              <div className="pro-form-row">
-                <input
-                  type="text"
-                  placeholder="Your name (optional)"
-                  aria-label="Your name"
-                  value={name}
-                  disabled={loading}
-                  onChange={(e) => setName(e.target.value)}
-                />
-                <input
-                  type="email"
-                  placeholder="Receipt email (optional)"
-                  aria-label="Email for receipt"
-                  value={email}
-                  disabled={loading}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+              <div className="sp-co-fields">
+                <label className="sp-co-field">
+                  <span>Full name</span>
+                  <input
+                    type="text"
+                    placeholder="Your name"
+                    value={name}
+                    disabled={loading}
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <label className="sp-co-field">
+                  <span>Receipt email</span>
+                  <input
+                    type="email"
+                    placeholder="Receipt email (optional)"
+                    value={email}
+                    disabled={loading}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
               </div>
 
-              <form className="pro-coupon-row" onSubmit={(e) => void handleApplyCoupon(e)}>
+              <form className="sp-co-promo-row" onSubmit={(e) => void handleApplyCoupon(e)}>
                 <input
                   type="text"
-                  placeholder="Promo code (e.g. LOVE20)"
+                  placeholder="Promo code (optional)"
                   aria-label="Promo code"
                   value={couponInput}
                   disabled={loading || couponBusy}
@@ -340,7 +363,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                 />
                 <button
                   type="submit"
-                  className="btn-soft"
+                  className="sp-co-apply-btn"
                   disabled={loading || couponBusy || !couponInput.trim()}
                 >
                   {couponBusy ? 'Checking…' : 'Apply'}
@@ -371,7 +394,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
 
               <button
                 type="button"
-                className="btn-primary pro-pay-btn"
+                className="sp-co-pay-btn"
                 disabled={loading}
                 onClick={() => void handlePay()}
               >
@@ -380,14 +403,14 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   {!user
                     ? 'Sign in to Continue →'
                     : loading
-                    ? 'Processing Payment…'
-                    : `Pay ₹${finalPrice} via UPI / Card (Razorpay)`}
+                    ? 'Opening Razorpay…'
+                    : `Pay ₹${finalPrice} securely`}
                 </span>
               </button>
 
-              <p className="pro-trust-line">
-                <ShieldCheck size={13} />
-                <span>100% Secure Razorpay Checkout · Instant UPI, GPay, PhonePe &amp; Cards</span>
+              <p className="sp-co-trust">
+                <ShieldCheck size={13} color="#16A34A" />
+                <span>Powered by Razorpay · UPI, GPay, PhonePe &amp; Cards</span>
               </p>
             </>
           )}
