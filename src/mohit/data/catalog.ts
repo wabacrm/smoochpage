@@ -716,6 +716,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'our-little-world',
+    templateKey: 'ourlittleworld',
+    title: 'Our Little World',
+    category: 'romance',
+    categoryLabel: 'Love · Couple Universe',
+    tagline:
+      'Couple universe featuring dated photo moments, simulated chat screenshots, cassette player, secret vault, and After Hours notes.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Couple Universe',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFF7F3 0%, #FDA4AF 100%)',
+    accent: '#9F1239',
+    emoji: '🎧',
+    bestFor: ['Partner', 'Anniversary', 'Long Distance', 'Date Night'],
+    highlights: [
+      '5-room couple universe: Moments, Saved Chats, Cassette, Secret & After Hours',
+      'Simulated couple text thread & retro cassette tape player',
+      'Dark-mode After Hours late-night note & unlockable secret vault',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

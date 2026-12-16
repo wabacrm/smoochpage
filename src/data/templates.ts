@@ -732,6 +732,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Explore our memories folder, letter, song player & secret window!'],
     },
   },
+  {
+    key: 'ourlittleworld',
+    category: 'romance',
+    accent: '#9F1239',
+    badge: '🎧',
+    title: {
+      hinglish: 'Our Little World',
+      english: 'Our Little World',
+    },
+    subtitle: {
+      hinglish: 'Moments, saved chats, cassette player & after hours',
+      english: 'Moments, saved chats, cassette player & after hours',
+    },
+    envelopeTitle: {
+      hinglish: 'Our Little World 🎧🌙',
+      english: 'Our Little World 🎧🌙',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne hum dono ke liye ek chhota sa universe banaya hai.',
+      english: 'built a 5-room couple universe with chats, cassette & secret vault.',
+    },
+    waIntro: {
+      hinglish: 'Hum dono ke liye ek chhota sa universe banaya hai 🎧🌙👇',
+      english: 'I built a tiny place just for us — wanna come in? 🎧🌙👇',
+    },
+    presets: {
+      hinglish: ['Moments, chat screenshots, cassette aur After Hours note padho!'],
+      english: ['Explore our moments, saved chats, cassette & After Hours note!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

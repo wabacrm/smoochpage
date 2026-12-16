@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -965,6 +965,74 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'giftSurprise' => $giftSurprise,
             'secretHint' => $secretHint,
             'secretMessage' => $secretMessage,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'ourlittleworld') {
+        $rawOlw = is_array($data['ourlittleworld'] ?? null) ? $data['ourlittleworld'] : [];
+        $allowedThemes = ['original', 'lavender', 'ocean'];
+        $olwTheme = (string)($rawOlw['theme'] ?? 'original');
+        if (!in_array($olwTheme, $allowedThemes, true)) {
+            $olwTheme = 'original';
+        }
+        $openingLine = sanitizeStringInput($rawOlw['openingLine'] ?? 'I made a tiny place for us.', 120);
+        $rawMoments = is_array($rawOlw['moments'] ?? null) ? $rawOlw['moments'] : [];
+        $safeMoments = [];
+        foreach (array_slice($rawMoments, 0, 8) as $idx => $mem) {
+            if (!is_array($mem)) continue;
+            $cap = sanitizeStringInput($mem['caption'] ?? '', 80);
+            $pUrl = trim((string)($mem['photoUrl'] ?? ''));
+            if ($pUrl !== '') {
+                $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $pUrl) === 1;
+                $isSvgData = str_starts_with($pUrl, 'data:image/svg+xml');
+                if (!$isServerMedia && !$isSvgData && !isSafeImageDataUrl($pUrl)) {
+                    $onError(400, 'Invalid Our Little World photo URL', 'invalid_olw_photo');
+                }
+            }
+            $safeMoments[] = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($mem['id'] ?? ('om_' . ($idx + 1)))),
+                'date' => sanitizeStringInput($mem['date'] ?? '', 30),
+                'caption' => $cap !== '' ? $cap : ('Moment #' . ($idx + 1)),
+                'photoUrl' => $pUrl,
+            ];
+        }
+        $rawChats = is_array($rawOlw['chats'] ?? null) ? $rawOlw['chats'] : [];
+        $safeChats = [];
+        foreach (array_slice($rawChats, 0, 10) as $c) {
+            if (!is_array($c)) continue;
+            $txt = sanitizeStringInput($c['text'] ?? '', 200);
+            if ($txt === '') continue;
+            $safeChats[] = [
+                'who' => ($c['who'] ?? 'you') === 'me' ? 'me' : 'you',
+                'text' => $txt,
+            ];
+        }
+        if (count($safeChats) < 2) {
+            $onError(400, 'Our Little World requires at least 2 chat messages', 'invalid_olw_chats');
+        }
+        $cassetteTitle = sanitizeStringInput($rawOlw['cassetteTitle'] ?? 'Side A · Late Night Us', 60);
+        $cassetteNote = sanitizeStringInput($rawOlw['cassetteNote'] ?? 'Press play.', 180);
+        $secretNote = sanitizeStringInput($rawOlw['secretNote'] ?? 'Always you.', 500);
+        $afterHoursNote = sanitizeStringInput($rawOlw['afterHoursNote'] ?? 'Right here with you.', 500);
+        if (mb_strlen($secretNote, 'UTF-8') < 5 || mb_strlen($afterHoursNote, 'UTF-8') < 5) {
+            $onError(400, 'Secret and After Hours notes must be at least 5 characters', 'invalid_olw_notes');
+        }
+        $allowedTracks = ['warm-lofi', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawOlw['musicTrack'] ?? 'warm-lofi');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'warm-lofi';
+        }
+        $clean['m'] = mb_substr($secretNote, 0, 400, 'UTF-8');
+        $clean['ourlittleworld'] = [
+            'theme' => $olwTheme,
+            'openingLine' => $openingLine,
+            'moments' => $safeMoments,
+            'chats' => $safeChats,
+            'cassetteTitle' => $cassetteTitle,
+            'cassetteNote' => $cassetteNote,
+            'secretNote' => $secretNote,
+            'afterHoursNote' => $afterHoursNote,
             'musicTrack' => $musicTrack,
         ];
     }

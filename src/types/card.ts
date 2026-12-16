@@ -19,7 +19,8 @@ export type TemplateKey =
   | 'missionmanana'
   | 'bestieworld'
   | 'dilsefm'
-  | 'littleworld';
+  | 'littleworld'
+  | 'ourlittleworld';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -252,6 +253,18 @@ export interface CardPayload {
     secretHint: string;
     secretMessage: string;
     musicTrack: 'soft-piano' | 'warm-acoustic' | 'silent';
+  };
+  /** TPL-007 Our Little World structured payload */
+  ourlittleworld?: {
+    theme: 'original' | 'lavender' | 'ocean';
+    openingLine: string;
+    moments: { id: string; date: string; caption: string; photoUrl: string }[];
+    chats: { who: 'me' | 'you'; text: string }[];
+    cassetteTitle: string;
+    cassetteNote: string;
+    secretNote: string;
+    afterHoursNote: string;
+    musicTrack: 'warm-lofi' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

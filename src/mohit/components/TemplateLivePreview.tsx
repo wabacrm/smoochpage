@@ -12,6 +12,7 @@ import { MISSIONMANANA_DEFAULT_DATA } from '../../templates/missionmanana/manife
 import { BESTIEWORLD_DEFAULT_DATA } from '../../templates/bestieworld/manifest';
 import { DILSEFM_DEFAULT_DATA } from '../../templates/dilsefm/manifest';
 import { LITTLEWORLD_DEFAULT_DATA } from '../../templates/littleworld/manifest';
+import { OURLITTLEWORLD_DEFAULT_DATA } from '../../templates/ourlittleworld/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -38,6 +39,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   bestieworld: BESTIEWORLD_DEFAULT_DATA as unknown as Record<string, unknown>,
   dilsefm: DILSEFM_DEFAULT_DATA as unknown as Record<string, unknown>,
   littleworld: LITTLEWORLD_DEFAULT_DATA as unknown as Record<string, unknown>,
+  ourlittleworld: OURLITTLEWORLD_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {

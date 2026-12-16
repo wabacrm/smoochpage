@@ -11,6 +11,7 @@ import { MISSIONMANANA_MANIFEST } from './missionmanana/manifest';
 import { BESTIEWORLD_MANIFEST } from './bestieworld/manifest';
 import { DILSEFM_MANIFEST } from './dilsefm/manifest';
 import { LITTLEWORLD_MANIFEST } from './littleworld/manifest';
+import { OURLITTLEWORLD_MANIFEST } from './ourlittleworld/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -181,6 +182,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./littleworld/LittleWorldExperience').then((m) => ({
       default: m.LittleWorldExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: OURLITTLEWORLD_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./ourlittleworld/OurLittleWorldBuilder').then((m) => ({ default: m.OurLittleWorldBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./ourlittleworld/OurLittleWorldExperience').then((m) => ({
+      default: m.OurLittleWorldExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

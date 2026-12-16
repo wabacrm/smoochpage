@@ -258,6 +258,38 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'ourlittleworld' && payload.ourlittleworld) {
+      const olw = payload.ourlittleworld;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: olw.theme,
+              openingLine: olw.openingLine,
+              moments: olw.moments,
+              chats: olw.chats,
+              cassetteTitle: olw.cassetteTitle,
+              cassetteNote: olw.cassetteNote,
+              secretNote: olw.secretNote,
+              afterHoursNote: olw.afterHoursNote,
+              musicTrack: olw.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Our Little World`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'littleworld' && payload.littleworld) {
       const lw = payload.littleworld;
       return (
