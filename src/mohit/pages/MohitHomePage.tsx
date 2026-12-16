@@ -16,8 +16,9 @@ const HERO_SLIDES = [
     italic: 'Surprises',
     sub: 'Create a beautiful, personalized digital gift in minutes.',
     to: templatesCategoryPath('birthday'),
-    bg: 'linear-gradient(135deg, #FFF0F5 0%, #FFD6E5 100%)',
-    color: '#1A0A0F',
+    bg: 'linear-gradient(135deg, #E84A7F 0%, #C8385A 100%)',
+    bgImage: '/hero-birthday.jpg',
+    color: '#FFFFFF',
     emoji: '🎂',
   },
   {
@@ -37,6 +38,7 @@ const HERO_SLIDES = [
     sub: 'Turn your cherished memories and photos into a digital forever.',
     to: templatesCategoryPath('romance'),
     bg: 'linear-gradient(135deg, #2D0B16 0%, #6A1B33 100%)',
+    bgImage: '/hero-romance.jpg',
     color: '#FFFFFF',
     emoji: '💌',
   },
@@ -92,7 +94,19 @@ export const MohitHomePage: React.FC = () => {
                 className="m-hero-slide"
                 style={{ background: s.bg, color: s.color }}
               >
-                <div>
+                {s.bgImage && (
+                  <>
+                    <img
+                      src={s.bgImage}
+                      alt=""
+                      className="m-hero-bg-img"
+                      loading={idx === 0 ? 'eager' : 'lazy'}
+                      decoding="async"
+                    />
+                    <div className="m-hero-scrim" aria-hidden="true" />
+                  </>
+                )}
+                <div className="m-hero-content">
                   <div className="m-hero-eyebrow">{s.eyebrow}</div>
                   <h1 className="m-hero-title">
                     {s.title}
@@ -104,7 +118,7 @@ export const MohitHomePage: React.FC = () => {
                     <ChevronRight size={15} />
                   </Link>
                 </div>
-                <div className="m-hero-visual">{s.emoji}</div>
+                {!s.bgImage && <div className="m-hero-visual">{s.emoji}</div>}
               </div>
             ))}
           </div>
