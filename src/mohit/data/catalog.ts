@@ -919,6 +919,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'christmas-wonderland-3d',
+    templateKey: 'christmas3d',
+    title: 'Christmas Wonderland 3D',
+    category: 'festive',
+    categoryLabel: 'Festive · 3D Wonderland',
+    tagline:
+      'Walkable 3D snowy town with a circling toy train, glowing Christmas tree, Santa sleigh, festive crackers & Christmas hug-back.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: '3D Festive',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #0F1E33 0%, #DC2626 100%)',
+    accent: '#DC2626',
+    emoji: '🎄',
+    bestFor: ['Partner', 'Family', 'Friends', 'Christmas'],
+    highlights: [
+      'Real-time 3D snowy town with glowing tree, train & Santa sleigh',
+      '4 customizable Wonderland Express stops + festive crackers boost',
+      'Christmas letter reveal with interactive Send a Christmas hug back',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -258,6 +258,34 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'christmas3d' && payload.christmas3d) {
+      const c3 = payload.christmas3d;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: c3.theme,
+              introLine: c3.introLine,
+              stops: c3.stops,
+              letterBody: c3.letterBody,
+              musicTrack: c3.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `Merry Christmas, ${payload.t}!`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'museum3d' && payload.museum3d) {
       const m3 = payload.museum3d;
       return (

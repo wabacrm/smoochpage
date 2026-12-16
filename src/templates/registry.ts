@@ -18,6 +18,7 @@ import { OURSONG_MANIFEST } from './oursong/manifest';
 import { NIGHTOFLIGHTS_MANIFEST } from './nightoflights/manifest';
 import { DILSEBOOK_MANIFEST } from './dilsebook/manifest';
 import { MUSEUM3D_MANIFEST } from './museum3d/manifest';
+import { CHRISTMAS3D_MANIFEST } from './christmas3d/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -272,6 +273,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./museum3d/Museum3DExperience').then((m) => ({
       default: m.Museum3DExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: CHRISTMAS3D_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./christmas3d/Christmas3DBuilder').then((m) => ({ default: m.Christmas3DBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./christmas3d/Christmas3DExperience').then((m) => ({
+      default: m.Christmas3DExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

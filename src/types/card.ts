@@ -26,7 +26,8 @@ export type TemplateKey =
   | 'oursong'
   | 'nightoflights'
   | 'dilsebook'
-  | 'museum3d';
+  | 'museum3d'
+  | 'christmas3d';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -331,6 +332,14 @@ export interface CardPayload {
     defaultDance: 'sway' | 'twirl' | 'bhangra' | 'heart';
     letterBody: string;
     musicTrack: 'museum-waltz' | 'soft-piano' | 'silent';
+  };
+  /** TPL-002 Christmas Wonderland 3D structured payload */
+  christmas3d?: {
+    theme: 'snowfall' | 'evergreen' | 'midnight';
+    introLine: string;
+    stops: string[];
+    letterBody: string;
+    musicTrack: 'jingle-bells' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

@@ -942,6 +942,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Open the gate, tour all 3 floors, and visit the Dance Hall!'],
     },
   },
+  {
+    key: 'christmas3d',
+    category: 'celebration',
+    accent: '#DC2626',
+    badge: '🎄',
+    title: {
+      hinglish: 'Christmas Wonderland 3D',
+      english: 'Christmas Wonderland 3D',
+    },
+    subtitle: {
+      hinglish: '3D snowy town, toy train, glowing tree & hug-back',
+      english: '3D snowy town, toy train, glowing tree & hug-back',
+    },
+    envelopeTitle: {
+      hinglish: 'Christmas Wonderland 3D 🎄❄️',
+      english: 'Christmas Wonderland 3D 🎄❄️',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek 3D snowy Christmas wonderland banaya hai.',
+      english: 'built a 3D snowy Christmas wonderland just for you.',
+    },
+    waIntro: {
+      hinglish: 'Merry Christmas! Tumhare liye ek 3D snowy town bheja hai 🎄❄️👇',
+      english: 'Merry Christmas! Open your 3D snowy wonderland gift 🎄❄️👇',
+    },
+    presets: {
+      hinglish: ['Gift kholo, train stops dekho aur crackers jalao!'],
+      english: ['Open your gift, explore the snowy town & light up the tree!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

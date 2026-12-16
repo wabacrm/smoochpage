@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1284,6 +1284,38 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'welcomeLine' => $welcomeLine,
             'floors' => $floors,
             'defaultDance' => $defaultDance,
+            'letterBody' => $letterBody,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'christmas3d') {
+        $rawC3 = is_array($data['christmas3d'] ?? null) ? $data['christmas3d'] : [];
+        $allowedThemes = ['snowfall', 'evergreen', 'midnight'];
+        $c3Theme = (string)($rawC3['theme'] ?? 'snowfall');
+        if (!in_array($c3Theme, $allowedThemes, true)) $c3Theme = 'snowfall';
+        $introLine = sanitizeStringInput($rawC3['introLine'] ?? 'A snowy little wonderland built just for your December.', 180);
+        $letterBody = sanitizeStringInput($rawC3['letterBody'] ?? 'Merry Christmas!', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Christmas letter must be at least 5 characters', 'invalid_christmas3d_letter');
+        }
+        $rawStops = is_array($rawC3['stops'] ?? null) ? $rawC3['stops'] : [];
+        $stops = [];
+        foreach (array_slice($rawStops, 0, 4) as $s) {
+            $sv = sanitizeStringInput($s, 100);
+            if ($sv !== '') $stops[] = $sv;
+        }
+        if (count($stops) === 0) {
+            $stops = ['North Pole Station · Hot Cocoa'];
+        }
+        $allowedTracks = ['jingle-bells', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawC3['musicTrack'] ?? 'jingle-bells');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'jingle-bells';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['christmas3d'] = [
+            'theme' => $c3Theme,
+            'introLine' => $introLine,
+            'stops' => $stops,
             'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];
