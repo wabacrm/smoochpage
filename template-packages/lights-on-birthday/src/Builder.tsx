@@ -124,8 +124,14 @@ export function Builder({ hostedDraft = null, hosted = false }: { hostedDraft?: 
     setHistory((h) => [...h, screenId]);
     setScreenId(id);
   };
+  // Inline two-step confirmation: window.confirm() is blocked inside the sandboxed host frame (no allow-modals).
+  const [resetArmed, setResetArmed] = useState(false);
   const reset = () => {
-    if (!confirm('Start over? This clears everything you have written.')) return;
+    if (!resetArmed) {
+      setResetArmed(true);
+      return;
+    }
+    setResetArmed(false);
     payload.photos.forEach((p) => p.src.startsWith('blob:') && URL.revokeObjectURL(p.src));
     setPayload(EMPTY_PAYLOAD);
     setHistory([]);
@@ -135,7 +141,16 @@ export function Builder({ hostedDraft = null, hosted = false }: { hostedDraft?: 
   };
 
   if (previewing) {
-    return <Experience payload={payload} onExit={() => setPreviewing(false)} />;
+    // Shown inside a phone-sized frame on wide screens; full screen on phones.
+    return (
+      <div className="phone-stage" data-testid="preview-stage">
+        <div className="phone-frame">
+          <div className="phone-screen">
+            <Experience payload={payload} onExit={() => setPreviewing(false)} />
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -161,9 +176,7 @@ export function Builder({ hostedDraft = null, hosted = false }: { hostedDraft?: 
           <button type="button" className="link" onClick={() => setResumeNotice(false)}>
             Continue
           </button>
-          <button type="button" className="link" onClick={reset}>
-            Start over
-          </button>
+          <StartOver armed={resetArmed} onStart={reset} onKeep={() => setResetArmed(false)} />
         </div>
       )}
 
@@ -315,10 +328,29 @@ export function Builder({ hostedDraft = null, hosted = false }: { hostedDraft?: 
           )}
         </div>
       </form>
-      <button type="button" className="link reset" onClick={reset}>
-        Start over
-      </button>
+      <StartOver armed={resetArmed} onStart={reset} onKeep={() => setResetArmed(false)} className="reset" />
     </div>
+  );
+}
+
+function StartOver({ armed, onStart, onKeep, className = '' }: { armed: boolean; onStart: () => void; onKeep: () => void; className?: string }) {
+  if (armed) {
+    return (
+      <span className={`start-over armed ${className}`} role="group" aria-label="Confirm start over">
+        <span>This clears everything you have written.</span>
+        <button type="button" className="cta ghost small" onClick={onKeep} autoFocus>
+          Keep my draft
+        </button>
+        <button type="button" className="link danger" onClick={onStart}>
+          Yes, start over
+        </button>
+      </span>
+    );
+  }
+  return (
+    <button type="button" className={`link start-over ${className}`} onClick={onStart}>
+      Start over
+    </button>
   );
 }
 
