@@ -256,7 +256,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
 
     try {
         $stmt = $pdo->prepare(
-            "SELECT id, firebase_uid, auth_provider, name, email, photo_url, is_pro, role FROM users WHERE firebase_uid = ? LIMIT 1{$forUpdate}"
+            "SELECT id, firebase_uid, auth_provider, name, email, phone, photo_url, is_pro, role FROM users WHERE firebase_uid = ? LIMIT 1{$forUpdate}"
         );
         $stmt->execute([$uid]);
         $user = $stmt->fetch();
@@ -279,6 +279,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
                 'firebase_uid' => $uid,
                 'name' => $newName,
                 'email' => $email,
+                'phone' => (string)($user['phone'] ?? ''),
                 'auth_provider' => $provider,
                 'photo_url' => $effectivePhoto !== '' ? $effectivePhoto : null,
                 'role' => (string)$user['role'],
@@ -289,7 +290,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
 
         // Link legacy pre-Firebase user only if firebase_uid is currently empty
         $emailStmt = $pdo->prepare(
-            "SELECT id, firebase_uid, auth_provider, name, email, photo_url, is_pro, role FROM users WHERE email = ? LIMIT 1{$forUpdate}"
+            "SELECT id, firebase_uid, auth_provider, name, email, phone, photo_url, is_pro, role FROM users WHERE email = ? LIMIT 1{$forUpdate}"
         );
         $emailStmt->execute([$email]);
         $legacy = $emailStmt->fetch();
@@ -315,6 +316,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
                 'firebase_uid' => $uid,
                 'name' => $newName,
                 'email' => $email,
+                'phone' => (string)($legacy['phone'] ?? ''),
                 'auth_provider' => $provider,
                 'photo_url' => $effectivePhoto !== '' ? $effectivePhoto : null,
                 'role' => (string)$legacy['role'],
@@ -339,6 +341,7 @@ function syncFirebaseUserToDb(PDO $pdo, object $claims): array {
             'firebase_uid' => $uid,
             'name' => $dispName,
             'email' => $email,
+            'phone' => '',
             'auth_provider' => $provider,
             'photo_url' => $claimsPicture !== '' ? $claimsPicture : null,
             'role' => 'customer',

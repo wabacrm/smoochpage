@@ -302,6 +302,7 @@ interface CheckoutOptions {
   templateSlug?: string;
   customerName?: string;
   customerEmail?: string;
+  customerPhone?: string;
   onSuccess: (license: ProLicense, entitlements: UserEntitlements) => void;
   onCancel?: () => void;
   onError: (msg: string) => void;
@@ -314,6 +315,7 @@ export async function startRazorpayCheckout({
   templateSlug,
   customerName,
   customerEmail,
+  customerPhone,
   onSuccess,
   onCancel,
   onError,
@@ -395,6 +397,7 @@ export async function startRazorpayCheckout({
       prefill: {
         name: customerName || '',
         email: customerEmail || '',
+        contact: customerPhone ? `+91${customerPhone.replace(/\D+/g, '').slice(-10)}` : '',
       },
       theme: {
         color: '#8E2F43',

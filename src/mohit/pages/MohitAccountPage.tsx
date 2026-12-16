@@ -117,6 +117,7 @@ export const MohitAccountPage: React.FC = () => {
       if (d.user) {
         updateLocalUserProfile({
           name: d.user.name ?? user.name,
+          phone: d.user.phone ?? user.phone ?? '',
           photo_url: d.user.photo_url ?? user.photo_url ?? null,
           is_pro: d.user.is_pro ?? user.is_pro,
           role: d.user.role ?? user.role,

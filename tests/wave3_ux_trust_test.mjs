@@ -60,7 +60,7 @@ test('Wave 3: admin panel surfaces real errors, confirms deletes, and deduplicat
 
 test('Wave 3: checkout modal and review select polish fixes are applied', () => {
   const modal = read('src/components/ProUpgradeModal.tsx');
-  assert.equal(modal.includes('Receipt email (optional)'), true);
+  assert.equal(modal.includes('Your phone number'), true);
   assert.equal(modal.includes('Email for receipt (optional)'), false);
   assert.equal(modal.includes('amount_inr: basePrice'), true);
 

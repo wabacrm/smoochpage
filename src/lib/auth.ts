@@ -21,6 +21,7 @@ export interface AppUser {
   firebase_uid: string;
   name: string;
   email: string;
+  phone?: string;
   auth_provider: string;
   photo_url?: string | null;
   email_verified?: boolean;
@@ -320,6 +321,16 @@ export async function updateUserPhoto(photoUrl: string): Promise<void> {
     // Non-fatal: DB is authoritative
   }
   updateLocalUserProfile({ photo_url: photoUrl });
+}
+
+export async function updateUserPhone(phone: string): Promise<string> {
+  const res = await apiRequest<{ ok: boolean; phone: string }>('/api/account.php?action=update_phone', {
+    method: 'POST',
+    auth: true,
+    body: { phone },
+  });
+  updateLocalUserProfile({ phone: res.phone });
+  return res.phone;
 }
 
 export async function refreshAuthUser(): Promise<AppUser | null> {

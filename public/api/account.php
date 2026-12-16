@@ -96,6 +96,22 @@ if ($action === 'update_photo') {
     jsonSuccess(['photo_url' => $photoUrl !== '' ? $photoUrl : null]);
 }
 
+if ($action === 'update_phone') {
+    requireHttpMethod(['POST']);
+    $user = requireFirebaseUser($pdo);
+    $body = readJsonBody(4096);
+    $digits = preg_replace('/\D+/', '', (string)($body['phone'] ?? ''));
+    if (strlen($digits) === 12 && str_starts_with($digits, '91')) {
+        $digits = substr($digits, 2);
+    }
+    if (strlen($digits) < 10 || strlen($digits) > 15) {
+        jsonError(400, 'Please enter a valid 10-digit phone number', 'invalid_phone');
+    }
+
+    $pdo->prepare('UPDATE users SET phone = ? WHERE id = ?')->execute([$digits, $user['id']]);
+    jsonSuccess(['phone' => $digits]);
+}
+
 if ($action === 'analytics') {
     requireHttpMethod(['GET']);
     $user = requireFirebaseUser($pdo);

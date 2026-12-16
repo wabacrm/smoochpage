@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { Check, CheckCircle2, Lock, ShieldCheck, X } from 'lucide-react';
-import { useAuth } from '../lib/auth';
+import { Check, CheckCircle2, Gift, Lock, ShieldCheck, X } from 'lucide-react';
+import { updateUserPhone, useAuth } from '../lib/auth';
 import {
   computeSubscriptionDiscountPreview,
   PRO_PLANS,
@@ -42,8 +42,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const [selectedPlan, setSelectedPlan] = useState<'pro_card' | 'couple_bundle' | 'lifetime_vip'>(
     initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
   );
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; type: 'percent' | 'flat'; value: number } | null>(null);
   const [couponMsg, setCouponMsg] = useState<{ text: string; ok: boolean } | null>(null);
@@ -54,14 +53,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const wasOpenRef = useRef(false);
 
   // Reset transient checkout state cleanly on every fresh open and prefill once per open
-  // so users can clear Name/Email completely without values snapping back.
+  // so users can clear Phone completely without values snapping back.
   useEffect(() => {
     if (open && !wasOpenRef.current) {
       setSelectedPlan(
         initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
       );
-      setName(user?.name || '');
-      setEmail(user?.email || '');
+      setPhone((user?.phone || '').replace(/\D+/g, '').slice(-10));
       setCouponInput('');
       setAppliedCoupon(null);
       setCouponMsg(null);
@@ -152,17 +150,32 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       return;
     }
 
+    const cleanPhone = phone.replace(/\D+/g, '').slice(-10);
+    if (cleanPhone.length !== 10) {
+      setError('Please enter a valid 10-digit phone number.');
+      return;
+    }
+
     sound.playTap();
     setLoading(true);
     setError(null);
+
+    if (cleanPhone !== (user.phone || '').replace(/\D+/g, '').slice(-10)) {
+      try {
+        await updateUserPhone(cleanPhone);
+      } catch {
+        // Non-blocking: still proceed with Razorpay checkout
+      }
+    }
 
     await startRazorpayCheckout({
       plan: isTemplatePurchase ? 'template' : selectedPlan,
       purchaseType: isTemplatePurchase ? 'template' : 'legacy_plan',
       coupon: appliedCoupon?.code,
       templateSlug,
-      customerName: name.trim(),
-      customerEmail: email.trim(),
+      customerName: (user.name || '').trim(),
+      customerEmail: (user.email || '').trim(),
+      customerPhone: cleanPhone,
       onSuccess: (license) => {
         setLoading(false);
         setReceipt(license);
@@ -180,240 +193,249 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     });
   };
 
+  const cleanPhoneDigits = phone.replace(/\D+/g, '').slice(-10);
+  const phoneValid = cleanPhoneDigits.length === 10;
+  const savings = Math.max(0, Number((basePrice - finalPrice).toFixed(2)));
+  const perksList = isTemplatePurchase
+    ? [
+        `A private ${templateTitle || 'gift'} page you can customise`,
+        'Opens on any phone, no app needed',
+        'Permanent ownership — stays live forever',
+      ]
+    : PRO_PLANS[selectedPlan].perks;
+
   const modalContent = (
     <div className="modal-backdrop" onClick={handleRequestClose}>
       <div
-        className="modal-card pro-checkout-modal sp-co-modal"
+        className="modal-card pro-checkout-modal sp-co-modal sp-co-split-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="pro-modal-title"
         aria-busy={loading}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sp-co-header">
-          <div className="sp-co-header-left">
-            <span className="sp-co-lock-badge" aria-hidden="true">
-              <Lock size={13} />
-            </span>
-            <div>
-              <span className="sp-co-eyebrow">Secure Checkout</span>
-              <h3 id="pro-modal-title" className="sp-co-title">
-                {isTemplatePurchase ? templateTitle || 'Unlock Template' : 'SmoochPage Pro'}
-              </h3>
+        <div className="sp-co-split">
+          {/* Left Panel: Gift Summary & Included Benefits */}
+          <div className="sp-co-left">
+            <div className="sp-co-gift-head">
+              <div className="sp-co-gift-icon" aria-hidden="true">
+                <Gift size={20} />
+              </div>
+              <div className="sp-co-gift-titles">
+                <span className="sp-co-gift-kicker">
+                  {isTemplatePurchase ? 'Your gift' : 'SmoochPage Pass'}
+                </span>
+                <h4 className="sp-co-gift-name">
+                  {isTemplatePurchase ? templateTitle || templateSlug : PRO_PLANS[selectedPlan].name}
+                </h4>
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            className="sp-co-close"
-            aria-label="Close"
-            disabled={loading}
-            onClick={handleRequestClose}
-          >
-            <X size={16} />
-          </button>
-        </div>
 
-        <div className="sp-co-body">
-          {receipt ? (
-            <div className="pro-receipt-box">
-              <CheckCircle2 size={36} color="#15803D" />
-              <h4>
-                {isTemplatePurchase
-                  ? 'Payment Verified! Template Unlocked'
-                  : 'Payment Verified! Pro Unlocked'}
-              </h4>
-              <p>
-                Unlocked:{' '}
-                <strong>
-                  {isTemplatePurchase
-                    ? `${templateTitle || templateSlug} (Permanent Ownership)`
-                    : receipt.plan in PRO_PLANS
-                      ? PRO_PLANS[receipt.plan as keyof typeof PRO_PLANS].name
-                      : receipt.plan}
-                </strong>
-              </p>
-              <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
+            <div className="sp-co-benefits-card">
+              {perksList.map((perk) => (
+                <div key={perk} className="sp-co-benefit-row">
+                  <span className="sp-co-check-circle" aria-hidden="true">
+                    <Check size={12} strokeWidth={3} />
+                  </span>
+                  <span>{perk}</span>
+                </div>
+              ))}
+            </div>
+
+            {user && (
+              <div className="sp-co-account-summary">
+                <span className="sp-co-account-label">Account &amp; receipt</span>
+                <strong>{user.name}</strong>
+                <span>{user.email}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Right Panel: Payment */}
+          <div className="sp-co-right">
+            <div className="sp-co-right-head">
+              <h3 id="pro-modal-title" className="sp-co-pay-heading">
+                Payment
+              </h3>
               <button
                 type="button"
-                className="sp-co-pay-btn"
-                onClick={() => (onContinue ? onContinue() : onClose())}
+                className="sp-co-close"
+                aria-label="Close"
+                disabled={loading}
+                onClick={handleRequestClose}
               >
-                {onContinue ? 'Continue →' : 'Done'}
+                <X size={16} />
               </button>
             </div>
-          ) : (
-            <>
-              {isTemplatePurchase ? (
-                <div className="sp-co-summary">
-                  <div className="sp-co-summary-top">
-                    <div className="sp-co-summary-info">
-                      <span className="sp-co-item-name">{templateTitle || templateSlug}</span>
-                      <span className="sp-co-item-meta">One-time purchase · Lifetime access</span>
-                    </div>
-                    <div className="sp-co-price-col">
-                      {((subPreview?.eligible && !appliedCoupon) || appliedCoupon) && (
-                        <s className="sp-co-price-strike">₹{basePrice}</s>
-                      )}
-                      <span className="sp-co-price-main">₹{finalPrice}</span>
-                    </div>
-                  </div>
 
-                  {entitlements.subscription && (
-                    <div className="sp-co-sub-note">
+            {receipt ? (
+              <div className="pro-receipt-box">
+                <CheckCircle2 size={36} color="#15803D" />
+                <h4>
+                  {isTemplatePurchase
+                    ? 'Payment Verified! Template Unlocked'
+                    : 'Payment Verified! Pro Unlocked'}
+                </h4>
+                <p>
+                  Unlocked:{' '}
+                  <strong>
+                    {isTemplatePurchase
+                      ? `${templateTitle || templateSlug} (Permanent Ownership)`
+                      : receipt.plan in PRO_PLANS
+                        ? PRO_PLANS[receipt.plan as keyof typeof PRO_PLANS].name
+                        : receipt.plan}
+                  </strong>
+                </p>
+                <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
+                <button
+                  type="button"
+                  className="sp-co-pay-btn"
+                  onClick={() => (onContinue ? onContinue() : onClose())}
+                >
+                  {onContinue ? 'Continue →' : 'Done'}
+                </button>
+              </div>
+            ) : (
+              <div className="sp-co-right-body">
+                {!isTemplatePurchase && (
+                  <div className="pro-plan-grid">
+                    {(['pro_card', 'couple_bundle', 'lifetime_vip'] as const).map((planId) => {
+                      const p = PRO_PLANS[planId];
+                      const active = selectedPlan === planId;
+                      return (
+                        <button
+                          key={planId}
+                          type="button"
+                          className={`pro-plan-card ${active ? 'active' : ''}`}
+                          disabled={loading}
+                          onClick={() => setSelectedPlan(planId)}
+                        >
+                          <span className="pro-plan-badge">{p.badge}</span>
+                          <strong>{p.name}</strong>
+                          <span className="pro-plan-price">₹{p.priceInr}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="sp-co-price-card">
+                  <div className="sp-co-price-top">
+                    <span className="sp-co-offer-label">
                       {appliedCoupon
-                        ? `Promo code applied (cannot stack with ${entitlements.subscription.name}).`
+                        ? `Promo ${appliedCoupon.code} applied`
                         : subPreview?.eligible
-                          ? `${entitlements.subscription.name}: ${entitlements.subscription.discount_percent}% off (${entitlements.subscription.redemptions_remaining} left)`
-                          : subPreview?.reason === 'redemptions_exhausted'
-                            ? 'Monthly discounted limit reached — catalog price applies.'
-                            : subPreview?.reason === 'cap_reached'
-                              ? 'Monthly discount cap reached — catalog price applies.'
-                              : 'Standard catalog price applies.'}
+                          ? `${entitlements.subscription?.name} · ${entitlements.subscription?.discount_percent}% off`
+                          : 'One-time · Permanent access'}
+                    </span>
+                    {savings > 0 && (
+                      <span className="sp-co-offer-save">
+                        <s>₹{basePrice}</s> −₹{savings}
+                      </span>
+                    )}
+                  </div>
+                  <div className="sp-co-price-bottom">
+                    <span className="sp-co-topay-label">To pay</span>
+                    <span className="sp-co-topay-amount">₹{finalPrice}</span>
+                  </div>
+                  {entitlements.subscription && !appliedCoupon && !subPreview?.eligible && (
+                    <div className="sp-co-sub-note">
+                      {subPreview?.reason === 'redemptions_exhausted'
+                        ? 'Monthly discounted limit reached — catalog price applies.'
+                        : subPreview?.reason === 'cap_reached'
+                          ? 'Monthly discount cap reached — catalog price applies.'
+                          : 'Standard catalog price applies.'}
                     </div>
                   )}
-
-                  <div className="sp-co-breakdown">
-                    <div className="sp-co-line">
-                      <span>Template price</span>
-                      <span>₹{basePrice}</span>
-                    </div>
-                    {finalPrice < basePrice && (
-                      <div className="sp-co-line discount">
-                        <span>{appliedCoupon ? `Promo (${appliedCoupon.code})` : 'Member discount'}</span>
-                        <span>−₹{Number((basePrice - finalPrice).toFixed(2))}</span>
-                      </div>
-                    )}
-                    <div className="sp-co-line total">
-                      <span>Total due</span>
-                      <span>₹{finalPrice}</span>
-                    </div>
-                  </div>
                 </div>
-              ) : (
-                <div className="pro-plan-grid">
-                  {(['pro_card', 'couple_bundle', 'lifetime_vip'] as const).map((planId) => {
-                    const p = PRO_PLANS[planId];
-                    const active = selectedPlan === planId;
-                    return (
-                      <button
-                        key={planId}
-                        type="button"
-                        className={`pro-plan-card ${active ? 'active' : ''}`}
-                        disabled={loading}
-                        onClick={() => setSelectedPlan(planId)}
-                      >
-                        <span className="pro-plan-badge">{p.badge}</span>
-                        <strong>{p.name}</strong>
-                        <span className="pro-plan-price">₹{p.priceInr}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
 
-              <div className="sp-co-perks">
-                {(isTemplatePurchase
-                  ? ['Permanent ownership', 'No subscription', 'Links stay live forever']
-                  : PRO_PLANS[selectedPlan].perks
-                ).map((perk) => (
-                  <span key={perk} className="sp-co-perk-pill">
-                    <Check size={12} color="#16A34A" />
-                    <span>{perk}</span>
-                  </span>
-                ))}
-              </div>
+                {!user && (
+                  <p className="pro-error-msg" style={{ background: '#FFF7ED', color: '#9A3412', borderColor: '#FED7AA' }}>
+                    Sign in with Google or Email first so your purchase is saved safely to your account.
+                  </p>
+                )}
 
-              {!user && (
-                <p className="pro-error-msg" style={{ background: '#FFF7ED', color: '#9A3412', borderColor: '#FED7AA' }}>
-                  Sign in with Google or Email first so your purchase is saved safely to your account.
-                </p>
-              )}
-
-              <div className="sp-co-fields">
                 <label className="sp-co-field">
-                  <span>Full name</span>
+                  <span>Your phone number</span>
+                  <div className={`sp-co-phone-wrap ${phoneValid ? 'valid' : ''}`}>
+                    <span className="sp-co-country">+91</span>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      placeholder="10-digit mobile number"
+                      value={phone}
+                      disabled={loading}
+                      onChange={(e) => setPhone(e.target.value.replace(/\D+/g, '').slice(0, 10))}
+                    />
+                    {phoneValid && <Check size={16} color="#16A34A" className="sp-co-phone-ok" />}
+                  </div>
+                </label>
+
+                <form className="sp-co-promo-row" onSubmit={(e) => void handleApplyCoupon(e)}>
                   <input
                     type="text"
-                    placeholder="Your name"
-                    value={name}
-                    disabled={loading}
-                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Promo code (optional)"
+                    aria-label="Promo code"
+                    value={couponInput}
+                    disabled={loading || couponBusy}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
                   />
-                </label>
-                <label className="sp-co-field">
-                  <span>Receipt email</span>
-                  <input
-                    type="email"
-                    placeholder="Receipt email (optional)"
-                    value={email}
-                    disabled={loading}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </label>
-              </div>
+                  <button
+                    type="submit"
+                    className="sp-co-apply-btn"
+                    disabled={loading || couponBusy || !couponInput.trim()}
+                  >
+                    {couponBusy ? 'Checking…' : 'Apply'}
+                  </button>
+                </form>
 
-              <form className="sp-co-promo-row" onSubmit={(e) => void handleApplyCoupon(e)}>
-                <input
-                  type="text"
-                  placeholder="Promo code (optional)"
-                  aria-label="Promo code"
-                  value={couponInput}
-                  disabled={loading || couponBusy}
-                  onChange={(e) => setCouponInput(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32))}
-                />
+                {couponMsg && (
+                  <div className={`pro-coupon-msg ${couponMsg.ok ? 'ok' : 'err'}`} role="status">
+                    <span>{couponMsg.text}</span>
+                    {appliedCoupon && (
+                      <button
+                        type="button"
+                        className="pro-coupon-remove"
+                        disabled={loading}
+                        onClick={handleRemoveCoupon}
+                        aria-label={`Remove coupon ${appliedCoupon.code}`}
+                      >
+                        <X size={11} /> Remove
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {error && (
+                  <p className="pro-error-msg" role="alert">
+                    {error}
+                  </p>
+                )}
+
                 <button
-                  type="submit"
-                  className="sp-co-apply-btn"
-                  disabled={loading || couponBusy || !couponInput.trim()}
+                  type="button"
+                  className="sp-co-pay-btn"
+                  disabled={loading}
+                  onClick={() => void handlePay()}
                 >
-                  {couponBusy ? 'Checking…' : 'Apply'}
+                  <Lock size={15} />
+                  <span>
+                    {!user
+                      ? 'Sign in to Continue →'
+                      : loading
+                      ? 'Opening Razorpay…'
+                      : `Pay ₹${finalPrice} securely`}
+                  </span>
                 </button>
-              </form>
-              {couponMsg && (
-                <div className={`pro-coupon-msg ${couponMsg.ok ? 'ok' : 'err'}`} role="status">
-                  <span>{couponMsg.text}</span>
-                  {appliedCoupon && (
-                    <button
-                      type="button"
-                      className="pro-coupon-remove"
-                      disabled={loading}
-                      onClick={handleRemoveCoupon}
-                      aria-label={`Remove coupon ${appliedCoupon.code}`}
-                    >
-                      <X size={11} /> Remove
-                    </button>
-                  )}
-                </div>
-              )}
 
-              {error && (
-                <p className="pro-error-msg" role="alert">
-                  {error}
+                <p className="sp-co-trust">
+                  <ShieldCheck size={13} color="#16A34A" />
+                  <span>Secure payment · Link in seconds · Permanent access</span>
                 </p>
-              )}
-
-              <button
-                type="button"
-                className="sp-co-pay-btn"
-                disabled={loading}
-                onClick={() => void handlePay()}
-              >
-                <Lock size={15} />
-                <span>
-                  {!user
-                    ? 'Sign in to Continue →'
-                    : loading
-                    ? 'Opening Razorpay…'
-                    : `Pay ₹${finalPrice} securely`}
-                </span>
-              </button>
-
-              <p className="sp-co-trust">
-                <ShieldCheck size={13} color="#16A34A" />
-                <span>Powered by Razorpay · UPI, GPay, PhonePe &amp; Cards</span>
-              </p>
-            </>
-          )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>
