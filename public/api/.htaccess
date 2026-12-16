@@ -23,5 +23,14 @@ Options -Indexes
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(lib|logs|vendor|cards|orders)(/|$) - [F,L,NC]
+  RewriteRule ^(lib|logs|vendor|cards|orders|storage)(/|$) - [F,L,NC]
 </IfModule>
+
+# Isolated template runtime: the PHP script sets its own sandboxing CSP and framing policy per file.
+# Drop the site-wide document headers (set in the root .htaccess) that would otherwise also apply.
+<Files "template-files.php">
+  <IfModule mod_headers.c>
+    Header always unset Content-Security-Policy
+    Header always unset X-Frame-Options
+  </IfModule>
+</Files>

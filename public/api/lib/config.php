@@ -57,6 +57,13 @@ function loadAppConfig(): array {
         'smtp_pass' => (string)($fileConfig['smtp_pass'] ?? getenv('SMTP_PASS') ?: ''),
         'cron_secret' => (string)($fileConfig['cron_secret'] ?? getenv('CRON_SECRET') ?: ''),
         'email_dry_run' => (bool)($fileConfig['email_dry_run'] ?? (getenv('EMAIL_DRY_RUN') === '1')),
+        // Template package platform. Fail-closed: the importer stays off until explicitly enabled.
+        'template_import_enabled' => (bool)($fileConfig['template_import_enabled'] ?? (getenv('TEMPLATE_IMPORT_ENABLED') === '1')),
+        'template_storage_dir' => (string)($fileConfig['template_storage_dir'] ?? getenv('TEMPLATE_STORAGE_DIR') ?: ''),
+        'template_runtime_origin' => (string)($fileConfig['template_runtime_origin'] ?? getenv('TEMPLATE_RUNTIME_ORIGIN') ?: ''),
+        'template_signing_secret' => (string)($fileConfig['template_signing_secret'] ?? getenv('TEMPLATE_SIGNING_SECRET') ?: ''),
+        // Local integration tests only: app_env 'test' may point PDO at a SQLite file. Ignored in every other environment.
+        'db_dsn' => (string)($fileConfig['db_dsn'] ?? ''),
         'allowed_origins' => $fileConfig['allowed_origins'] ?? [
             'https://smoochpage.store',
             'https://www.smoochpage.store',

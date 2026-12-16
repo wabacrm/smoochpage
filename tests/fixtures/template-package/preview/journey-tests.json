@@ -1,0 +1,187 @@
+{
+  "schemaVersion": "1.0.0",
+  "cases": [
+    {
+      "id": "full-lights-photos",
+      "description": "Lights-off opening with photos: every scene shown.",
+      "payload": {
+        "recipientName": "Aarav",
+        "senderName": "Riya",
+        "birthdayDate": "2026-09-28",
+        "showAge": true,
+        "age": 25,
+        "surpriseStart": "lights",
+        "palette": "blush",
+        "addPhotos": "yes",
+        "photos": [
+          {
+            "src": "demo/photos/01-sunset.webp",
+            "caption": "that beach sunset"
+          },
+          {
+            "src": "demo/photos/02-picnic.webp",
+            "caption": "the picnic we planned for weeks"
+          }
+        ],
+        "letter": "Happy birthday, you wonderful human. Today is all yours.",
+        "signoff": "with love,",
+        "wishLine": "",
+        "finaleLine": ""
+      },
+      "expectedBuilderPath": [
+        "names",
+        "birthday",
+        "style",
+        "photosChoice",
+        "photos",
+        "letter",
+        "review"
+      ],
+      "expectedRecipientPath": [
+        "gift",
+        "darkroom",
+        "banner",
+        "cake",
+        "wish",
+        "memories",
+        "letter",
+        "finale"
+      ],
+      "assertions": [
+        "Dark room scene renders",
+        "Memories polaroids render with captions",
+        "Date and age chips render"
+      ]
+    },
+    {
+      "id": "straight-no-photos",
+      "description": "Straight-to-party opening, photos skipped, no date or age.",
+      "payload": {
+        "recipientName": "Aarav",
+        "senderName": "Riya",
+        "birthdayDate": "",
+        "showAge": false,
+        "age": null,
+        "surpriseStart": "straight",
+        "palette": "lavender",
+        "addPhotos": "no",
+        "photos": [],
+        "letter": "Happy birthday, you wonderful human. Today is all yours.",
+        "signoff": "with love,",
+        "wishLine": "",
+        "finaleLine": ""
+      },
+      "expectedBuilderPath": [
+        "names",
+        "birthday",
+        "style",
+        "photosChoice",
+        "letter",
+        "review"
+      ],
+      "expectedRecipientPath": [
+        "gift",
+        "banner",
+        "cake",
+        "wish",
+        "letter",
+        "finale"
+      ],
+      "assertions": [
+        "Dark room skipped",
+        "No empty memories scene",
+        "No date or age chips"
+      ]
+    },
+    {
+      "id": "lights-no-photos",
+      "description": "Lights-off opening without photos.",
+      "payload": {
+        "recipientName": "Aarav",
+        "senderName": "Riya",
+        "birthdayDate": "2026-09-28",
+        "showAge": true,
+        "age": 25,
+        "surpriseStart": "lights",
+        "palette": "sunshine",
+        "addPhotos": "no",
+        "photos": [],
+        "letter": "Happy birthday, you wonderful human. Today is all yours.",
+        "signoff": "with love,",
+        "wishLine": "",
+        "finaleLine": ""
+      },
+      "expectedBuilderPath": [
+        "names",
+        "birthday",
+        "style",
+        "photosChoice",
+        "letter",
+        "review"
+      ],
+      "expectedRecipientPath": [
+        "gift",
+        "darkroom",
+        "banner",
+        "cake",
+        "wish",
+        "letter",
+        "finale"
+      ],
+      "assertions": [
+        "Dark room shown",
+        "Memories skipped"
+      ]
+    },
+    {
+      "id": "straight-photos",
+      "description": "Straight opening with photos and custom wish/finale lines.",
+      "payload": {
+        "recipientName": "Aarav",
+        "senderName": "Riya",
+        "birthdayDate": "2026-09-28",
+        "showAge": true,
+        "age": 25,
+        "surpriseStart": "straight",
+        "palette": "blush",
+        "addPhotos": "yes",
+        "photos": [
+          {
+            "src": "demo/photos/01-sunset.webp",
+            "caption": "that beach sunset"
+          },
+          {
+            "src": "demo/photos/02-picnic.webp",
+            "caption": "the picnic we planned for weeks"
+          }
+        ],
+        "letter": "Happy birthday, you wonderful human. Today is all yours.",
+        "signoff": "with love,",
+        "wishLine": "May every candle bring you closer to it.",
+        "finaleLine": "Go eat the biggest slice."
+      },
+      "expectedBuilderPath": [
+        "names",
+        "birthday",
+        "style",
+        "photosChoice",
+        "photos",
+        "letter",
+        "review"
+      ],
+      "expectedRecipientPath": [
+        "gift",
+        "banner",
+        "cake",
+        "wish",
+        "memories",
+        "letter",
+        "finale"
+      ],
+      "assertions": [
+        "Custom wish line shown",
+        "Custom finale line shown"
+      ]
+    }
+  ]
+}

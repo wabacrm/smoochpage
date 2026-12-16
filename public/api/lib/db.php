@@ -29,6 +29,14 @@ function requireDbConnection(): PDO {
     }
 
     $cfg = loadAppConfig();
+    if (($cfg['app_env'] ?? '') === 'test' && str_starts_with((string)($cfg['db_dsn'] ?? ''), 'sqlite:')) {
+        $pdo = new PDO((string)$cfg['db_dsn'], null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        ]);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        return $pdo;
+    }
     if ($cfg['db_name'] === '' || $cfg['db_user'] === '') {
         logApiError('db_config_missing');
         jsonError(503, 'Database service is not configured', 'db_unavailable');

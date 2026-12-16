@@ -8,6 +8,7 @@ require_once __DIR__ . '/lib/catalog.php';
 require_once __DIR__ . '/lib/rate_limit.php';
 require_once __DIR__ . '/lib/card_payload.php';
 require_once __DIR__ . '/lib/email_engine.php';
+require_once __DIR__ . '/lib/template_packages.php';
 
 $pdo = requireDbConnection();
 $method = requireHttpMethod(['GET', 'POST', 'PUT', 'DELETE']);
@@ -15,6 +16,19 @@ $action = sanitizeStringInput($_GET['action'] ?? '', 24);
 
 function sanitizeCardPayload(array $data): array {
     return sanitizeCardPayloadWithCallback($data, 'jsonError');
+}
+
+/** Package templates use the manifest-driven validator; built-in templates keep the legacy sanitizer. */
+function sanitizeAnyCardPayload(PDO $pdo, array $raw, string $userId): array {
+    try {
+        $pkgCard = tplCardFromRequest($pdo, $raw, $userId);
+    } catch (InvalidArgumentException $e) {
+        jsonError(400, $e->getMessage(), 'invalid_template_payload');
+    }
+    if ($pkgCard !== null) {
+        return [$pkgCard['clean'], $pkgCard['media_urls']];
+    }
+    return [sanitizeCardPayload($raw), []];
 }
 
 function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode): bool {
@@ -68,6 +82,9 @@ if ($method === 'GET') {
     }
 
     $payload = stripPrivateCardFields($payload);
+    if (isset($payload['pkg']) && is_array($payload['pkg'])) {
+        $payload['pkg_runtime'] = tplCardRuntimeInfo($pdo, $payload['pkg']);
+    }
     jsonResponse(200, $payload);
 }
 
@@ -146,6 +163,9 @@ if ($method === 'POST' && $action === 'unlock') {
 
     $payload = stripPrivateCardFields($payload);
     $payload['i'] = $row['id'];
+    if (isset($payload['pkg']) && is_array($payload['pkg'])) {
+        $payload['pkg_runtime'] = tplCardRuntimeInfo($pdo, $payload['pkg']);
+    }
     jsonSuccess(['unlocked' => true, 'card' => $payload]);
 }
 
@@ -153,7 +173,7 @@ if ($method === 'POST' && $action === 'unlock') {
 if ($method === 'POST' && ($action === '' || $action === 'create')) {
     $user = requireFirebaseUser($pdo);
     $raw = readJsonBody(2097152);
-    $clean = sanitizeCardPayload($raw);
+    [$clean, $packageMediaUrls] = sanitizeAnyCardPayload($pdo, $raw, (string)$user['id']);
     $passcode = trim((string)($raw['pc'] ?? ''));
     $hasPasscode = $passcode !== '';
     $passcodeHash = $hasPasscode ? password_hash($passcode, PASSWORD_DEFAULT) : null;
@@ -235,6 +255,7 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
             ]);
         }
 
+        tplAttachMediaToCard($pdo, $packageMediaUrls, $cardId, (string)$user['id']);
         $pdo->commit();
     } catch (PaymentException $e) {
         if ($pdo->inTransaction()) {
@@ -282,7 +303,7 @@ if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
         jsonError(403, 'You do not have permission to edit this card', 'forbidden');
     }
 
-    $clean = sanitizeCardPayload($raw);
+    [$clean, $packageMediaUrls] = sanitizeAnyCardPayload($pdo, $raw, (string)$user['id']);
     $clean['i'] = $cardId;
     $passcode = trim((string)($raw['pc'] ?? ''));
     $passcodeHash = $passcode !== '' ? password_hash($passcode, PASSWORD_DEFAULT) : $existing['passcode_hash'];
@@ -303,6 +324,7 @@ if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
         $cardId,
         $user['id'],
     ]);
+    tplAttachMediaToCard($pdo, $packageMediaUrls, $cardId, (string)$user['id']);
 
     jsonSuccess(['id' => $cardId]);
 }

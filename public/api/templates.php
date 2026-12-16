@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/catalog.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/template_packages.php';
 
 requireHttpMethod(['GET']);
 
@@ -13,6 +14,14 @@ $slug = sanitizeStringInput($_GET['slug'] ?? '', 64);
 $catalogResult = listPublicTemplates($pdo);
 $templates = $catalogResult['templates'];
 $source = $catalogResult['source'];
+
+// Imported template packages contribute their validated listing assets (thumbnail, gallery, demo, sections).
+$packageListings = tplActiveListingsBySlug($pdo);
+foreach ($templates as $idx => $tpl) {
+    if (isset($packageListings[$tpl['slug']])) {
+        $templates[$idx]['package'] = $packageListings[$tpl['slug']];
+    }
+}
 
 if ($slug !== '') {
     $matched = null;

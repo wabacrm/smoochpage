@@ -1,0 +1,1100 @@
+{
+  "packageVersion": "3.0",
+  "template": {
+    "id": "lights-on-birthday",
+    "slug": "lights-on-birthday",
+    "name": "Lights-On Birthday Surprise",
+    "description": "An interactive birthday surprise: they switch on the lights, cut the cake, blow out the candles, flip through your photos and read your letter.",
+    "category": "Birthday",
+    "tags": [
+      "birthday",
+      "interactive",
+      "cake",
+      "memories",
+      "letter",
+      "music"
+    ],
+    "version": "1.0.0",
+    "author": "SmoochPage",
+    "licenseNotes": "All artwork, copy, music and sound effects were created for this template. Demo photos are synthetic illustrations. Inspired by the general “birthday surprise” journey genre; no reference artwork, copy, audio or branding is reused."
+  },
+  "runtime": {
+    "sdkProtocol": "3.0",
+    "minRuntimeVersion": "3.0.0",
+    "modes": [
+      "builder",
+      "preview",
+      "recipient"
+    ]
+  },
+  "entrypoint": "dist/index.html",
+  "capabilities": [
+    "media.image-upload",
+    "audio.playback",
+    "audio.music",
+    "audio.sound-effects",
+    "motion.reduced-motion",
+    "draft.save",
+    "date-time.locale",
+    "live-demo",
+    "motion.adaptive-quality",
+    "journey.conditional-branching",
+    "journey.repeatable-groups",
+    "journey.draft-resume"
+  ],
+  "storefront": {
+    "productPage": "shared-standard",
+    "shortDescription": "An interactive birthday surprise: they switch on the lights, cut the cake, blow out the candles, flip through your photos and read your letter.",
+    "description": "Lights-On Birthday Surprise turns a birthday message into a small, playful journey. Your person unwraps a gift, finds the room dark and flips the switch to reveal a party with their name on the banner. They swipe to cut the cake, tap to blow out each candle and make a wish, flip through your photos as polaroids, and finish with a handwritten-style letter from you. Original music and gentle sound effects start only after their first tap and can be turned off at any time. Making one takes about five minutes: two names, an optional date, a few photos and your letter.",
+    "thumbnail": {
+      "path": "listing/thumbnail.webp",
+      "alt": "Three phone screens from the template: the lights coming on, a birthday banner with balloons, and a cake cut in half.",
+      "width": 1500,
+      "height": 900,
+      "focalPoint": {
+        "x": 0.5,
+        "y": 0.48
+      }
+    },
+    "gallery": [
+      {
+        "path": "listing/gallery/01-opening.webp",
+        "role": "opening",
+        "caption": "A gift waiting with their name on it",
+        "alt": "Phone screen showing a wrapped pink gift with the text 'Something's wrapped up for you' and an Unwrap it button.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/02-builder-memories.webp",
+        "role": "builder",
+        "caption": "Add photos and captions in a few taps",
+        "alt": "Builder step titled 'Your memories' with photo thumbnails, caption fields and reorder buttons.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/03-lights-on.webp",
+        "role": "interaction",
+        "caption": "They switch on the lights",
+        "alt": "A hanging bulb glowing with warm light rays filling a pink room.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/04-banner.webp",
+        "role": "personalization",
+        "caption": "Their name, date and age on the banner",
+        "alt": "Bunting and balloons around the text 'Happy Birthday, Aarav' with chips for 28 September and Your 25th.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/05-cake-cut.webp",
+        "role": "interaction",
+        "caption": "Swipe to make the first cut",
+        "alt": "A three-tier birthday cake split down the middle with confetti and the heading 'Perfect slice!'.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/06-wish.webp",
+        "role": "recipient-scene",
+        "caption": "Blow out the candles and make a wish",
+        "alt": "Screen reading 'Your wish is on its way' with a shooting star.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/07-memories.webp",
+        "role": "recipient-scene",
+        "caption": "Your photos as a polaroid stack",
+        "alt": "A stack of polaroid photos with a handwritten-style caption and a Next photo button.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/08-letter.webp",
+        "role": "recipient-scene",
+        "caption": "A letter from you to finish",
+        "alt": "A letter card beginning 'Dear Aarav' with a decorative drop cap.",
+        "width": 900,
+        "height": 1500
+      },
+      {
+        "path": "listing/gallery/09-finale.webp",
+        "role": "finale",
+        "caption": "Confetti, and they can replay it",
+        "alt": "Confetti over the text 'Happy birthday, Aarav!' signed by Riya with a Replay button.",
+        "width": 900,
+        "height": 1500
+      }
+    ],
+    "demoVideo": {
+      "path": "listing/demo.mp4",
+      "poster": "listing/demo-poster.webp",
+      "durationSeconds": 38.5,
+      "width": 720,
+      "height": 1280,
+      "captureType": "real-browser-recording",
+      "caption": "A real recording: personalising the surprise, then the full recipient journey.",
+      "hasAudio": true,
+      "audioCaptureMode": "muxed-licensed-track"
+    },
+    "liveDemo": {
+      "enabled": true,
+      "demoPayload": "preview/demo-payload.json",
+      "description": "Opens the template in preview mode with synthetic sample content. It never saves a card, claims ownership or starts checkout."
+    },
+    "sections": {
+      "overviewHeading": "A birthday they get to unwrap, one tap at a time",
+      "highlights": [
+        {
+          "title": "Lights-off reveal",
+          "description": "They flip the switch and the room fills with light, bunting and balloons. Prefer to skip it? Choose 'Straight to the party'."
+        },
+        {
+          "title": "Cut the cake, blow the candles",
+          "description": "Swipe down to cut the cake and tap each flame to make a wish. Every gesture also has a simple button."
+        },
+        {
+          "title": "Your photos as polaroids",
+          "description": "Add up to 6 photos with captions. They flip through them like a little stack of prints."
+        },
+        {
+          "title": "A letter in your words",
+          "description": "Your letter is the last thing they read, set like a handwritten note with your sign-off."
+        },
+        {
+          "title": "Original music and sound",
+          "description": "A music-box waltz and soft effects made for this template. Nothing plays until they tap, and music and effects can be muted separately."
+        },
+        {
+          "title": "Three colour moods",
+          "description": "Blush, lavender or sunshine, applied across every scene."
+        }
+      ],
+      "howItWorks": [
+        {
+          "title": "Add two names",
+          "description": "Theirs and yours. The birthday date and age are optional."
+        },
+        {
+          "title": "Pick the opening and colours",
+          "description": "Lights-off reveal or straight to the party, plus a colour mood."
+        },
+        {
+          "title": "Add photos (optional)",
+          "description": "Up to 6 JPG, PNG or WebP photos with short captions, in the order you like."
+        },
+        {
+          "title": "Write your letter",
+          "description": "Up to 1,200 characters. Your draft saves automatically as you go."
+        },
+        {
+          "title": "Preview and share",
+          "description": "Play the full surprise exactly as they will see it, then publish and send the link."
+        }
+      ],
+      "whatsIncluded": [
+        {
+          "title": "8 interactive scenes",
+          "description": "Gift, lights-off room, birthday banner, cake cutting, candles and wish, memories, letter and finale."
+        },
+        {
+          "title": "Guided builder",
+          "description": "Step-by-step editor with autosave, resume, inline checks and a final review."
+        },
+        {
+          "title": "Music and sound effects",
+          "description": "Two original tracks and eight sound effects with separate on/off controls."
+        },
+        {
+          "title": "Phone, tablet and desktop",
+          "description": "Responsive layout, keyboard support and a calmer mode for people who prefer reduced motion."
+        }
+      ],
+      "faq": [
+        {
+          "question": "Do I have to add photos?",
+          "answer": "No. If you skip photos, the memories scene is left out and the journey goes straight from the wish to your letter."
+        },
+        {
+          "question": "Will it play sound automatically?",
+          "answer": "No. Music starts only after they tap to unwrap the gift. They can turn music and sound effects off separately, and the experience works fully without sound."
+        },
+        {
+          "question": "Is the year of the birthday shown?",
+          "answer": "No. Only the day and month appear on the banner. The age appears only if you choose to mention it."
+        },
+        {
+          "question": "Can I change it after I start?",
+          "answer": "Yes. Your draft saves automatically, and the review step lets you jump back to any part to edit it."
+        }
+      ]
+    }
+  },
+  "journey": {
+    "builder": {
+      "startScreenId": "names",
+      "completionScreenId": "review",
+      "progressStyle": "bar",
+      "allowBack": true,
+      "autosave": true,
+      "screens": [
+        {
+          "id": "names",
+          "type": "intro",
+          "title": "Who is this surprise for?",
+          "description": "Just two names to begin. You can change anything later.",
+          "fieldNames": [
+            "recipientName",
+            "senderName"
+          ],
+          "next": [
+            {
+              "to": "birthday",
+              "label": "Continue"
+            }
+          ]
+        },
+        {
+          "id": "birthday",
+          "type": "form",
+          "title": "Their big day",
+          "description": "Optional. The date and age appear on the birthday banner.",
+          "fieldNames": [
+            "birthdayDate",
+            "showAge",
+            "age"
+          ],
+          "next": [
+            {
+              "to": "style",
+              "label": "Continue"
+            }
+          ]
+        },
+        {
+          "id": "style",
+          "type": "form",
+          "title": "How should it begin?",
+          "description": "Pick the opening and the colours.",
+          "fieldNames": [
+            "surpriseStart",
+            "palette"
+          ],
+          "next": [
+            {
+              "to": "photosChoice",
+              "label": "Continue"
+            }
+          ]
+        },
+        {
+          "id": "photosChoice",
+          "type": "form",
+          "title": "Add a few memories?",
+          "description": "Photos become polaroids your person can flip through.",
+          "fieldNames": [
+            "addPhotos"
+          ],
+          "next": [
+            {
+              "to": "photos",
+              "when": {
+                "field": "addPhotos",
+                "op": "equals",
+                "value": "yes"
+              },
+              "label": "Choose photos"
+            },
+            {
+              "to": "letter",
+              "label": "Skip photos",
+              "priority": 100
+            }
+          ]
+        },
+        {
+          "id": "photos",
+          "type": "media-upload",
+          "title": "Your memories",
+          "description": "Up to 6 photos, each with an optional caption.",
+          "fieldNames": [
+            "photos"
+          ],
+          "next": [
+            {
+              "to": "letter",
+              "label": "Continue"
+            }
+          ]
+        },
+        {
+          "id": "letter",
+          "type": "form",
+          "title": "Write your letter",
+          "description": "This is the last thing they read. Take your time.",
+          "fieldNames": [
+            "letter",
+            "signoff",
+            "wishLine",
+            "finaleLine"
+          ],
+          "next": [
+            {
+              "to": "review",
+              "label": "Review"
+            }
+          ]
+        },
+        {
+          "id": "review",
+          "type": "preview-review",
+          "title": "Check everything",
+          "description": "Preview the full surprise exactly as they will see it.",
+          "fieldNames": [],
+          "next": []
+        }
+      ]
+    },
+    "recipient": {
+      "startSceneId": "gift",
+      "scenes": [
+        {
+          "id": "gift",
+          "title": "A gift is waiting",
+          "component": "GiftScene",
+          "fieldBindings": [
+            "recipientName",
+            "palette"
+          ],
+          "completionGate": "tap-open-gift",
+          "next": [
+            {
+              "to": "darkroom",
+              "when": {
+                "field": "surpriseStart",
+                "op": "equals",
+                "value": "lights"
+              },
+              "label": "Open it"
+            },
+            {
+              "to": "banner",
+              "label": "Open it",
+              "priority": 100
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "darkroom",
+          "title": "Lights off on purpose",
+          "component": "DarkRoomScene",
+          "fieldBindings": [],
+          "visibleWhen": {
+            "field": "surpriseStart",
+            "op": "equals",
+            "value": "lights"
+          },
+          "completionGate": "switch-on-lights",
+          "next": [
+            {
+              "to": "banner",
+              "label": "Switch on the lights"
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "banner",
+          "title": "Happy birthday banner",
+          "component": "BannerScene",
+          "fieldBindings": [
+            "recipientName",
+            "birthdayDate",
+            "showAge",
+            "age"
+          ],
+          "completionGate": "continue-button",
+          "next": [
+            {
+              "to": "cake",
+              "label": "There is more"
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "cake",
+          "title": "Cut the cake",
+          "component": "CakeScene",
+          "fieldBindings": [],
+          "completionGate": "swipe-or-button-cut",
+          "next": [
+            {
+              "to": "wish",
+              "label": "Make a wish"
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "wish",
+          "title": "Blow out the candles and wish",
+          "component": "WishScene",
+          "fieldBindings": [
+            "wishLine"
+          ],
+          "completionGate": "candles-out-and-wish",
+          "next": [
+            {
+              "to": "memories",
+              "when": {
+                "field": "photos",
+                "op": "isNotEmpty"
+              },
+              "label": "Continue"
+            },
+            {
+              "to": "letter",
+              "label": "Continue",
+              "priority": 100
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "memories",
+          "title": "Memories",
+          "component": "MemoriesScene",
+          "fieldBindings": [
+            "photos"
+          ],
+          "visibleWhen": {
+            "field": "photos",
+            "op": "isNotEmpty"
+          },
+          "completionGate": "continue-button",
+          "next": [
+            {
+              "to": "letter",
+              "label": "Read your letter"
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "letter",
+          "title": "The letter",
+          "component": "LetterScene",
+          "fieldBindings": [
+            "recipientName",
+            "letter",
+            "signoff",
+            "senderName"
+          ],
+          "completionGate": "continue-button",
+          "next": [
+            {
+              "to": "finale",
+              "label": "One last thing"
+            }
+          ],
+          "entryAnimation": "scene-fade-rise"
+        },
+        {
+          "id": "finale",
+          "title": "Finale",
+          "component": "FinaleScene",
+          "fieldBindings": [
+            "recipientName",
+            "senderName",
+            "finaleLine"
+          ],
+          "completionGate": "replay",
+          "next": [],
+          "entryAnimation": "scene-fade-rise"
+        }
+      ]
+    }
+  },
+  "fields": [
+    {
+      "name": "recipientName",
+      "label": "Birthday person’s name",
+      "type": "text",
+      "required": true,
+      "minLength": 1,
+      "maxLength": 40,
+      "screen": "names",
+      "description": "Appears in: Gift, banner, letter greeting and finale."
+    },
+    {
+      "name": "senderName",
+      "label": "Your name",
+      "type": "text",
+      "required": true,
+      "minLength": 1,
+      "maxLength": 40,
+      "screen": "names",
+      "description": "Appears in: Letter signature and finale."
+    },
+    {
+      "name": "birthdayDate",
+      "label": "Birthday date",
+      "type": "date",
+      "required": false,
+      "timezoneMode": "date-only",
+      "localeAware": true,
+      "screen": "birthday",
+      "description": "Appears in: Banner date chip (day and month only; the year is never shown)."
+    },
+    {
+      "name": "showAge",
+      "label": "Mention the age they’re turning",
+      "type": "toggle",
+      "required": false,
+      "screen": "birthday",
+      "description": "Appears in: Controls the age chip."
+    },
+    {
+      "name": "age",
+      "label": "Age they’re turning",
+      "type": "number",
+      "required": false,
+      "min": 1,
+      "max": 120,
+      "visibleWhen": {
+        "field": "showAge",
+        "op": "equals",
+        "value": true
+      },
+      "screen": "birthday",
+      "description": "Appears in: Banner chip, e.g. “Your 25th”."
+    },
+    {
+      "name": "surpriseStart",
+      "label": "Opening",
+      "type": "radio",
+      "required": true,
+      "options": [
+        {
+          "value": "lights",
+          "label": "Lights-off reveal"
+        },
+        {
+          "value": "straight",
+          "label": "Straight to the party"
+        }
+      ],
+      "screen": "style",
+      "description": "Appears in: Includes or skips the dark-room scene."
+    },
+    {
+      "name": "palette",
+      "label": "Colours",
+      "type": "radio",
+      "required": true,
+      "options": [
+        {
+          "value": "blush",
+          "label": "Blush"
+        },
+        {
+          "value": "lavender",
+          "label": "Lavender"
+        },
+        {
+          "value": "sunshine",
+          "label": "Sunshine"
+        }
+      ],
+      "screen": "style",
+      "description": "Appears in: Accent, cake and background colours across all scenes."
+    },
+    {
+      "name": "addPhotos",
+      "label": "Add photos?",
+      "type": "radio",
+      "required": true,
+      "options": [
+        {
+          "value": "yes",
+          "label": "Yes, add photos"
+        },
+        {
+          "value": "no",
+          "label": "No photos"
+        }
+      ],
+      "screen": "photosChoice",
+      "description": "Appears in: Includes or skips the photos step and the memories scene."
+    },
+    {
+      "name": "photos",
+      "label": "Memory photos",
+      "type": "repeatable-group",
+      "required": false,
+      "minItems": 1,
+      "maxItems": 6,
+      "visibleWhen": {
+        "field": "addPhotos",
+        "op": "equals",
+        "value": "yes"
+      },
+      "repeatableFields": [
+        {
+          "name": "photos.src",
+          "label": "Photo",
+          "type": "image-upload",
+          "required": true,
+          "acceptedMimeTypes": [
+            "image/jpeg",
+            "image/png",
+            "image/webp"
+          ],
+          "maxFileSizeBytes": 8388608
+        },
+        {
+          "name": "photos.caption",
+          "label": "Caption",
+          "type": "text",
+          "required": false,
+          "maxLength": 40
+        }
+      ],
+      "screen": "photos",
+      "description": "Appears in: Polaroid stack in the memories scene, in the order chosen."
+    },
+    {
+      "name": "letter",
+      "label": "Your letter",
+      "type": "textarea",
+      "required": true,
+      "minLength": 20,
+      "maxLength": 1200,
+      "screen": "letter",
+      "description": "Appears in: Letter scene; line breaks become paragraphs."
+    },
+    {
+      "name": "signoff",
+      "label": "Sign-off",
+      "type": "text",
+      "required": false,
+      "maxLength": 30,
+      "screen": "letter",
+      "description": "Appears in: Above the signature in the letter."
+    },
+    {
+      "name": "wishLine",
+      "label": "Line after the wish",
+      "type": "text",
+      "required": false,
+      "maxLength": 90,
+      "screen": "letter",
+      "description": "Optional, inside the collapsed “More touches” section. Appears in: Wish-sent screen."
+    },
+    {
+      "name": "finaleLine",
+      "label": "Final screen line",
+      "type": "text",
+      "required": false,
+      "maxLength": 90,
+      "screen": "letter",
+      "description": "Optional, inside the collapsed “More touches” section. Appears in: Finale screen."
+    }
+  ],
+  "media": [
+    {
+      "id": "customer-memory-photos",
+      "owner": "customer",
+      "type": "image",
+      "required": false,
+      "fieldName": "photos",
+      "minItems": 1,
+      "maxItems": 6,
+      "acceptedMimeTypes": [
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "maxFileSizeBytes": 8388608,
+      "retentionPolicy": "host-default",
+      "placement": "Polaroid stack in the memories scene (square crop, object-fit cover), each with its optional caption.",
+      "fallback": "When no photos are added, the photos step and the memories scene are skipped."
+    },
+    {
+      "id": "system-music",
+      "owner": "system",
+      "type": "audio",
+      "required": false,
+      "placement": "Background music across scenes (see audio.sceneAudio).",
+      "fallback": "Silent experience if audio is blocked or fails."
+    },
+    {
+      "id": "system-sfx",
+      "owner": "system",
+      "type": "audio",
+      "required": false,
+      "placement": "Short interaction cues (see audio.soundEffects).",
+      "fallback": "Silent interactions."
+    },
+    {
+      "id": "system-artwork",
+      "owner": "system",
+      "type": "svg",
+      "required": true,
+      "placement": "Gift, bulb, moon, bunting, balloons, cake, candles and sparkles are inline SVG in the bundle.",
+      "fallback": "None needed; no external images."
+    }
+  ],
+  "preview": {
+    "demoPayload": "preview/demo-payload.json",
+    "capturePlan": "preview/capture-plan.json",
+    "journeyTests": "preview/journey-tests.json",
+    "qaEvidence": [
+      "preview/qa/qa-results.json",
+      "preview/qa/mobile-builder-review.png",
+      "preview/qa/desktop-builder-review.png"
+    ]
+  },
+  "payload": {
+    "schemaVersion": "1.0.0",
+    "maxBytes": 65536,
+    "migrationNotes": "Photos are stored as host-issued media URLs/IDs, never base64. Unknown or unsafe media URLs are dropped by sanitizePayload()."
+  },
+  "assetLicenses": [
+    {
+      "id": "license-artwork",
+      "assetGroup": "SVG illustrations, layout and copy",
+      "source": "Drawn and written for this template.",
+      "basis": "original-created-for-template"
+    },
+    {
+      "id": "license-audio-music",
+      "assetGroup": "Music: party-music-box, letter-lullaby",
+      "source": "Composed and synthesised procedurally for this template (tools/gen_audio.py); no samples.",
+      "basis": "original-created-for-template"
+    },
+    {
+      "id": "license-audio-sfx",
+      "assetGroup": "Eight sound effects",
+      "source": "Synthesised procedurally for this template (tools/gen_audio.py); no samples.",
+      "basis": "original-created-for-template"
+    },
+    {
+      "id": "license-demo-photos",
+      "assetGroup": "Four synthetic demo images",
+      "source": "Drawn programmatically (tools/gen_demo_photos.py); no real people or photographs.",
+      "basis": "original-created-for-template"
+    }
+  ],
+  "audio": {
+    "enabled": true,
+    "unlockPolicy": "explicit-user-gesture",
+    "defaultMuted": false,
+    "startMusicAfterGesture": true,
+    "masterVolume": 0.7,
+    "musicTracks": [
+      {
+        "id": "party-music-box",
+        "path": "media/audio/music/party-music-box.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-music",
+        "durationSeconds": 22.86,
+        "loop": true,
+        "loopStartSeconds": 0,
+        "loopEndSeconds": 22.86,
+        "volume": 0.42,
+        "fadeInMs": 900,
+        "fadeOutMs": 700,
+        "preload": "auto",
+        "sceneIds": [
+          "gift",
+          "darkroom",
+          "banner",
+          "cake",
+          "wish",
+          "memories",
+          "finale"
+        ],
+        "duckUnderNarration": false,
+        "description": "Original music-box waltz in 3/4, bright and gentle; ducks to 25% in the dark room."
+      },
+      {
+        "id": "letter-lullaby",
+        "path": "media/audio/music/letter-lullaby.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-music",
+        "durationSeconds": 40,
+        "loop": true,
+        "loopStartSeconds": 0,
+        "loopEndSeconds": 40,
+        "volume": 0.36,
+        "fadeInMs": 900,
+        "fadeOutMs": 700,
+        "preload": "auto",
+        "sceneIds": [
+          "letter"
+        ],
+        "duckUnderNarration": false,
+        "description": "Original slow lullaby (warm pad and celesta) for reading the letter."
+      }
+    ],
+    "soundEffects": [
+      {
+        "id": "gift-pop",
+        "path": "media/audio/sfx/gift-pop.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 0.5,
+        "trigger": "button-press",
+        "volume": 0.5,
+        "cooldownMs": 400,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "gift"
+        ],
+        "description": "Soft pop and sparkle when the gift is unwrapped."
+      },
+      {
+        "id": "switch-click",
+        "path": "media/audio/sfx/switch-click.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 0.21,
+        "trigger": "button-press",
+        "volume": 0.55,
+        "cooldownMs": 300,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "darkroom"
+        ],
+        "description": "Light-switch click."
+      },
+      {
+        "id": "light-swell",
+        "path": "media/audio/sfx/light-swell.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 1.8,
+        "trigger": "interaction-success",
+        "volume": 0.4,
+        "cooldownMs": 800,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "darkroom"
+        ],
+        "description": "Warm shimmer as the lights come on."
+      },
+      {
+        "id": "cake-slice",
+        "path": "media/audio/sfx/cake-slice.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 0.55,
+        "trigger": "interaction-success",
+        "volume": 0.5,
+        "cooldownMs": 500,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "cake"
+        ],
+        "description": "Gentle whoosh when the cake is cut."
+      },
+      {
+        "id": "confetti-pop",
+        "path": "media/audio/sfx/confetti-pop.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 1.3,
+        "trigger": "completion",
+        "volume": 0.42,
+        "cooldownMs": 600,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "cake",
+          "finale"
+        ],
+        "description": "Confetti pop with bells."
+      },
+      {
+        "id": "candle-puff",
+        "path": "media/audio/sfx/candle-puff.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 0.6,
+        "trigger": "button-press",
+        "volume": 0.45,
+        "cooldownMs": 120,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "wish"
+        ],
+        "description": "Breath puff as a candle goes out."
+      },
+      {
+        "id": "wish-chime",
+        "path": "media/audio/sfx/wish-chime.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 2.2,
+        "trigger": "interaction-success",
+        "volume": 0.45,
+        "cooldownMs": 900,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "wish"
+        ],
+        "description": "Rising chime when the wish is sent."
+      },
+      {
+        "id": "polaroid-flip",
+        "path": "media/audio/sfx/polaroid-flip.mp3",
+        "format": "mp3",
+        "licenseRef": "license-audio-sfx",
+        "durationSeconds": 0.33,
+        "trigger": "button-press",
+        "volume": 0.4,
+        "cooldownMs": 200,
+        "maxConcurrent": 3,
+        "sceneIds": [
+          "memories"
+        ],
+        "description": "Paper flick when a polaroid moves to the back."
+      }
+    ],
+    "sceneAudio": [
+      {
+        "sceneId": "gift",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "start",
+        "transitionMs": 700
+      },
+      {
+        "sceneId": "darkroom",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "continue",
+        "transitionMs": 700,
+        "duckingLevel": 0.25
+      },
+      {
+        "sceneId": "banner",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "continue",
+        "transitionMs": 700
+      },
+      {
+        "sceneId": "cake",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "continue",
+        "transitionMs": 700
+      },
+      {
+        "sceneId": "wish",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "continue",
+        "transitionMs": 700,
+        "duckingLevel": 0.6
+      },
+      {
+        "sceneId": "memories",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "continue",
+        "transitionMs": 700,
+        "duckingLevel": 0.9
+      },
+      {
+        "sceneId": "letter",
+        "musicTrackId": "letter-lullaby",
+        "musicBehavior": "crossfade",
+        "transitionMs": 1200
+      },
+      {
+        "sceneId": "finale",
+        "musicTrackId": "party-music-box",
+        "musicBehavior": "crossfade",
+        "transitionMs": 1200
+      }
+    ],
+    "narration": [],
+    "pauseWhenHidden": true,
+    "videoAudioPolicy": "pause-music",
+    "rememberMutePreference": true,
+    "controls": {
+      "visible": true,
+      "musicToggle": true,
+      "sfxToggle": true,
+      "volumeControl": true,
+      "accessibleLabel": "Sound settings",
+      "placement": "top-right"
+    }
+  },
+  "experienceUX": {
+    "builder": {
+      "navigationMode": "steps",
+      "progressiveDisclosure": true,
+      "collapsibleOptionalSections": true,
+      "collapseOptionalSectionsByDefault": true,
+      "autosave": true,
+      "autosaveDebounceMs": 900,
+      "resumeDraft": true,
+      "showSaveStatus": true,
+      "validationMode": "on-next",
+      "stickyMobileActions": "always",
+      "confirmBeforeReset": true,
+      "reviewBeforePreview": true,
+      "announceProgressToScreenReader": true
+    },
+    "recipient": {
+      "showStartInstructions": true,
+      "allowReplay": true,
+      "gestureFallbacks": true,
+      "pauseWhenHidden": true,
+      "showSoundControl": true,
+      "showProgress": "dots",
+      "allowSkipLongAnimations": true,
+      "minimumTouchTargetPx": 48
+    }
+  },
+  "quality": {
+    "accessibility": {
+      "target": "WCAG-2.2-AA",
+      "keyboardNavigable": true,
+      "screenReaderSupport": true,
+      "focusManagement": true,
+      "reducedMotion": true,
+      "captionsForSpeech": true,
+      "minimumTouchTargetPx": 48,
+      "highContrastMode": false
+    },
+    "motion": {
+      "supportsReducedMotion": true,
+      "adaptiveQuality": true,
+      "webglFallback": true,
+      "pauseOffscreenAnimations": true,
+      "noMotionOnlyInformation": true,
+      "maxParticleCount": 600
+    },
+    "performance": {
+      "lazyLoadNonCriticalAssets": true,
+      "responsiveImages": false,
+      "pauseMediaWhenHidden": true,
+      "initialJsBudgetKbGzip": 350,
+      "initialMediaBudgetMb": 8,
+      "maxTextureDimension": 2048,
+      "lowMemoryFallback": true
+    },
+    "privacy": {
+      "syntheticDemoDataOnly": true,
+      "noSecretsInPackage": true,
+      "noCustomerDataInLogs": true,
+      "hostManagedUploads": true,
+      "noUnapprovedThirdPartyRequests": true,
+      "externalRequestPolicy": "host-sdk-only"
+    }
+  }
+}

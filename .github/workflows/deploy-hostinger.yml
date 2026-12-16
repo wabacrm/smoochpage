@@ -48,6 +48,12 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          # Template package platform (fail-closed). Set repository variable TEMPLATE_IMPORT_ENABLED=true only
+          # after the importer security and acceptance tests pass. TEMPLATE_RUNTIME_ORIGIN is the optional
+          # dedicated runtime host (e.g. https://templates.smoochpage.store) once that subdomain exists.
+          TEMPLATE_IMPORT_ENABLED: ${{ vars.TEMPLATE_IMPORT_ENABLED }}
+          TEMPLATE_RUNTIME_ORIGIN: ${{ vars.TEMPLATE_RUNTIME_ORIGIN }}
+          TEMPLATE_SIGNING_SECRET: ${{ secrets.TEMPLATE_SIGNING_SECRET }}
         run: |
           php -r '
             $cfg = [
@@ -65,6 +71,9 @@ jobs:
               "smtp_port" => (int)(getenv("SMTP_PORT") ?: 465),
               "smtp_user" => getenv("SMTP_USER") ?: "",
               "smtp_pass" => getenv("SMTP_PASS") ?: "",
+              "template_import_enabled" => getenv("TEMPLATE_IMPORT_ENABLED") === "true",
+              "template_runtime_origin" => getenv("TEMPLATE_RUNTIME_ORIGIN") ?: "",
+              "template_signing_secret" => getenv("TEMPLATE_SIGNING_SECRET") ?: "",
             ];
             file_put_contents("dist/api/config.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
           '
@@ -86,3 +95,5 @@ jobs:
             api/orders/**
             api/logs/**
             uploads/media/**
+            uploads/tplmedia/**
+            api/storage/**
