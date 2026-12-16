@@ -15,6 +15,7 @@ import { OURLITTLEWORLD_MANIFEST } from './ourlittleworld/manifest';
 import { SUPPOSEDTOBEHERE_MANIFEST } from './supposedtobehere/manifest';
 import { MAKEYOUROWN_MANIFEST } from './makeyourown/manifest';
 import { OURSONG_MANIFEST } from './oursong/manifest';
+import { NIGHTOFLIGHTS_MANIFEST } from './nightoflights/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -233,6 +234,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./oursong/OurSongExperience').then((m) => ({
       default: m.OurSongExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: NIGHTOFLIGHTS_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./nightoflights/NightOfLightsBuilder').then((m) => ({ default: m.NightOfLightsBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./nightoflights/NightOfLightsExperience').then((m) => ({
+      default: m.NightOfLightsExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

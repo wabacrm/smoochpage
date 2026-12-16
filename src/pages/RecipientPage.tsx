@@ -258,6 +258,34 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'nightoflights' && payload.nightoflights) {
+      const nol = payload.nightoflights;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: nol.theme,
+              greetingLine: nol.greetingLine,
+              favoriteMithai: nol.favoriteMithai,
+              letterBody: nol.letterBody,
+              musicTrack: nol.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Night Full of Lights`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'oursong' && payload.oursong) {
       const os = payload.oursong;
       return (

@@ -832,6 +832,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'a-night-full-of-lights',
+    templateKey: 'nightoflights',
+    title: 'A Night Full of Lights',
+    category: 'festive',
+    categoryLabel: 'Festive · Diwali',
+    tagline:
+      'Multi-scene Diwali festival walk-through: light clay diyas, decorate your corner, share mithai, launch phuljhadi & anar, and read a wish.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Diwali',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #131129 0%, #EA580C 100%)',
+    accent: '#F59E0B',
+    emoji: '🪔',
+    bestFor: ['Family', 'Partner', 'Friends', 'Diwali'],
+    highlights: [
+      'Interactive 3-diya lighting ceremony & festive corner decoration',
+      'Mithai platter selector + Phuljhadi & Anar fireworks launcher',
+      'Heartfelt Happy Diwali wish card with replay',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

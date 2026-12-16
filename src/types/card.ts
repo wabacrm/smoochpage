@@ -23,7 +23,8 @@ export type TemplateKey =
   | 'ourlittleworld'
   | 'supposedtobehere'
   | 'makeyourown'
-  | 'oursong';
+  | 'oursong'
+  | 'nightoflights';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -301,6 +302,14 @@ export interface CardPayload {
     frames: { id: string; caption: string; photoUrl: string }[];
     dedicationNote: string;
     musicTrack: 'warm-vinyl' | 'soft-piano' | 'silent';
+  };
+  /** TPL-018 A Night Full of Lights structured payload */
+  nightoflights?: {
+    theme: 'indigo' | 'royal' | 'crimson';
+    greetingLine: string;
+    favoriteMithai: string;
+    letterBody: string;
+    musicTrack: 'festive-sitar' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

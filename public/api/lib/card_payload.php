@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1175,6 +1175,30 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'theme' => $osTheme,
             'frames' => $safeFrames,
             'dedicationNote' => $dedicationNote,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'nightoflights') {
+        $rawNol = is_array($data['nightoflights'] ?? null) ? $data['nightoflights'] : [];
+        $allowedThemes = ['indigo', 'royal', 'crimson'];
+        $nolTheme = (string)($rawNol['theme'] ?? 'indigo');
+        if (!in_array($nolTheme, $allowedThemes, true)) $nolTheme = 'indigo';
+        $greetingLine = sanitizeStringInput($rawNol['greetingLine'] ?? 'Lights are brighter with you.', 200);
+        $favoriteMithai = sanitizeStringInput($rawNol['favoriteMithai'] ?? 'Kaju Katli', 80);
+        $letterBody = sanitizeStringInput($rawNol['letterBody'] ?? 'Happy Diwali!', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Diwali wish letter must be at least 5 characters', 'invalid_nightoflights_letter');
+        }
+        $allowedTracks = ['festive-sitar', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawNol['musicTrack'] ?? 'festive-sitar');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'festive-sitar';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['nightoflights'] = [
+            'theme' => $nolTheme,
+            'greetingLine' => $greetingLine,
+            'favoriteMithai' => $favoriteMithai,
+            'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];
     }

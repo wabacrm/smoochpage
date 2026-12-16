@@ -852,6 +852,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Hit play on the vinyl and watch every memory frame!'],
     },
   },
+  {
+    key: 'nightoflights',
+    category: 'celebration',
+    accent: '#F59E0B',
+    badge: '🪔',
+    title: {
+      hinglish: 'A Night Full of Lights',
+      english: 'A Night Full of Lights',
+    },
+    subtitle: {
+      hinglish: 'Diya lighting, corner decor, mithai, fireworks & wish',
+      english: 'Diya lighting, corner decor, mithai, fireworks & wish',
+    },
+    envelopeTitle: {
+      hinglish: 'Shubh Deepavali 🪔✨',
+      english: 'A Night Full of Lights 🪔✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek festive Diwali celebration banaya hai.',
+      english: 'made an interactive Diwali celebration of diyas, mithai & fireworks.',
+    },
+    waIntro: {
+      hinglish: 'Happy Diwali! Tumhare liye ek special celebration bheja hai 🪔✨👇',
+      english: 'Happy Diwali! Light your diyas & fireworks here 🪔✨👇',
+    },
+    presets: {
+      hinglish: ['Diyas jalao, mithai chuno aur phuljhadi jala ke Diwali manao!'],
+      english: ['Light the diyas, pick your mithai & light up the night sky!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {
