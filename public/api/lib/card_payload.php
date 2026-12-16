@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday', 'album3d',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday', 'album3d', 'myhero',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1388,6 +1388,45 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'theme' => $a3Theme,
             'albumTitle' => $albumTitle !== '' ? $albumTitle : 'Our Story in Pages',
             'chapters' => $chapters,
+            'letterBody' => $letterBody,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'myhero') {
+        $rawMh = is_array($data['myhero'] ?? null) ? $data['myhero'] : [];
+        $allowedThemes = ['rooftop', 'gold', 'midnight'];
+        $mhTheme = (string)($rawMh['theme'] ?? 'rooftop');
+        if (!in_array($mhTheme, $allowedThemes, true)) $mhTheme = 'rooftop';
+        $awardTitle = sanitizeStringInput($rawMh['awardTitle'] ?? 'My Hero, Always', 60);
+        $awardLine = sanitizeStringInput($rawMh['awardLine'] ?? 'Presented for showing up with warmth and quiet strength.', 180);
+        $skyMessage = sanitizeStringInput($rawMh['skyMessage'] ?? 'THANK YOU FOR BEING MY HERO', 80);
+        $letterBody = sanitizeStringInput($rawMh['letterBody'] ?? 'Thank you for being my rock.', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Tribute speech must be at least 5 characters', 'invalid_myhero_letter');
+        }
+        $medals = [];
+        foreach (array_slice(is_array($rawMh['medals'] ?? null) ? $rawMh['medals'] : [], 0, 4) as $idx => $md) {
+            if (!is_array($md)) continue;
+            $medals[] = [
+                'id' => sanitizeStringInput($md['id'] ?? ('m' . ($idx + 1)), 12),
+                'title' => sanitizeStringInput($md['title'] ?? ('Medal ' . ($idx + 1)), 40),
+                'detail' => sanitizeStringInput($md['detail'] ?? 'Always showing up.', 150),
+            ];
+        }
+        if (count($medals) === 0) {
+            $medals = [['id' => 'm1', 'title' => 'Calm in Chaos', 'detail' => 'Always steady.']];
+        }
+        $allowedTracks = ['hero-anthem', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawMh['musicTrack'] ?? 'hero-anthem');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'hero-anthem';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['myhero'] = [
+            'theme' => $mhTheme,
+            'awardTitle' => $awardTitle !== '' ? $awardTitle : 'My Hero, Always',
+            'awardLine' => $awardLine,
+            'medals' => $medals,
+            'skyMessage' => $skyMessage,
             'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];

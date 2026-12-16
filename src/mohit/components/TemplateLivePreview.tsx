@@ -22,6 +22,7 @@ import { MUSEUM3D_DEFAULT_DATA } from '../../templates/museum3d/manifest';
 import { CHRISTMAS3D_DEFAULT_DATA } from '../../templates/christmas3d/manifest';
 import { DREAMYBDAY_DEFAULT_DATA } from '../../templates/dreamybday/manifest';
 import { ALBUM3D_DEFAULT_DATA } from '../../templates/album3d/manifest';
+import { MYHERO_DEFAULT_DATA } from '../../templates/myhero/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -58,6 +59,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   christmas3d: CHRISTMAS3D_DEFAULT_DATA as unknown as Record<string, unknown>,
   dreamybday: DREAMYBDAY_DEFAULT_DATA as unknown as Record<string, unknown>,
   album3d: ALBUM3D_DEFAULT_DATA as unknown as Record<string, unknown>,
+  myhero: MYHERO_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {

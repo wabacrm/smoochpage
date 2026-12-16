@@ -1006,6 +1006,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'my-hero-always',
+    templateKey: 'myhero',
+    title: 'My Hero, Always',
+    category: 'romance',
+    categoryLabel: 'Love · 3D Award Show',
+    tagline:
+      '3D rooftop award show starring your favourite person — featuring a rotating 3D golden trophy, 4 custom medals, chai recharge & drone skywriting.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: '3D Award Show',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #1E1B4B 0%, #F59E0B 100%)',
+    accent: '#F59E0B',
+    emoji: '🏆',
+    bestFor: ['Boyfriend', 'Husband', 'Papa', 'Partner'],
+    highlights: [
+      'Real-time Three.js 3D golden trophy stage with orbit controls',
+      '4 custom honour medals + interactive Chai Recharge boost',
+      'Drone skywriting tribute banner & personal speech card',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

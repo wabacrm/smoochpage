@@ -29,7 +29,8 @@ export type TemplateKey =
   | 'museum3d'
   | 'christmas3d'
   | 'dreamybday'
-  | 'album3d';
+  | 'album3d'
+  | 'myhero';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -359,6 +360,16 @@ export interface CardPayload {
     chapters: { id: string; title: string; note: string; dateLabel: string }[];
     letterBody: string;
     musicTrack: 'slow-bloom' | 'soft-piano' | 'silent';
+  };
+  /** TPL-005 My Hero, Always structured payload */
+  myhero?: {
+    theme: 'rooftop' | 'gold' | 'midnight';
+    awardTitle: string;
+    awardLine: string;
+    medals: { id: string; title: string; detail: string }[];
+    skyMessage: string;
+    letterBody: string;
+    musicTrack: 'hero-anthem' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

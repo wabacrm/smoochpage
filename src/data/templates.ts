@@ -1032,6 +1032,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Open the album and turn through every chapter spread!'],
     },
   },
+  {
+    key: 'myhero',
+    category: 'romance',
+    accent: '#F59E0B',
+    badge: '🏆',
+    title: {
+      hinglish: 'My Hero, Always',
+      english: 'My Hero, Always',
+    },
+    subtitle: {
+      hinglish: '3D rooftop trophy, 4 medals, chai recharge & skywriting',
+      english: '3D rooftop trophy, 4 medals, chai recharge & skywriting',
+    },
+    envelopeTitle: {
+      hinglish: 'My Hero, Always 🏆✨',
+      english: 'My Hero, Always 🏆✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek 3D rooftop award show host kiya hai.',
+      english: 'hosted a 3D rooftop award show honouring you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek 3D Rooftop Award Show banaya hai 🏆✨👇',
+      english: 'Walk on stage — I built a 3D Rooftop Award Show for you 🏆✨👇',
+    },
+    presets: {
+      hinglish: ['Stage par aao, 4 medals dekho aur drone skywriting on karo!'],
+      english: ['Walk on stage, explore all 4 medals & launch drone skywriting!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

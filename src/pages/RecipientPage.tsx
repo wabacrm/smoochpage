@@ -258,6 +258,36 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'myhero' && payload.myhero) {
+      const mh = payload.myhero;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: mh.theme,
+              awardTitle: mh.awardTitle,
+              awardLine: mh.awardLine,
+              medals: mh.medals,
+              skyMessage: mh.skyMessage,
+              letterBody: mh.letterBody,
+              musicTrack: mh.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${mh.awardTitle} — ${payload.t}`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'album3d' && payload.album3d) {
       const a3 = payload.album3d;
       return (

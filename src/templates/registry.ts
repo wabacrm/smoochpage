@@ -21,6 +21,7 @@ import { MUSEUM3D_MANIFEST } from './museum3d/manifest';
 import { CHRISTMAS3D_MANIFEST } from './christmas3d/manifest';
 import { DREAMYBDAY_MANIFEST } from './dreamybday/manifest';
 import { ALBUM3D_MANIFEST } from './album3d/manifest';
+import { MYHERO_MANIFEST } from './myhero/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -311,6 +312,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./album3d/Album3DExperience').then((m) => ({
       default: m.Album3DExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: MYHERO_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./myhero/MyHeroBuilder').then((m) => ({ default: m.MyHeroBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./myhero/MyHeroExperience').then((m) => ({
+      default: m.MyHeroExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });
