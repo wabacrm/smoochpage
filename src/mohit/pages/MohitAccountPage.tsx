@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Check, Copy, CreditCard, Home, LogOut, QrCode, X } from 'lucide-react';
+import { Camera, Check, Copy, CreditCard, Home, LogOut, QrCode, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 import { MohitFooter } from '../components/MohitFooter';
 import { PageSkeleton } from '../../components/PageSkeleton';
+import { UserAvatar } from '../../components/UserAvatar';
 import { usePageReady } from '../../hooks/usePageReady';
-import { apiRequest } from '../../lib/api';
-import { logout, updateLocalUserProfile, useAuth } from '../../lib/auth';
+import { apiRequest, getFreshIdToken } from '../../lib/api';
+import { logout, sendVerificationEmail, updateLocalUserProfile, updateUserPhoto, useAuth } from '../../lib/auth';
 import {
   PRO_PLANS,
   SUBSCRIPTION_PLANS,
@@ -71,6 +72,11 @@ export const MohitAccountPage: React.FC = () => {
   }
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(user?.name || '');
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<{ text: string; ok: boolean } | null>(null);
+  const [sendingVerify, setSendingVerify] = useState(false);
+  const [verifyStatus, setVerifyStatus] = useState<{ text: string; ok: boolean } | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [qrUrl, setQrUrl] = useState<string | null>(null);
   const entitlements = useEntitlements();
@@ -191,9 +197,74 @@ export const MohitAccountPage: React.FC = () => {
           <>
             {/* Profile Summary Card */}
             <div className="m-gift-card-box" style={{ textAlign: 'center', marginBottom: 18 }}>
-              <div className="m-profile-avatar-btn large" style={{ width: 64, height: 64, fontSize: 24, margin: '0 auto 10px' }}>
-                {user.name.slice(0, 1).toUpperCase()}
+              <div className="m-avatar-upload-wrap">
+                <UserAvatar
+                  name={user.name}
+                  photoUrl={user.photo_url}
+                  className="m-profile-avatar-btn large"
+                  style={{ width: 68, height: 68, fontSize: 24 }}
+                />
+                <button
+                  type="button"
+                  className="m-avatar-cam-btn"
+                  aria-label="Change profile photo"
+                  title="Change profile photo"
+                  disabled={uploadingPhoto}
+                  onClick={() => photoInputRef.current?.click()}
+                >
+                  <Camera size={13} />
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  hidden
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    if (file.size > 5 * 1024 * 1024) {
+                      setPhotoStatus({ text: 'Image must be 5 MB or smaller.', ok: false });
+                      return;
+                    }
+                    setUploadingPhoto(true);
+                    setPhotoStatus(null);
+                    try {
+                      const token = await getFreshIdToken(false);
+                      if (!token) throw new Error('Please sign in again to upload a photo.');
+                      const fd = new FormData();
+                      fd.append('file', file);
+                      const resp = await fetch('/api/media.php?action=upload', {
+                        method: 'POST',
+                        headers: { Authorization: `Bearer ${token}` },
+                        body: fd,
+                      });
+                      const json = (await resp.json()) as { ok?: boolean; url?: string; error?: string };
+                      if (!resp.ok || !json.ok || !json.url) {
+                        throw new Error(json.error || 'Could not upload profile photo.');
+                      }
+                      const absoluteUrl = json.url.startsWith('http')
+                        ? json.url
+                        : `${window.location.origin}${json.url}`;
+                      await updateUserPhoto(absoluteUrl);
+                      setPhotoStatus({ text: 'Profile photo updated.', ok: true });
+                    } catch (err) {
+                      setPhotoStatus({
+                        text: err instanceof Error ? err.message : 'Could not update profile photo.',
+                        ok: false,
+                      });
+                    } finally {
+                      setUploadingPhoto(false);
+                    }
+                  }}
+                />
               </div>
+
+              {photoStatus && (
+                <div role={photoStatus.ok ? 'status' : 'alert'} style={{ fontSize: 12, marginBottom: 6, color: photoStatus.ok ? '#15803D' : '#B91C1C' }}>
+                  {photoStatus.text}
+                </div>
+              )}
 
               {editingName ? (
                 <div style={{ display: 'flex', gap: 6, justifyContent: 'center', marginBottom: 8 }}>
@@ -233,24 +304,78 @@ export const MohitAccountPage: React.FC = () => {
                 </div>
               )}
 
-              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap', fontSize: 12, color: 'var(--m-mute)' }}>
-                <span>· Since Dec 2026</span>
-                <span style={{ background: '#EFF6FF', color: '#1D4ED8', padding: '2px 8px', borderRadius: 9999, fontWeight: 600 }}>
-                  G Google Verified
-                </span>
+              {user.email && (
+                <p style={{ margin: '4px 0 0', fontSize: 12.5, color: 'var(--m-mute)' }}>
+                  {user.email}
+                </p>
+              )}
+
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap', fontSize: 12, color: 'var(--m-mute)' }}>
+                {user.member_since && (
+                  <span>
+                    Member since{' '}
+                    {new Date(user.member_since).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
+                  </span>
+                )}
+                {user.auth_provider === 'google.com' ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#EFF6FF', color: '#1D4ED8', padding: '2px 9px', borderRadius: 9999, fontWeight: 600 }}>
+                    <ShieldCheck size={12} /> Google Verified
+                  </span>
+                ) : user.email_verified ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#ECFDF5', color: '#15803D', padding: '2px 9px', borderRadius: 9999, fontWeight: 600 }}>
+                    <ShieldCheck size={12} /> Email Verified
+                  </span>
+                ) : (
+                  <>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#FEF3C7', color: '#92400E', padding: '2px 9px', borderRadius: 9999, fontWeight: 600 }}>
+                      <ShieldAlert size={12} /> Email Unverified
+                    </span>
+                    <button
+                      type="button"
+                      disabled={sendingVerify}
+                      onClick={async () => {
+                        setSendingVerify(true);
+                        setVerifyStatus(null);
+                        try {
+                          await sendVerificationEmail();
+                          setVerifyStatus({ text: 'Verification link sent — check your inbox.', ok: true });
+                        } catch (err) {
+                          setVerifyStatus({
+                            text: err instanceof Error ? err.message : 'Could not send verification email.',
+                            ok: false,
+                          });
+                        } finally {
+                          setSendingVerify(false);
+                        }
+                      }}
+                      style={{ background: '#FFF0F3', color: '#C8385A', border: 'none', borderRadius: 9999, padding: '2px 9px', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}
+                    >
+                      {sendingVerify ? 'Sending…' : 'Verify email'}
+                    </button>
+                  </>
+                )}
               </div>
 
-              <div style={{ display: 'inline-block', marginTop: 8, background: '#EFF6FF', color: '#1D4ED8', padding: '3px 10px', borderRadius: 9999, fontSize: 11.5, fontWeight: 600 }}>
-                🎁 {entitlements.subscription
-                  ? `${entitlements.subscription.name} (${entitlements.subscription.discount_percent}% off)`
-                  : entitlements.has_unlimited
-                    ? 'VIP Unlimited Active'
-                    : entitlements.credits_remaining > 0
-                      ? `Legacy Credits Left: ${entitlements.credits_remaining}`
-                      : (entitlements.owned_templates?.length ?? 0) > 0
-                        ? `${entitlements.owned_templates?.length} Owned Template(s)`
-                        : 'Free Templates Active'}
-              </div>
+              {verifyStatus && (
+                <div role={verifyStatus.ok ? 'status' : 'alert'} style={{ fontSize: 12, marginTop: 6, color: verifyStatus.ok ? '#15803D' : '#B91C1C' }}>
+                  {verifyStatus.text}
+                </div>
+              )}
+
+              {(entitlements.subscription ||
+                entitlements.has_unlimited ||
+                entitlements.credits_remaining > 0 ||
+                (entitlements.owned_templates?.length ?? 0) > 0) && (
+                <div style={{ display: 'inline-block', marginTop: 8, background: '#EFF6FF', color: '#1D4ED8', padding: '3px 10px', borderRadius: 9999, fontSize: 11.5, fontWeight: 600 }}>
+                  {entitlements.subscription
+                    ? `${entitlements.subscription.name} (${entitlements.subscription.discount_percent}% off)`
+                    : entitlements.has_unlimited
+                      ? 'VIP Unlimited Active'
+                      : entitlements.credits_remaining > 0
+                        ? `Legacy Credits Left: ${entitlements.credits_remaining}`
+                        : `${entitlements.owned_templates?.length} Owned Template(s)`}
+                </div>
+              )}
 
               {(entitlements.subscription || (entitlements.owned_templates?.length ?? 0) > 0) && (
                 <div style={{ marginTop: 12, textAlign: 'left', background: '#FFF9FB', border: '1px solid #F5D0DC', borderRadius: 12, padding: '10px 12px', fontSize: 12, color: '#475569' }}>

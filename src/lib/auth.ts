@@ -4,6 +4,7 @@ import {
   browserSessionPersistence,
   createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
@@ -21,6 +22,9 @@ export interface AppUser {
   name: string;
   email: string;
   auth_provider: string;
+  photo_url?: string | null;
+  email_verified?: boolean;
+  member_since?: string | null;
   role: 'customer' | 'admin';
   is_pro: boolean;
   is_new_user?: boolean;
@@ -122,9 +126,15 @@ async function syncWithBackend(fbUser: FirebaseUser, forceTokenRefresh = false):
     if (!res.authenticated || !res.user) {
       throw new ApiError(401, 'Account verification failed on server.', 'sync_failed');
     }
+    const enrichedUser: AppUser = {
+      ...res.user,
+      photo_url: fbUser.photoURL || res.user.photo_url || null,
+      email_verified: Boolean(fbUser.emailVerified),
+      member_since: fbUser.metadata?.creationTime || res.user.member_since || null,
+    };
     clearLegacyLocalUser();
-    emit({ user: res.user, loading: false, error: null, initialized: true });
-    return res.user;
+    emit({ user: enrichedUser, loading: false, error: null, initialized: true });
+    return enrichedUser;
   })();
 
   try {
@@ -292,4 +302,25 @@ export async function logout(): Promise<void> {
 export function updateLocalUserProfile(patch: Partial<AppUser>): void {
   if (!state.user) return;
   emit({ user: { ...state.user, ...patch } });
+}
+
+export async function updateUserPhoto(photoUrl: string): Promise<void> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) {
+    throw new Error('Please sign in again to update your profile photo.');
+  }
+  await updateProfile(auth.currentUser, { photoURL: photoUrl });
+  updateLocalUserProfile({ photo_url: photoUrl });
+}
+
+export async function sendVerificationEmail(): Promise<void> {
+  const auth = getFirebaseAuth();
+  if (!auth?.currentUser) {
+    throw new Error('Please sign in again to verify your email.');
+  }
+  try {
+    await sendEmailVerification(auth.currentUser);
+  } catch (err) {
+    throw new Error(mapFirebaseAuthError(err));
+  }
 }

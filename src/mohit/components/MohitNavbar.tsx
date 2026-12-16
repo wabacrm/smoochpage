@@ -19,6 +19,7 @@ import {
 import { useCatalog } from '../data/catalog';
 import { logout, useAuth } from '../../lib/auth';
 import { BrandLogo } from '../../components/BrandLogo';
+import { UserAvatar } from '../../components/UserAvatar';
 import { MohitAuthModal } from './MohitAuthModal';
 import { formatAbsoluteTime, formatRelativeTime, resolveNotificationLink, useNotifications } from '../../lib/notifications';
 import { ROUTES, templatesCategoryPath, templatePath } from '../../routes';
@@ -195,7 +196,7 @@ export const MohitNavbar: React.FC = () => {
                   title={`${user.name} — My Account`}
                   aria-label="My Profile"
                 >
-                  <span>{user.name.slice(0, 1).toUpperCase()}</span>
+                  <UserAvatar name={user.name} photoUrl={user.photo_url} className="m-profile-avatar-btn" style={{ border: 'none', width: '100%', height: '100%' }} />
                 </Link>
               </div>
             ) : authLoading ? (
@@ -242,9 +243,7 @@ export const MohitNavbar: React.FC = () => {
                 className="m-drawer-profile-card"
                 onClick={() => setDrawerOpen(false)}
               >
-                <div className="m-profile-avatar-btn large">
-                  <span>{user.name.slice(0, 1).toUpperCase()}</span>
-                </div>
+                <UserAvatar name={user.name} photoUrl={user.photo_url} className="m-profile-avatar-btn large" />
                 <div style={{ flex: 1 }}>
                   <strong>{user.name}</strong>
                   <span>My surprises &amp; profile</span>

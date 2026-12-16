@@ -96,12 +96,51 @@
   justify-content: center;
   text-decoration: none;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.m-profile-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  display: block;
 }
 
 .m-profile-avatar-btn.large {
   width: 42px;
   height: 42px;
   font-size: 16px;
+}
+
+.m-avatar-upload-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  margin: 0 auto 10px;
+}
+
+.m-avatar-cam-btn {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background: #C8385A;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(26, 10, 15, 0.18);
+  padding: 0;
+}
+
+.m-avatar-cam-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .m-brand {
