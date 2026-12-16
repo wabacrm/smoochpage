@@ -13,6 +13,7 @@ import { DILSEFM_MANIFEST } from './dilsefm/manifest';
 import { LITTLEWORLD_MANIFEST } from './littleworld/manifest';
 import { OURLITTLEWORLD_MANIFEST } from './ourlittleworld/manifest';
 import { SUPPOSEDTOBEHERE_MANIFEST } from './supposedtobehere/manifest';
+import { MAKEYOUROWN_MANIFEST } from './makeyourown/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -207,6 +208,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./supposedtobehere/SupposedToBeHereExperience').then((m) => ({
       default: m.SupposedToBeHereExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: MAKEYOUROWN_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./makeyourown/MakeYourOwnBuilder').then((m) => ({ default: m.MakeYourOwnBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./makeyourown/MakeYourOwnExperience').then((m) => ({
+      default: m.MakeYourOwnExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

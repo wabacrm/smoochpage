@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1080,6 +1080,56 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'ifYouWereHere' => $ifYouWereHere,
             'keepsakeNote' => $keepsakeNote,
             'goodnightLine' => $goodnightLine,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'makeyourown') {
+        $rawM = is_array($data['makeyourown'] ?? null) ? $data['makeyourown'] : [];
+        $allowedThemes = ['cream', 'blush', 'lavender', 'midnight'];
+        $mTheme = (string)($rawM['theme'] ?? 'cream');
+        if (!in_array($mTheme, $allowedThemes, true)) {
+            $mTheme = 'cream';
+        }
+        $coverPrompt = sanitizeStringInput($rawM['coverPrompt'] ?? 'I made something just for you.', 160);
+        $rawPages = is_array($rawM['pages'] ?? null) ? $rawM['pages'] : [];
+        $allowedKinds = ['note', 'scratch', 'question'];
+        $safePages = [];
+        foreach (array_slice($rawPages, 0, 8) as $idx => $pg) {
+            if (!is_array($pg)) continue;
+            $title = sanitizeStringInput($pg['title'] ?? '', 80);
+            $body = sanitizeStringInput($pg['body'] ?? '', 600);
+            if ($title === '' || $body === '') continue;
+            $kind = (string)($pg['kind'] ?? 'note');
+            if (!in_array($kind, $allowedKinds, true)) $kind = 'note';
+            $row = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($pg['id'] ?? ('p_' . ($idx + 1)))),
+                'kind' => $kind,
+                'sticker' => sanitizeStringInput($pg['sticker'] ?? '💖', 8),
+                'title' => $title,
+                'body' => $body,
+            ];
+            $pUrl = trim((string)($pg['photoUrl'] ?? ''));
+            if ($pUrl !== '') {
+                $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $pUrl) === 1;
+                if (!$isServerMedia && !isSafeImageDataUrl($pUrl)) {
+                    $onError(400, 'Invalid Make Your Own photo URL', 'invalid_makeyourown_photo');
+                }
+                $row['photoUrl'] = $pUrl;
+            }
+            $safePages[] = $row;
+        }
+        if (count($safePages) < 2) {
+            $onError(400, 'Make Your Own requires at least 2 custom pages', 'invalid_makeyourown_pages');
+        }
+        $allowedTracks = ['soft-piano', 'warm-acoustic', 'silent'];
+        $musicTrack = (string)($rawM['musicTrack'] ?? 'soft-piano');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'soft-piano';
+        $clean['m'] = mb_substr($safePages[0]['body'], 0, 400, 'UTF-8');
+        $clean['makeyourown'] = [
+            'theme' => $mTheme,
+            'coverPrompt' => $coverPrompt,
+            'pages' => $safePages,
             'musicTrack' => $musicTrack,
         ];
     }

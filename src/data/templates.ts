@@ -792,6 +792,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Read the unsent drafts and open the midnight keepsake box!'],
     },
   },
+  {
+    key: 'makeyourown',
+    category: 'romance',
+    accent: '#BE5A6A',
+    badge: '📖',
+    title: {
+      hinglish: 'Make Your Own',
+      english: 'Make Your Own',
+    },
+    subtitle: {
+      hinglish: 'Custom multi-page book, scratch cards & runaway NO',
+      english: 'Custom multi-page book, scratch cards & runaway NO',
+    },
+    envelopeTitle: {
+      hinglish: 'Custom Storybook Gift 📖💖',
+      english: 'Custom Storybook Gift 📖💖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne har page apne haath se tumhare liye sajaya hai.',
+      english: 'crafted a custom multi-page gift book just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek custom storybook gift banaya hai 📖💖👇',
+      english: 'I made a custom multi-page gift book for you 📖💖👇',
+    },
+    presets: {
+      hinglish: ['Envelope kholo aur har custom page palat ke dekho!'],
+      english: ['Tap to open the envelope and flip through every custom page!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

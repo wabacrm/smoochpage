@@ -21,7 +21,8 @@ export type TemplateKey =
   | 'dilsefm'
   | 'littleworld'
   | 'ourlittleworld'
-  | 'supposedtobehere';
+  | 'supposedtobehere'
+  | 'makeyourown';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -277,6 +278,20 @@ export interface CardPayload {
     keepsakeNote: string;
     goodnightLine: string;
     musicTrack: 'soft-piano' | 'rainy-lofi' | 'silent';
+  };
+  /** TPL-011 Make Your Own structured payload */
+  makeyourown?: {
+    theme: 'cream' | 'blush' | 'lavender' | 'midnight';
+    coverPrompt: string;
+    pages: {
+      id: string;
+      kind: 'note' | 'scratch' | 'question';
+      sticker: string;
+      title: string;
+      body: string;
+      photoUrl?: string;
+    }[];
+    musicTrack: 'soft-piano' | 'warm-acoustic' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

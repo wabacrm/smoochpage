@@ -774,6 +774,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'make-your-own',
+    templateKey: 'makeyourown',
+    title: 'Make Your Own',
+    category: 'romance',
+    categoryLabel: 'Custom Studio · Multi-Page',
+    tagline:
+      'Open-ended multi-page custom gift studio with heart-seal envelope, custom note/photo pages, scratch cards & YES/NO finale.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Custom Studio',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FDF6F0 0%, #F9D5DF 100%)',
+    accent: '#BE5A6A',
+    emoji: '📖',
+    bestFor: ['Partner', 'Best Friend', 'Anniversary', 'Custom'],
+    highlights: [
+      'Heart-seal envelope cover with 4 paper & velvet themes',
+      'Mix-and-match custom pages: Notes, Photos, Scratch Cards & Question',
+      'Interactive page-flipper & playful YES / runaway-NO finale',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

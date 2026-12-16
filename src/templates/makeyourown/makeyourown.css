@@ -1,0 +1,87 @@
+.myo-root {
+  min-height: 100dvh;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.myo-stage {
+  min-height: 100dvh;
+  max-width: 500px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.myo-stage.is-preview {
+  min-height: 100%;
+  padding: 18px 14px 28px;
+}
+
+.myo-envelope-btn {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s ease;
+}
+
+.myo-envelope-btn:hover {
+  transform: translateY(-3px) scale(1.02);
+}
+
+.myo-card {
+  width: 100%;
+  background: #ffffff;
+  color: #302a2c;
+  border-radius: 22px;
+  padding: 24px 20px;
+  border: 1px solid #f0e3da;
+  box-shadow: 0 20px 44px rgba(48, 42, 44, 0.1);
+  box-sizing: border-box;
+}
+
+.myo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  border: none;
+  background: #be5a6a;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.myo-btn.is-ghost {
+  background: #f8fafc;
+  color: #302a2c;
+  border: 1px solid #e2e8f0;
+}
+
+.myo-scratch-box {
+  border-radius: 16px;
+  padding: 18px 14px;
+  background: linear-gradient(135deg, #cbd5e1 0%, #94a3b8 100%);
+  color: #1e293b;
+  font-weight: 800;
+  cursor: pointer;
+  border: none;
+  width: 100%;
+  margin: 10px 0 14px;
+}
+
+.myo-scratch-box.is-revealed {
+  background: #fff5f7;
+  color: #881337;
+  border: 1.5px dashed #f43f5e;
+  font-weight: 600;
+}
