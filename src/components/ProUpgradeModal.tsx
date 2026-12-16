@@ -7,9 +7,11 @@ import {
   computeSubscriptionDiscountPreview,
   PRO_PLANS,
   startRazorpayCheckout,
+  SUBSCRIPTION_PLANS,
   useEntitlements,
   type PlanId,
   type ProLicense,
+  type SubscriptionPlanId,
 } from '../utils/payment';
 import { sound } from '../utils/sound';
 import { authPath } from '../routes';
@@ -17,6 +19,7 @@ import { authPath } from '../routes';
 interface ProUpgradeModalProps {
   open: boolean;
   initialPlan?: PlanId;
+  subscriptionPlan?: SubscriptionPlanId | null;
   templateSlug?: string;
   templateTitle?: string;
   templatePriceInr?: number;
@@ -28,6 +31,7 @@ interface ProUpgradeModalProps {
 export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   open,
   initialPlan = 'pro_card',
+  subscriptionPlan = null,
   templateSlug,
   templateTitle,
   templatePriceInr,
@@ -39,6 +43,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   const { user } = useAuth();
   const entitlements = useEntitlements();
   const isTemplatePurchase = Boolean(templateSlug && templatePriceInr && templatePriceInr > 0);
+  const isSubscriptionPurchase = Boolean(!isTemplatePurchase && subscriptionPlan && subscriptionPlan in SUBSCRIPTION_PLANS);
   const [selectedPlan, setSelectedPlan] = useState<'pro_card' | 'couple_bundle' | 'lifetime_vip'>(
     initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
   );
@@ -90,7 +95,12 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     onClose();
   };
 
-  const basePrice = isTemplatePurchase ? (templatePriceInr as number) : PRO_PLANS[selectedPlan].priceInr;
+  const activeSubPlan = isSubscriptionPurchase && subscriptionPlan ? SUBSCRIPTION_PLANS[subscriptionPlan] : null;
+  const basePrice = isTemplatePurchase
+    ? (templatePriceInr as number)
+    : activeSubPlan
+      ? activeSubPlan.price_inr
+      : PRO_PLANS[selectedPlan].priceInr;
   const subPreview = isTemplatePurchase
     ? computeSubscriptionDiscountPreview(basePrice, entitlements.subscription)
     : null;
@@ -169,8 +179,8 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     }
 
     await startRazorpayCheckout({
-      plan: isTemplatePurchase ? 'template' : selectedPlan,
-      purchaseType: isTemplatePurchase ? 'template' : 'legacy_plan',
+      plan: isTemplatePurchase ? 'template' : activeSubPlan ? activeSubPlan.plan_code : selectedPlan,
+      purchaseType: isTemplatePurchase ? 'template' : activeSubPlan ? 'subscription' : 'legacy_plan',
       coupon: appliedCoupon?.code,
       templateSlug,
       customerName: (user.name || '').trim(),
@@ -202,7 +212,13 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
         'Opens on any phone, no app needed',
         'Permanent ownership — stays live forever',
       ]
-    : PRO_PLANS[selectedPlan].perks;
+    : activeSubPlan
+      ? [
+          `${activeSubPlan.discount_percent}% off individual paid templates`,
+          `Up to ${activeSubPlan.monthly_redemption_limit} discounted purchases / month`,
+          'Published recipient cards stay live permanently',
+        ]
+      : PRO_PLANS[selectedPlan].perks;
 
   const modalContent = (
     <div className="modal-backdrop" onClick={handleRequestClose}>
@@ -223,10 +239,14 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               </div>
               <div className="sp-co-gift-titles">
                 <span className="sp-co-gift-kicker">
-                  {isTemplatePurchase ? 'Your gift' : 'SmoochPage Pass'}
+                  {isTemplatePurchase ? 'Your gift' : activeSubPlan ? 'Monthly Membership' : 'SmoochPage Pass'}
                 </span>
                 <h4 className="sp-co-gift-name">
-                  {isTemplatePurchase ? templateTitle || templateSlug : PRO_PLANS[selectedPlan].name}
+                  {isTemplatePurchase
+                    ? templateTitle || templateSlug
+                    : activeSubPlan
+                      ? activeSubPlan.name
+                      : PRO_PLANS[selectedPlan].name}
                 </h4>
               </div>
             </div>
@@ -281,9 +301,11 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                   <strong>
                     {isTemplatePurchase
                       ? `${templateTitle || templateSlug} (Permanent Ownership)`
-                      : receipt.plan in PRO_PLANS
-                        ? PRO_PLANS[receipt.plan as keyof typeof PRO_PLANS].name
-                        : receipt.plan}
+                      : activeSubPlan
+                        ? `${activeSubPlan.name} (Monthly Membership)`
+                        : receipt.plan in PRO_PLANS
+                          ? PRO_PLANS[receipt.plan as keyof typeof PRO_PLANS].name
+                          : receipt.plan}
                   </strong>
                 </p>
                 <p className="pro-receipt-id">Payment ID: {receipt.paymentId}</p>
@@ -297,7 +319,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
               </div>
             ) : (
               <div className="sp-co-right-body">
-                {!isTemplatePurchase && (
+                {!isTemplatePurchase && !isSubscriptionPurchase && (
                   <div className="pro-plan-grid">
                     {(['pro_card', 'couple_bundle', 'lifetime_vip'] as const).map((planId) => {
                       const p = PRO_PLANS[planId];
@@ -324,9 +346,11 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
                     <span className="sp-co-offer-label">
                       {appliedCoupon
                         ? `Promo ${appliedCoupon.code} applied`
-                        : subPreview?.eligible
-                          ? `${entitlements.subscription?.name} · ${entitlements.subscription?.discount_percent}% off`
-                          : 'One-time · Permanent access'}
+                        : activeSubPlan
+                          ? 'Monthly Creator Membership'
+                          : subPreview?.eligible
+                            ? `${entitlements.subscription?.name} · ${entitlements.subscription?.discount_percent}% off`
+                            : 'One-time · Permanent access'}
                     </span>
                     {savings > 0 && (
                       <span className="sp-co-offer-save">

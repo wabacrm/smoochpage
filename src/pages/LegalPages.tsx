@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { SiteFooter } from '../components/SiteFooter';
+import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { MohitFooter } from '../mohit/components/MohitFooter';
 import { MohitNavbar } from '../mohit/components/MohitNavbar';
+import { refreshUserEntitlements, useEntitlements, type SubscriptionPlanId } from '../utils/payment';
 import '../mohit/mohit.css';
 import { ROUTES } from '../routes';
 
@@ -63,6 +65,10 @@ export const AboutPage: React.FC = () => (
 );
 
 export const PricingPage: React.FC = () => {
+  const [checkoutSub, setCheckoutSub] = useState<SubscriptionPlanId | null>(null);
+  const entitlements = useEntitlements();
+  const activePlanCode = entitlements.subscription?.plan_code || null;
+
   return (
     <div className="mohit-root m-fade-in">
       <div className="mohit-container">
@@ -178,6 +184,14 @@ export const PricingPage: React.FC = () => {
                   <span>Monthly limit resets cleanly (no rollover)</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                className="m-outline-pill m-pricing-btn"
+                disabled={activePlanCode === 'creator_starter'}
+                onClick={() => setCheckoutSub('creator_starter')}
+              >
+                {activePlanCode === 'creator_starter' ? 'Active Plan ✓' : 'Purchase Now'}
+              </button>
             </div>
 
             <div className="m-pricing-card featured">
@@ -206,6 +220,15 @@ export const PricingPage: React.FC = () => {
                   <span>Monthly limit resets cleanly (no rollover)</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                className="m-crimson-btn m-pricing-btn"
+                disabled={activePlanCode === 'creator_pro'}
+                onClick={() => setCheckoutSub('creator_pro')}
+              >
+                <span>{activePlanCode === 'creator_pro' ? 'Active Plan ✓' : 'Purchase Now'}</span>
+                {activePlanCode !== 'creator_pro' && <ArrowRight size={15} style={{ marginLeft: 6 }} />}
+              </button>
             </div>
 
             <div className="m-pricing-card">
@@ -231,6 +254,14 @@ export const PricingPage: React.FC = () => {
                   <span>Monthly limit resets cleanly (no rollover)</span>
                 </li>
               </ul>
+              <button
+                type="button"
+                className="m-outline-pill m-pricing-btn"
+                disabled={activePlanCode === 'creator_premium'}
+                onClick={() => setCheckoutSub('creator_premium')}
+              >
+                {activePlanCode === 'creator_premium' ? 'Active Plan ✓' : 'Purchase Now'}
+              </button>
             </div>
           </div>
 
@@ -244,6 +275,15 @@ export const PricingPage: React.FC = () => {
         </section>
 
         <MohitFooter />
+
+        <ProUpgradeModal
+          open={Boolean(checkoutSub)}
+          subscriptionPlan={checkoutSub}
+          onClose={() => setCheckoutSub(null)}
+          onUnlocked={() => {
+            void refreshUserEntitlements();
+          }}
+        />
       </div>
     </div>
   );
