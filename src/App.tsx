@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { legacyMohitToRoot } from './routes';
 import { PageSkeleton } from './components/PageSkeleton';
@@ -48,24 +48,129 @@ const RouteHead: React.FC = () => {
   return null;
 };
 
-const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
-const CreatorPage = lazy(() => import('./pages/CreatorPage').then((m) => ({ default: m.CreatorPage })));
-const AboutPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.AboutPage })));
-const ContactPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.ContactPage })));
-const PricingPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PricingPage })));
-const PrivacyPolicyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
-const RefundPolicyPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.RefundPolicyPage })));
-const TermsPage = lazy(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })));
-const RecipientPage = lazy(() => import('./pages/RecipientPage').then((m) => ({ default: m.RecipientPage })));
-const MohitAccountPage = lazy(() => import('./mohit/pages/MohitAccountPage').then((m) => ({ default: m.MohitAccountPage })));
-const MohitAnalyticsPage = lazy(() => import('./mohit/pages/MohitAnalyticsPage').then((m) => ({ default: m.MohitAnalyticsPage })));
-const MohitAuthPage = lazy(() => import('./mohit/pages/MohitAuthPage').then((m) => ({ default: m.MohitAuthPage })));
-const MohitCreatePage = lazy(() => import('./mohit/pages/MohitCreatePage').then((m) => ({ default: m.MohitCreatePage })));
-const MohitDemoPage = lazy(() => import('./mohit/pages/MohitDemoPage').then((m) => ({ default: m.MohitDemoPage })));
-const MohitHomePage = lazy(() => import('./mohit/pages/MohitHomePage').then((m) => ({ default: m.MohitHomePage })));
-const MohitProductPage = lazy(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
-const MohitTemplatesPage = lazy(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
-const MohitNotificationsPage = lazy(() => import('./mohit/pages/MohitNotificationsPage').then((m) => ({ default: m.MohitNotificationsPage })));
+const CHUNK_RELOAD_KEY = 'sp_chunk_reload_at';
+
+function isChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return /ChunkLoadError|Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(
+    msg
+  );
+}
+
+function tryAutoReloadOnStaleChunk(): boolean {
+  try {
+    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    const now = Date.now();
+    // Allow at most one automatic reload per 15 seconds to avoid loops
+    if (now - last > 15_000) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+      window.location.reload();
+      return true;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return false;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyWithRetry<T extends React.ComponentType<any>>(
+  importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+  return lazy(async () => {
+    try {
+      return await importer();
+    } catch (err) {
+      if (isChunkLoadError(err) && tryAutoReloadOnStaleChunk()) {
+        // Keep Suspense pending while browser reloads fresh index.html
+        return new Promise<{ default: T }>(() => {});
+      }
+      throw err;
+    }
+  });
+}
+
+class RouteErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; isChunkError: boolean }
+> {
+  state = { hasError: false, isChunkError: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { hasError: true, isChunkError: isChunkLoadError(error) };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Route render error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+            background: '#FFFFFF',
+            fontFamily: "'Poppins', -apple-system, sans-serif",
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ maxWidth: 360 }}>
+            <h1 style={{ fontSize: 20, margin: '0 0 8px', color: '#1A0A0F' }}>
+              {this.state.isChunkError ? 'New update available' : 'Something went wrong'}
+            </h1>
+            <p style={{ fontSize: 13.5, color: '#6B555D', margin: '0 0 18px', lineHeight: 1.5 }}>
+              {this.state.isChunkError
+                ? 'We just updated SmoochPage. Tap below to load the latest version.'
+                : 'This page hit an unexpected error. Reloading usually fixes it.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{
+                height: 42,
+                padding: '0 22px',
+                borderRadius: 9999,
+                border: 'none',
+                background: '#C8385A',
+                color: '#FFFFFF',
+                fontWeight: 700,
+                fontSize: 14,
+                cursor: 'pointer',
+              }}
+            >
+              Reload page
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const AdminPage = lazyWithRetry(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
+const CreatorPage = lazyWithRetry(() => import('./pages/CreatorPage').then((m) => ({ default: m.CreatorPage })));
+const AboutPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.ContactPage })));
+const PricingPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.PricingPage })));
+const PrivacyPolicyPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
+const RefundPolicyPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.RefundPolicyPage })));
+const TermsPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })));
+const RecipientPage = lazyWithRetry(() => import('./pages/RecipientPage').then((m) => ({ default: m.RecipientPage })));
+const MohitAccountPage = lazyWithRetry(() => import('./mohit/pages/MohitAccountPage').then((m) => ({ default: m.MohitAccountPage })));
+const MohitAnalyticsPage = lazyWithRetry(() => import('./mohit/pages/MohitAnalyticsPage').then((m) => ({ default: m.MohitAnalyticsPage })));
+const MohitAuthPage = lazyWithRetry(() => import('./mohit/pages/MohitAuthPage').then((m) => ({ default: m.MohitAuthPage })));
+const MohitCreatePage = lazyWithRetry(() => import('./mohit/pages/MohitCreatePage').then((m) => ({ default: m.MohitCreatePage })));
+const MohitDemoPage = lazyWithRetry(() => import('./mohit/pages/MohitDemoPage').then((m) => ({ default: m.MohitDemoPage })));
+const MohitHomePage = lazyWithRetry(() => import('./mohit/pages/MohitHomePage').then((m) => ({ default: m.MohitHomePage })));
+const MohitProductPage = lazyWithRetry(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
+const MohitTemplatesPage = lazyWithRetry(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
+const MohitNotificationsPage = lazyWithRetry(() => import('./mohit/pages/MohitNotificationsPage').then((m) => ({ default: m.MohitNotificationsPage })));
 
 /**
  * Client-side fallback for legacy /mohit/* URLs (the server issues a 301 via .htaccess first).
@@ -80,6 +185,13 @@ const LegacyMohitRedirect: React.FC = () => {
 export const App: React.FC = () => {
   useEffect(() => {
     initAuthListener();
+    const onPreloadError = () => {
+      tryAutoReloadOnStaleChunk();
+    };
+    window.addEventListener('vite:preloadError', onPreloadError);
+    return () => {
+      window.removeEventListener('vite:preloadError', onPreloadError);
+    };
   }, []);
 
   return (
@@ -87,7 +199,8 @@ export const App: React.FC = () => {
       <RouteProgressBar />
       <TrackingGate />
       <RouteHead />
-      <Suspense fallback={<PageSkeleton />}>
+      <RouteErrorBoundary>
+        <Suspense fallback={<PageSkeleton />}>
         <Routes>
           {/* Storefront (primary experience) at the domain root */}
           <Route path="/" element={<MohitHomePage />} />
@@ -129,7 +242,8 @@ export const App: React.FC = () => {
           <Route path="/:templateParam/*" element={<RecipientPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </Suspense>
+        </Suspense>
+      </RouteErrorBoundary>
     </BrowserRouter>
   );
 };

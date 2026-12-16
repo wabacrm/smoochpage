@@ -33,6 +33,9 @@ Options -Indexes
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
 
+  # Missing static assets must return 404, never index.html (prevents MIME-type blank screens on stale chunks)
+  RewriteRule ^assets/ - [R=404,L]
+
   # SPA Fallback for React Router
   RewriteRule ^ /index.html [L]
 </IfModule>
