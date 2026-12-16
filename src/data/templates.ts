@@ -612,6 +612,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Open one daily surprise leading up to your Grand Birthday Finale!'],
     },
   },
+  {
+    key: 'missionmanana',
+    category: 'apology',
+    accent: '#EC4899',
+    badge: '🚪',
+    title: {
+      hinglish: 'Mission Manana Apology',
+      english: 'Mission Manana Apology',
+    },
+    subtitle: {
+      hinglish: 'Door knock, gusse ke baadal, coupon & uthak-baithak',
+      english: 'Door knock, gusse ke baadal, coupon & uthak-baithak',
+    },
+    envelopeTitle: {
+      hinglish: 'Mission Manana Apology 🚪🙏',
+      english: 'Mission Manana Apology 🚪🙏',
+    },
+    envelopeSubtitle: {
+      hinglish: 'darwaze ke bahar kaan pakad ke khada hai.',
+      english: 'is knocking on your door with a heartfelt Hinglish apology.',
+    },
+    waIntro: {
+      hinglish: 'Darwaza toh kholo — ek chhota sa Mission Manana bheja hai 🙏💌👇',
+      english: 'Please open this door — I made a Mission Manana apology for you 🙏💌👇',
+    },
+    presets: {
+      hinglish: ['Teen baar knock karo aur gusse ke baadal hatao!'],
+      english: ['Knock three times to clear the clouds and read my Maafi Patra!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

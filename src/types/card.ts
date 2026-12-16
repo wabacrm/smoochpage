@@ -15,7 +15,8 @@ export type TemplateKey =
   | 'openwhen'
   | 'photopuzzle'
   | 'midnightbday'
-  | 'bdaycountdown';
+  | 'bdaycountdown'
+  | 'missionmanana';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -204,6 +205,17 @@ export interface CardPayload {
     finaleTitle: string;
     finaleLetter: string;
     musicTrack: 'warm-chime' | 'party-sparkle' | 'silent';
+  };
+  /** TPL-016 Mission Manana Apology structured payload */
+  missionmanana?: {
+    theme: 'plum' | 'pink' | 'blue' | 'green';
+    doorSign: string;
+    mistakeLine: string;
+    couponTitle: string;
+    couponNote: string;
+    promises: string[];
+    maafiLetter: string;
+    musicTrack: 'soft-guitar' | 'warm-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

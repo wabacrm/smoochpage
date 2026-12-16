@@ -600,6 +600,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'mission-manana-apology',
+    templateKey: 'missionmanana',
+    title: 'Mission Manana Apology',
+    category: 'apology',
+    categoryLabel: 'Apology · Hinglish Interactive',
+    tagline:
+      'Knock on the door, clear angry clouds, claim an apology coupon, do uthak-baithak, and unlock 3 promises & a Maafi Patra.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Hinglish Apology',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #1D1433 0%, #BE185D 100%)',
+    accent: '#EC4899',
+    emoji: '🚪',
+    bestFor: ['Partner', 'Best Friend', 'After a Fight', 'Hinglish'],
+    highlights: [
+      '3-knock door gate, angry cloud clearing, & uthak-baithak counter',
+      'Customizable VIP peace-offering coupon & 3 interactive Vaada cards',
+      'Heartfelt Hinglish Maafi Patra with forgiving verdict screen',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

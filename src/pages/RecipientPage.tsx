@@ -258,6 +258,37 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'missionmanana' && payload.missionmanana) {
+      const mm = payload.missionmanana;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: mm.theme,
+              doorSign: mm.doorSign,
+              mistakeLine: mm.mistakeLine,
+              couponTitle: mm.couponTitle,
+              couponNote: mm.couponNote,
+              promises: mm.promises,
+              maafiLetter: mm.maafiLetter,
+              musicTrack: mm.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Mission Manana`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'bdaycountdown' && payload.bdaycountdown) {
       const bc = payload.bdaycountdown;
       return (

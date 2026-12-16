@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -743,6 +743,53 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'days' => $safeDays,
             'finaleTitle' => $finaleTitle,
             'finaleLetter' => $finaleLetter,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'missionmanana') {
+        $rawMm = is_array($data['missionmanana'] ?? null) ? $data['missionmanana'] : [];
+        $allowedThemes = ['plum', 'pink', 'blue', 'green'];
+        $mmTheme = (string)($rawMm['theme'] ?? 'plum');
+        if (!in_array($mmTheme, $allowedThemes, true)) {
+            $mmTheme = 'plum';
+        }
+        $doorSign = sanitizeStringInput($rawMm['doorSign'] ?? 'Naraz hoon · disturb mat karo', 80);
+        $mistakeLine = sanitizeStringInput($rawMm['mistakeLine'] ?? 'Pata hai meri galti thi.', 160);
+        $couponTitle = sanitizeStringInput($rawMm['couponTitle'] ?? '1x Momos + Ice Cream Treat', 80);
+        if ($couponTitle === '') {
+            $onError(400, 'Apology coupon title is required', 'invalid_missionmanana_coupon');
+        }
+        $couponNote = sanitizeStringInput($rawMm['couponNote'] ?? 'Valid anytime!', 120);
+        $rawPromises = is_array($rawMm['promises'] ?? null) ? $rawMm['promises'] : [];
+        $safePromises = [];
+        foreach (array_slice($rawPromises, 0, 5) as $p) {
+            $pt = sanitizeStringInput($p, 160);
+            if ($pt !== '') {
+                $safePromises[] = $pt;
+            }
+        }
+        if (count($safePromises) < 2) {
+            $onError(400, 'Mission Manana requires at least 2 promises', 'invalid_missionmanana_promises');
+        }
+        $maafiLetter = sanitizeStringInput($rawMm['maafiLetter'] ?? 'Dil se sorry!', 1000);
+        if (mb_strlen($maafiLetter, 'UTF-8') < 5) {
+            $onError(400, 'Maafi Patra must be at least 5 characters', 'invalid_missionmanana_letter');
+        }
+        $allowedTracks = ['soft-guitar', 'warm-piano', 'silent'];
+        $musicTrack = (string)($rawMm['musicTrack'] ?? 'soft-guitar');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'soft-guitar';
+        }
+        $clean['m'] = mb_substr($maafiLetter, 0, 400, 'UTF-8');
+        $clean['missionmanana'] = [
+            'theme' => $mmTheme,
+            'doorSign' => $doorSign,
+            'mistakeLine' => $mistakeLine,
+            'couponTitle' => $couponTitle,
+            'couponNote' => $couponNote,
+            'promises' => $safePromises,
+            'maafiLetter' => $maafiLetter,
             'musicTrack' => $musicTrack,
         ];
     }

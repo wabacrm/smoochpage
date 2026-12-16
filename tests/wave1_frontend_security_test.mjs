@@ -474,8 +474,9 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     photopuzzle: 49,
     midnightbday: 49,
     bdaycountdown: 49,
+    missionmanana: 49,
   };
-  assert.equal(MOHIT_PRODUCTS.length, 17);
+  assert.equal(MOHIT_PRODUCTS.length, 18);
   for (const p of MOHIT_PRODUCTS) {
     assert.equal(p.price, expected[p.templateKey], `Unexpected price for ${p.templateKey}`);
   }
