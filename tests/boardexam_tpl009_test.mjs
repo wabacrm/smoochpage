@@ -30,7 +30,15 @@ test('TPL-009 is wired into registry, Create, Demo, and Recipient pages', () => 
   assert.equal(createPage.includes('getRegisteredTemplate'), true);
 
   const demoPage = fs.readFileSync(path.join(ROOT, 'src/mohit/pages/MohitDemoPage.tsx'), 'utf8');
-  assert.equal(demoPage.includes("templateKey === 'boardexam'"), true);
+  assert.equal(demoPage.includes('TemplateLivePreview'), true);
+
+  const productPage = fs.readFileSync(path.join(ROOT, 'src/mohit/pages/MohitProductPage.tsx'), 'utf8');
+  assert.equal(productPage.includes('TemplateLivePreview'), true);
+
+  const livePrev = fs.readFileSync(path.join(ROOT, 'src/mohit/components/TemplateLivePreview.tsx'), 'utf8');
+  assert.equal(livePrev.includes('getRegisteredTemplate'), true);
+  assert.equal(livePrev.includes('BOARDEXAM_DEFAULT_DATA'), true);
+  assert.equal(livePrev.includes('STARLIGHT_DEFAULT_DATA'), true);
 
   const recPage = fs.readFileSync(path.join(ROOT, 'src/pages/RecipientPage.tsx'), 'utf8');
   assert.equal(recPage.includes("'boardexam'"), true);

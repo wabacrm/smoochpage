@@ -30,6 +30,7 @@ import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
 import { ROUTES, templatePath, demoPath, createPath, authPath } from '../../routes';
 import { PackageDemo, PackageDetails, PackageHeroMedia, PackageScreens } from '../../templates/packages/PackageProductSections';
+import { TemplateLivePreview } from '../components/TemplateLivePreview';
 
 export const MohitProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -52,7 +53,6 @@ export const MohitProductPage: React.FC = () => {
   const [deviceView, setDeviceView] = useState<'phone' | 'desktop'>('phone');
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
-  const [iframeLoaded, setIframeLoaded] = useState(false);
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [proOpen, setProOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'screenshots' | 'demo' | 'reviews' | 'related'>('overview');
@@ -73,7 +73,6 @@ export const MohitProductPage: React.FC = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
-    setIframeLoaded(false);
     setReviewsLoading(true);
     setActiveTab('overview');
     setShowStickyCta(false);
@@ -746,15 +745,7 @@ export const MohitProductPage: React.FC = () => {
                 <PackageDemo pkg={product.pkg} title={product.title} />
               ) : (
               <div className="m-device-frame" style={{ maxWidth: 360, height: 550, position: 'relative' }}>
-                {!iframeLoaded && (
-                  <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
-                )}
-                <iframe
-                  src={`/${product.templateKey}/`}
-                  title="Live Template Demo"
-                  onLoad={() => setIframeLoaded(true)}
-                  style={{ width: '100%', height: '100%', border: 'none' }}
-                />
+                <TemplateLivePreview product={product} title={`${product.title} Live Preview`} />
               </div>
               )}
             </section>

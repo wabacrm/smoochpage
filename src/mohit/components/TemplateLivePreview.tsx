@@ -1,0 +1,105 @@
+import React, { Suspense, useEffect, useState } from 'react';
+import { PageSkeleton } from '../../components/PageSkeleton';
+import type { MohitProduct } from '../data/catalog';
+import { getRegisteredTemplate } from '../../templates/registry';
+import { BOARDEXAM_DEFAULT_DATA } from '../../templates/boardexam/manifest';
+import { STARLIGHT_DEFAULT_DATA } from '../../templates/starlight/manifest';
+
+const CLASSIC_IFRAME_KEYS = new Set([
+  'sorry',
+  'miss',
+  'thanks',
+  'bday',
+  'love',
+  'cheer',
+  'loveos',
+  'bestie',
+  'membook',
+  'diwali',
+  'dinner',
+]);
+
+const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
+  boardexam: BOARDEXAM_DEFAULT_DATA as unknown as Record<string, unknown>,
+  starlight: STARLIGHT_DEFAULT_DATA as unknown as Record<string, unknown>,
+};
+
+interface TemplateLivePreviewProps {
+  product: MohitProduct;
+  title?: string;
+}
+
+/**
+ * Shared interactive preview renderer used by both MohitProductPage (embedded phone)
+ * and MohitDemoPage (full-screen preview) so template identity never diverges.
+ */
+export const TemplateLivePreview: React.FC<TemplateLivePreviewProps> = ({ product, title }) => {
+  const [iframeLoaded, setIframeLoaded] = useState(false);
+
+  useEffect(() => {
+    setIframeLoaded(false);
+  }, [product.slug, product.templateKey]);
+
+  const registered = getRegisteredTemplate(product.templateKey);
+  if (registered) {
+    const demoData = REGISTERED_DEMO_DATA[product.templateKey];
+    if (demoData) {
+      return (
+        <div
+          key={product.slug}
+          data-testid={`live-preview-${product.templateKey}`}
+          style={{ width: '100%', height: '100%', overflowY: 'auto', overflowX: 'hidden' }}
+        >
+          <Suspense fallback={<PageSkeleton variant="demo" />}>
+            <registered.ExperienceComponent
+              manifest={registered.manifest}
+              data={demoData}
+              mode="preview"
+            />
+          </Suspense>
+        </div>
+      );
+    }
+  }
+
+  if (CLASSIC_IFRAME_KEYS.has(product.templateKey)) {
+    return (
+      <>
+        {!iframeLoaded && (
+          <div
+            className="m-skeleton"
+            aria-hidden="true"
+            style={{ position: 'absolute', inset: 0, borderRadius: 0 }}
+          />
+        )}
+        <iframe
+          key={product.slug}
+          src={`/${product.templateKey}/`}
+          title={title || `${product.title} Demo`}
+          onLoad={() => setIframeLoaded(true)}
+          style={{ width: '100%', height: '100%', border: 'none' }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 24,
+        textAlign: 'center',
+        color: '#64667A',
+        fontSize: 14,
+      }}
+    >
+      <strong style={{ color: '#1D223B', marginBottom: 6 }}>{product.title}</strong>
+      <span>Interactive preview is unavailable for this template.</span>
+    </div>
+  );
+};

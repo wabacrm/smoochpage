@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from 'react';
+import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
@@ -9,8 +9,7 @@ import { useAuth } from '../../lib/auth';
 import '../mohit.css';
 import { templatePath, demoPath, createPath, authPath } from '../../routes';
 import { PackageFrame } from '../../templates/packages/PackageFrame';
-import { getRegisteredTemplate } from '../../templates/registry';
-import { BOARDEXAM_DEFAULT_DATA } from '../../templates/boardexam/manifest';
+import { TemplateLivePreview } from '../components/TemplateLivePreview';
 
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -19,7 +18,6 @@ export const MohitDemoPage: React.FC = () => {
   const product = getMohitProduct(slug, products);
   const ready = usePageReady(180, product.slug);
   const { user } = useAuth();
-  const [iframeLoaded, setIframeLoaded] = useState(false);
   const [creatingNav, setCreatingNav] = useState(false);
 
   const handleMakeYours = () => {
@@ -95,37 +93,8 @@ export const MohitDemoPage: React.FC = () => {
               payload={null}
               style={{ width: '100%', height: '100%', borderRadius: 24, overflow: 'hidden' }}
             />
-          ) : product.templateKey === 'boardexam' ? (
-            (() => {
-              const reg = getRegisteredTemplate('boardexam');
-              return reg ? (
-                <div style={{ width: '100%', height: '100%', overflowY: 'auto' }}>
-                  <Suspense fallback={<PageSkeleton variant="demo" />}>
-                    <reg.ExperienceComponent
-                      manifest={reg.manifest}
-                      data={BOARDEXAM_DEFAULT_DATA as unknown as Record<string, unknown>}
-                      mode="preview"
-                    />
-                  </Suspense>
-                </div>
-              ) : null;
-            })()
           ) : (
-          <>
-          {!iframeLoaded && (
-            <div
-              className="m-skeleton"
-              aria-hidden="true"
-              style={{ position: 'absolute', inset: 0, borderRadius: 24 }}
-            />
-          )}
-          <iframe
-            src={`/${product.templateKey}/`}
-            title={`${product.title} Demo`}
-            onLoad={() => setIframeLoaded(true)}
-            style={{ width: '100%', height: '100%', border: 'none' }}
-          />
-          </>
+            <TemplateLivePreview product={product} title={`${product.title} Demo`} />
           )}
         </div>
       </main>
