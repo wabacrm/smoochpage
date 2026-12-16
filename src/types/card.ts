@@ -27,7 +27,8 @@ export type TemplateKey =
   | 'nightoflights'
   | 'dilsebook'
   | 'museum3d'
-  | 'christmas3d';
+  | 'christmas3d'
+  | 'dreamybday';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -340,6 +341,15 @@ export interface CardPayload {
     stops: string[];
     letterBody: string;
     musicTrack: 'jingle-bells' | 'soft-piano' | 'silent';
+  };
+  /** TPL-003 Dreamy 3D Birthday structured payload */
+  dreamybday?: {
+    age: string;
+    theme: 'blush' | 'lavender' | 'midnight';
+    letterBody: string;
+    wishes: string[];
+    coupons: string[];
+    musicTrack: 'birthday-musicbox' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

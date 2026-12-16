@@ -972,6 +972,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Open your gift, explore the snowy town & light up the tree!'],
     },
   },
+  {
+    key: 'dreamybday',
+    category: 'celebration',
+    accent: '#DB2777',
+    badge: '🎂',
+    title: {
+      hinglish: 'Dreamy 3D Birthday',
+      english: 'Dreamy 3D Birthday',
+    },
+    subtitle: {
+      hinglish: '3D cake, balloons & redeemable birthday coupons',
+      english: '3D cake, balloons & redeemable birthday coupons',
+    },
+    envelopeTitle: {
+      hinglish: 'Dreamy 3D Birthday 🎂✨',
+      english: 'Dreamy 3D Birthday 🎂✨',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek 3D birthday cake aur coupons bheje hain.',
+      english: 'sent you a 3D birthday cake, balloons & gift coupons.',
+    },
+    waIntro: {
+      hinglish: 'Happy Birthday! Tumhara 3D cake aur gift coupons ready hain 🎂✨👇',
+      english: 'Happy Birthday! Blow out your 3D candles & claim your coupons 🎂✨👇',
+    },
+    presets: {
+      hinglish: ['Candles fooko, balloons phodo aur coupons claim karo!'],
+      english: ['Blow the 3D candles, pop the balloons & claim your birthday coupons!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

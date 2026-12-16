@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1317,6 +1317,42 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'introLine' => $introLine,
             'stops' => $stops,
             'letterBody' => $letterBody,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'dreamybday') {
+        $rawD3 = is_array($data['dreamybday'] ?? null) ? $data['dreamybday'] : [];
+        $allowedThemes = ['blush', 'lavender', 'midnight'];
+        $d3Theme = (string)($rawD3['theme'] ?? 'blush');
+        if (!in_array($d3Theme, $allowedThemes, true)) $d3Theme = 'blush';
+        $age = sanitizeStringInput($rawD3['age'] ?? '22', 10);
+        $letterBody = sanitizeStringInput($rawD3['letterBody'] ?? 'Happy Birthday!', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Birthday letter must be at least 5 characters', 'invalid_dreamybday_letter');
+        }
+        $wishes = [];
+        foreach (array_slice(is_array($rawD3['wishes'] ?? null) ? $rawD3['wishes'] : [], 0, 5) as $w) {
+            $wv = sanitizeStringInput($w, 120);
+            if ($wv !== '') $wishes[] = $wv;
+        }
+        if (count($wishes) === 0) $wishes = ['You light up every room.'];
+        $coupons = [];
+        foreach (array_slice(is_array($rawD3['coupons'] ?? null) ? $rawD3['coupons'] : [], 0, 5) as $c) {
+            $cv = sanitizeStringInput($c, 120);
+            if ($cv !== '') $coupons[] = $cv;
+        }
+        if (count($coupons) === 0) $coupons = ['1× Dessert Date'];
+        $allowedTracks = ['birthday-musicbox', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawD3['musicTrack'] ?? 'birthday-musicbox');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'birthday-musicbox';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['dreamybday'] = [
+            'age' => $age,
+            'theme' => $d3Theme,
+            'letterBody' => $letterBody,
+            'wishes' => $wishes,
+            'coupons' => $coupons,
             'musicTrack' => $musicTrack,
         ];
     }

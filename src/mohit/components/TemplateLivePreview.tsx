@@ -20,6 +20,7 @@ import { NIGHTOFLIGHTS_DEFAULT_DATA } from '../../templates/nightoflights/manife
 import { DILSEBOOK_DEFAULT_DATA } from '../../templates/dilsebook/manifest';
 import { MUSEUM3D_DEFAULT_DATA } from '../../templates/museum3d/manifest';
 import { CHRISTMAS3D_DEFAULT_DATA } from '../../templates/christmas3d/manifest';
+import { DREAMYBDAY_DEFAULT_DATA } from '../../templates/dreamybday/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -54,6 +55,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   dilsebook: DILSEBOOK_DEFAULT_DATA as unknown as Record<string, unknown>,
   museum3d: MUSEUM3D_DEFAULT_DATA as unknown as Record<string, unknown>,
   christmas3d: CHRISTMAS3D_DEFAULT_DATA as unknown as Record<string, unknown>,
+  dreamybday: DREAMYBDAY_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {

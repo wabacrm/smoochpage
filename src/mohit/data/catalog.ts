@@ -948,6 +948,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'dreamy-3d-birthday',
+    templateKey: 'dreamybday',
+    title: 'Dreamy 3D Birthday',
+    category: 'birthday',
+    categoryLabel: 'Birthday · 3D Cake & Coupons',
+    tagline:
+      'Interactive 3D birthday surprise with a dreamy keypad intro, 3D candle-blowing cake, balloon pop & redeemable birthday coupons.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: '3D Birthday',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFF1F5 0%, #DB2777 100%)',
+    accent: '#DB2777',
+    emoji: '🎂',
+    bestFor: ['Partner', 'Best Friend', 'Sister', 'Birthday'],
+    highlights: [
+      'Real-time Three.js 3D birthday cake with interactive candle blowing',
+      'Tap-to-pop birthday balloons revealing heartfelt reasons & wishes',
+      'Redeemable birthday gift coupons with instant claim state',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -36,7 +36,7 @@ function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode)
     if (isset($tpl['is_active']) && !$tpl['is_active']) {
         jsonError(400, 'Selected template is currently unavailable', 'template_unavailable');
     }
-    if (!empty($tpl['is_pro']) || in_array(($tpl['template_key'] ?? ''), ['starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d'], true)) {
+    if (!empty($tpl['is_pro']) || in_array(($tpl['template_key'] ?? ''), ['starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday'], true)) {
         return true;
     }
     // Existing designated free templates (bday, sorry, thanks, cheer) remain free without payment/subscription

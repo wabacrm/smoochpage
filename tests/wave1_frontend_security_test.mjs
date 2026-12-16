@@ -486,8 +486,9 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     dilsebook: 99,
     museum3d: 149,
     christmas3d: 99,
+    dreamybday: 99,
   };
-  assert.equal(MOHIT_PRODUCTS.length, 29);
+  assert.equal(MOHIT_PRODUCTS.length, 30);
   for (const p of MOHIT_PRODUCTS) {
     assert.equal(p.price, expected[p.templateKey], `Unexpected price for ${p.templateKey}`);
   }
