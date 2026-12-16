@@ -642,6 +642,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Knock three times to clear the clouds and read my Maafi Patra!'],
     },
   },
+  {
+    key: 'bestieworld',
+    category: 'celebration',
+    accent: '#EC4899',
+    badge: '🧸',
+    title: {
+      hinglish: 'Bestie World Friendship',
+      english: 'Bestie World Friendship',
+    },
+    subtitle: {
+      hinglish: 'Memory cards, bestie quiz, thank-you jar & hug',
+      english: 'Memory cards, bestie quiz, thank-you jar & hug',
+    },
+    envelopeTitle: {
+      hinglish: 'Bestie World Surprise 🧸💖',
+      english: 'Bestie World Surprise 🧸💖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek cute bestie world banaya hai.',
+      english: 'built a tiny kawaii bestie world just for you.',
+    },
+    waIntro: {
+      hinglish: 'Bestie! Tumhare liye ek cute Bestie World banaya hai 🧸💖👇',
+      english: 'Bestie! I made a tiny Bestie World just for you 🧸💖👇',
+    },
+    presets: {
+      hinglish: ['Bestie quiz khelo aur Thank-You Jar se notes nikalo!'],
+      english: ['Play the Bestie Quiz and pull notes from the Thank-You Jar!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

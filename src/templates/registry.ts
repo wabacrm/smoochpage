@@ -8,6 +8,7 @@ import { PHOTOPUZZLE_MANIFEST } from './photopuzzle/manifest';
 import { MIDNIGHTBDAY_MANIFEST } from './midnightbday/manifest';
 import { BDAYCOUNTDOWN_MANIFEST } from './bdaycountdown/manifest';
 import { MISSIONMANANA_MANIFEST } from './missionmanana/manifest';
+import { BESTIEWORLD_MANIFEST } from './bestieworld/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -142,6 +143,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./missionmanana/MissionMananaExperience').then((m) => ({
       default: m.MissionMananaExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: BESTIEWORLD_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./bestieworld/BestieWorldBuilder').then((m) => ({ default: m.BestieWorldBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./bestieworld/BestieWorldExperience').then((m) => ({
+      default: m.BestieWorldExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

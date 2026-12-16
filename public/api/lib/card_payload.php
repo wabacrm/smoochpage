@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -790,6 +790,74 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'couponNote' => $couponNote,
             'promises' => $safePromises,
             'maafiLetter' => $maafiLetter,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'bestieworld') {
+        $rawBw = is_array($data['bestieworld'] ?? null) ? $data['bestieworld'] : [];
+        $allowedThemes = ['original', 'lavender', 'ocean'];
+        $bwTheme = (string)($rawBw['theme'] ?? 'original');
+        if (!in_array($bwTheme, $allowedThemes, true)) {
+            $bwTheme = 'original';
+        }
+        $welcomeLine = sanitizeStringInput($rawBw['welcomeLine'] ?? 'I made a tiny world just for you. Come in?', 160);
+        $rawMemories = is_array($rawBw['memories'] ?? null) ? $rawBw['memories'] : [];
+        $safeMemories = [];
+        foreach (array_slice($rawMemories, 0, 8) as $idx => $mem) {
+            if (!is_array($mem)) continue;
+            $title = sanitizeStringInput($mem['title'] ?? '', 60);
+            $note = sanitizeStringInput($mem['note'] ?? '', 220);
+            if ($title === '' || $note === '') continue;
+            $safeMemories[] = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($mem['id'] ?? ('bm_' . ($idx + 1)))),
+                'date' => sanitizeStringInput($mem['date'] ?? '', 30),
+                'title' => $title,
+                'note' => $note,
+            ];
+        }
+        if (count($safeMemories) < 2) {
+            $onError(400, 'Bestie World requires at least 2 memory cards', 'invalid_bestieworld_memories');
+        }
+        $rawQuiz = is_array($rawBw['quiz'] ?? null) ? $rawBw['quiz'] : [];
+        $safeQuiz = [];
+        foreach (array_slice($rawQuiz, 0, 6) as $q) {
+            if (!is_array($q)) continue;
+            $qText = sanitizeStringInput($q['question'] ?? '', 140);
+            $opts = is_array($q['options'] ?? null) ? array_values(array_map(static fn($o) => sanitizeStringInput($o, 60), array_slice($q['options'], 0, 4))) : [];
+            if ($qText === '' || count($opts) < 2) continue;
+            $safeQuiz[] = [
+                'question' => $qText,
+                'options' => $opts,
+                'correctIndex' => max(0, min(count($opts) - 1, (int)($q['correctIndex'] ?? 0))),
+            ];
+        }
+        $rawJar = is_array($rawBw['jarNotes'] ?? null) ? $rawBw['jarNotes'] : [];
+        $safeJar = [];
+        foreach (array_slice($rawJar, 0, 8) as $n) {
+            $nt = sanitizeStringInput($n, 160);
+            if ($nt !== '') $safeJar[] = $nt;
+        }
+        if (count($safeJar) < 2) {
+            $onError(400, 'Bestie World requires at least 2 Thank-You Jar notes', 'invalid_bestieworld_jar');
+        }
+        $closingMessage = sanitizeStringInput($rawBw['closingMessage'] ?? 'Besties forever!', 600);
+        if (mb_strlen($closingMessage, 'UTF-8') < 5) {
+            $onError(400, 'Closing message must be at least 5 characters', 'invalid_bestieworld_closing');
+        }
+        $allowedTracks = ['sunny-ukulele', 'warm-piano', 'silent'];
+        $musicTrack = (string)($rawBw['musicTrack'] ?? 'sunny-ukulele');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'sunny-ukulele';
+        }
+        $clean['m'] = mb_substr($closingMessage, 0, 400, 'UTF-8');
+        $clean['bestieworld'] = [
+            'theme' => $bwTheme,
+            'welcomeLine' => $welcomeLine,
+            'memories' => $safeMemories,
+            'quiz' => $safeQuiz,
+            'jarNotes' => $safeJar,
+            'closingMessage' => $closingMessage,
             'musicTrack' => $musicTrack,
         ];
     }

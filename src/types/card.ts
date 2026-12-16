@@ -16,7 +16,8 @@ export type TemplateKey =
   | 'photopuzzle'
   | 'midnightbday'
   | 'bdaycountdown'
-  | 'missionmanana';
+  | 'missionmanana'
+  | 'bestieworld';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -216,6 +217,16 @@ export interface CardPayload {
     promises: string[];
     maafiLetter: string;
     musicTrack: 'soft-guitar' | 'warm-piano' | 'silent';
+  };
+  /** TPL-017 Bestie World Friendship structured payload */
+  bestieworld?: {
+    theme: 'original' | 'lavender' | 'ocean';
+    welcomeLine: string;
+    memories: { id: string; date: string; title: string; note: string }[];
+    quiz: { question: string; options: string[]; correctIndex: number }[];
+    jarNotes: string[];
+    closingMessage: string;
+    musicTrack: 'sunny-ukulele' | 'warm-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

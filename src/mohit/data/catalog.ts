@@ -629,6 +629,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'bestie-world-friendship',
+    templateKey: 'bestieworld',
+    title: 'Bestie World Friendship',
+    category: 'friendship',
+    categoryLabel: 'Friendship · Kawaii World',
+    tagline:
+      'Platonic best-friend keepsake with memory cards, a 3-question bestie quiz, interactive Thank-You Jar, and virtual hug.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Bestie World',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FCE7F3 0%, #E0F2FE 100%)',
+    accent: '#EC4899',
+    emoji: '🧸',
+    bestFor: ['Best Friend', 'Sister', 'Roommate', 'Friendship Day'],
+    highlights: [
+      '3 pastel themes (Cotton Candy, Lavender Dream & Ocean Breeze)',
+      'Memory highlight cards & interactive Bestie Trivia Quiz',
+      'Tap-to-draw Thank-You Jar & virtual bestie hug counter',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';
