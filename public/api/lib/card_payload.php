@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -401,6 +401,109 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'balloons' => $safeBalloons,
             'photos' => $safePhotos,
             'letter' => $letter,
+        ];
+    }
+
+    if ($tplKey === 'boardexam') {
+        $rawBe = is_array($data['boardexam'] ?? null) ? $data['boardexam'] : [];
+        $examTitle = sanitizeStringInput($rawBe['examTitle'] ?? 'Girlfriend Board Exam', 60);
+        if (mb_strlen($examTitle, 'UTF-8') < 2) {
+            $examTitle = 'Girlfriend Board Exam';
+        }
+        $examYear = sanitizeStringInput($rawBe['examYear'] ?? '2026', 12);
+        if ($examYear === '') {
+            $examYear = '2026';
+        }
+        $introNote = sanitizeStringInput($rawBe['introNote'] ?? '', 280);
+        $allowedTracks = ['romantic-piano', 'sweet-ukulele', 'lofi-heartbeat', 'silent'];
+        $musicTrack = (string)($rawBe['musicTrack'] ?? 'romantic-piano');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'romantic-piano';
+        }
+        $allowedStickers = ['teddy-couple', 'strawberry-cake', 'heart-gem', 'ice-cream', 'ribbon-bow', 'love-letter'];
+        $rawStickers = is_array($rawBe['stickers'] ?? null) ? $rawBe['stickers'] : ['teddy-couple', 'strawberry-cake', 'heart-gem', 'ice-cream'];
+        $safeStickers = [];
+        foreach ($rawStickers as $st) {
+            $stKey = (string)$st;
+            if (in_array($stKey, $allowedStickers, true) && !in_array($stKey, $safeStickers, true)) {
+                $safeStickers[] = $stKey;
+                if (count($safeStickers) >= 4) {
+                    break;
+                }
+            }
+        }
+        if (count($safeStickers) === 0) {
+            $safeStickers = ['teddy-couple', 'strawberry-cake'];
+        }
+
+        $rawQuestions = is_array($rawBe['questions'] ?? null) ? $rawBe['questions'] : [];
+        if (count($rawQuestions) < 3 || count($rawQuestions) > 12) {
+            $onError(400, 'Board Exam requires between 3 and 12 questions', 'invalid_boardexam_questions');
+        }
+        $safeQuestions = [];
+        foreach ($rawQuestions as $idx => $q) {
+            if (!is_array($q)) {
+                $onError(400, 'Invalid Board Exam question entry', 'invalid_boardexam_questions');
+            }
+            $prompt = sanitizeStringInput($q['prompt'] ?? '', 140);
+            if (mb_strlen($prompt, 'UTF-8') < 3) {
+                $onError(400, 'Each Board Exam question must be at least 3 characters', 'invalid_boardexam_questions');
+            }
+            $rawOpts = is_array($q['options'] ?? null) ? $q['options'] : [];
+            $safeOpts = [];
+            foreach ($rawOpts as $opt) {
+                $optClean = sanitizeStringInput($opt, 80);
+                if ($optClean !== '') {
+                    $safeOpts[] = $optClean;
+                }
+                if (count($safeOpts) >= 4) {
+                    break;
+                }
+            }
+            if (count($safeOpts) < 2) {
+                $onError(400, 'Each Board Exam question requires at least 2 answer options', 'invalid_boardexam_questions');
+            }
+            $correctIdx = (int)($q['correctIndex'] ?? 0);
+            if ($correctIdx < 0 || $correctIdx >= count($safeOpts)) {
+                $correctIdx = 0;
+            }
+            $dare = sanitizeStringInput($q['dare'] ?? '', 140);
+            if (mb_strlen($dare, 'UTF-8') < 3) {
+                $onError(400, 'Each Board Exam question requires a playful dare (min 3 characters)', 'invalid_boardexam_questions');
+            }
+            $sweetNote = sanitizeStringInput($q['sweetNote'] ?? '', 140);
+            $qid = preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($q['id'] ?? ('q_' . ($idx + 1))));
+            if ($qid === '') {
+                $qid = 'q_' . ($idx + 1);
+            }
+            $safeQuestions[] = [
+                'id' => $qid,
+                'prompt' => $prompt,
+                'options' => $safeOpts,
+                'correctIndex' => $correctIdx,
+                'dare' => $dare,
+                'sweetNote' => $sweetNote,
+            ];
+        }
+
+        $certTitle = sanitizeStringInput($rawBe['certificateTitle'] ?? 'Certificate of Love', 60);
+        if ($certTitle === '') {
+            $certTitle = 'Certificate of Love';
+        }
+        $passMsg = sanitizeStringInput($rawBe['passMessage'] ?? 'She passed with flying colours and extra cuddles!', 160);
+        $hugReward = sanitizeStringInput($rawBe['hugTokenReward'] ?? 'Each Hug Token = 1 long warm hug + sweet treat!', 120);
+
+        $clean['m'] = mb_substr($introNote !== '' ? $introNote : $passMsg, 0, 400, 'UTF-8');
+        $clean['boardexam'] = [
+            'examTitle' => $examTitle,
+            'examYear' => $examYear,
+            'introNote' => $introNote,
+            'musicTrack' => $musicTrack,
+            'stickers' => $safeStickers,
+            'questions' => $safeQuestions,
+            'certificateTitle' => $certTitle,
+            'passMessage' => $passMsg,
+            'hugTokenReward' => $hugReward,
         ];
     }
 

@@ -455,6 +455,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'girlfriend-board-exam',
+    templateKey: 'boardexam',
+    title: 'Girlfriend Board Exam',
+    category: 'romance',
+    categoryLabel: 'Couple Quiz · Interactive',
+    tagline:
+      'Set a playful romantic board exam about yourself: earn Hug Tokens for right answers, unlock cute dares for wrong ones, and award an official Certificate of Love.',
+    price: 49,
+    mrp: 199,
+    discountPct: 75,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Interactive',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFF1F5 0%, #FDE2EE 100%)',
+    accent: '#C8385A',
+    emoji: '📝',
+    bestFor: ['Girlfriend', 'Partner', 'Anniversary', 'Date Night'],
+    highlights: [
+      'Wax-sealed notebook exam cover with original 3D-style stickers',
+      'Custom multiple-choice questions, Hug Tokens & playful dares',
+      'Printable Certificate of Love finale with grade & reward tokens',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

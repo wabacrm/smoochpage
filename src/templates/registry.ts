@@ -2,6 +2,7 @@ import { lazy, type ComponentType } from 'react';
 import { RESERVED_ROOT_SEGMENTS } from '../routes';
 import type { TemplateExperienceProps, TemplateManifest, TemplateRegistryEntry } from './types';
 import { STARLIGHT_MANIFEST } from './starlight/manifest';
+import { BOARDEXAM_MANIFEST } from './boardexam/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -64,6 +65,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./starlight/StarlightExperience').then((m) => ({
       default: m.StarlightExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: BOARDEXAM_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./boardexam/BoardExamBuilder').then((m) => ({ default: m.BoardExamBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./boardexam/BoardExamExperience').then((m) => ({
+      default: m.BoardExamExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

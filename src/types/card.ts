@@ -10,7 +10,8 @@ export type TemplateKey =
   | 'membook'
   | 'diwali'
   | 'dinner'
-  | 'starlight';
+  | 'starlight'
+  | 'boardexam';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -123,6 +124,25 @@ export interface CardPayload {
     balloons: [string, string, string, string, string];
     photos: { url: string; caption: string }[];
     letter: string;
+  };
+  /** TPL-009 Girlfriend Board Exam structured payload */
+  boardexam?: {
+    examTitle: string;
+    examYear: string;
+    introNote: string;
+    musicTrack: 'romantic-piano' | 'sweet-ukulele' | 'lofi-heartbeat' | 'silent';
+    stickers: string[];
+    questions: {
+      id: string;
+      prompt: string;
+      options: string[];
+      correctIndex: number;
+      dare: string;
+      sweetNote: string;
+    }[];
+    certificateTitle: string;
+    passMessage: string;
+    hugTokenReward: string;
   };
   /** Creator account email for DB sync */
   ue?: string;

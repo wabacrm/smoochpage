@@ -462,6 +462,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Happy Birthday! Keep shining brighter every single year ✨🎂'],
     },
   },
+  {
+    key: 'boardexam',
+    category: 'romance',
+    accent: '#C8385A',
+    badge: '📝',
+    title: {
+      hinglish: 'Girlfriend Board Exam',
+      english: 'Girlfriend Board Exam',
+    },
+    subtitle: {
+      hinglish: 'Interactive quiz, dares & Certificate of Love',
+      english: 'Interactive quiz, dares & Certificate of Love',
+    },
+    envelopeTitle: {
+      hinglish: 'Ek Romantic Board Exam 📝❤️',
+      english: 'A Romantic Board Exam 📝❤️',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek pyaara sa exam banaya hai.',
+      english: 'set a special board exam just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek Girlfriend Board Exam banaya hai 📝💖👇',
+      english: 'I set a Girlfriend Board Exam just for you 📝💖👇',
+    },
+    presets: {
+      hinglish: ['Answer every question carefully — Hug Tokens & dares await!'],
+      english: ['Answer every question carefully — Hug Tokens & dares await!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

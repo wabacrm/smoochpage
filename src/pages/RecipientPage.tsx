@@ -45,7 +45,7 @@ interface RecipientPageProps {
 
 const VALID_TEMPLATE_KEYS = new Set<string>([
   'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam',
 ]);
 
 /**
@@ -218,6 +218,7 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
       case 'dinner':
         return <DinnerGame {...props} />;
       case 'starlight':
+      case 'boardexam':
         return <BdayGame {...props} />;
     }
   };
@@ -252,8 +253,41 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
     );
   }
 
-  const registeredTemplate = !serverPayload?.locked && payload.starlight ? getRegisteredTemplate(payload.k) : null;
+  const registeredTemplate =
+    !serverPayload?.locked && (payload.starlight || payload.boardexam) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'boardexam' && payload.boardexam) {
+      const be = payload.boardexam;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              examTitle: be.examTitle,
+              examYear: be.examYear,
+              introNote: be.introNote,
+              musicTrack: be.musicTrack,
+              stickers: be.stickers,
+              questions: be.questions,
+              certificateTitle: be.certificateTitle,
+              passMessage: be.passMessage,
+              hugTokenReward: be.hugTokenReward,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s ${be.examTitle}`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     const sl = payload.starlight;
     return (
       <Suspense fallback={<PageSkeleton />}>

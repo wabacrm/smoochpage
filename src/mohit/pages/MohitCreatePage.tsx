@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { Suspense, useRef, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
@@ -21,6 +21,7 @@ import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { PackageCreate } from '../../templates/packages/PackageCreate';
+import { getRegisteredTemplate } from '../../templates/registry';
 import { getTemplateByKey } from '../../data/templates';
 import type {
   CardPayload,
@@ -290,6 +291,19 @@ export const MohitCreatePage: React.FC = () => {
 
   if (product.pkg) {
     return <PackageCreate product={product} />;
+  }
+
+  const registeredTemplate = getRegisteredTemplate(product.templateKey);
+  if (registeredTemplate) {
+    return (
+      <Suspense fallback={<PageSkeleton variant="create" />}>
+        <registeredTemplate.BuilderComponent
+          manifest={registeredTemplate.manifest}
+          productSlug={product.slug}
+          priceInr={product.price}
+        />
+      </Suspense>
+    );
   }
 
   return (
