@@ -9,6 +9,7 @@ import { MIDNIGHTBDAY_MANIFEST } from './midnightbday/manifest';
 import { BDAYCOUNTDOWN_MANIFEST } from './bdaycountdown/manifest';
 import { MISSIONMANANA_MANIFEST } from './missionmanana/manifest';
 import { BESTIEWORLD_MANIFEST } from './bestieworld/manifest';
+import { DILSEFM_MANIFEST } from './dilsefm/manifest';
 
 const REGISTRY = new Map<string, TemplateRegistryEntry>();
 
@@ -155,6 +156,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./bestieworld/BestieWorldExperience').then((m) => ({
       default: m.BestieWorldExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: DILSEFM_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./dilsefm/DilSeFmBuilder').then((m) => ({ default: m.DilSeFmBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./dilsefm/DilSeFmExperience').then((m) => ({
+      default: m.DilSeFmExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

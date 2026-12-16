@@ -17,7 +17,8 @@ export type TemplateKey =
   | 'midnightbday'
   | 'bdaycountdown'
   | 'missionmanana'
-  | 'bestieworld';
+  | 'bestieworld'
+  | 'dilsefm';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -227,6 +228,14 @@ export interface CardPayload {
     jarNotes: string[];
     closingMessage: string;
     musicTrack: 'sunny-ukulele' | 'warm-piano' | 'silent';
+  };
+  /** TPL-020 Dil Se FM Dedication structured payload */
+  dilsefm?: {
+    rjName: string;
+    theme: 'pastel' | 'midnight' | 'mint';
+    stations: { freq: string; label: string; dedication: string }[];
+    secretMessage: string;
+    musicTrack: 'lofi-radio' | 'warm-acoustic' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

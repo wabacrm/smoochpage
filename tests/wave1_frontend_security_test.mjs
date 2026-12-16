@@ -476,8 +476,9 @@ test('FE-015: catalog pricing matches approved 4 free / 7 paid model and product
     bdaycountdown: 49,
     missionmanana: 49,
     bestieworld: 49,
+    dilsefm: 49,
   };
-  assert.equal(MOHIT_PRODUCTS.length, 19);
+  assert.equal(MOHIT_PRODUCTS.length, 20);
   for (const p of MOHIT_PRODUCTS) {
     assert.equal(p.price, expected[p.templateKey], `Unexpected price for ${p.templateKey}`);
   }

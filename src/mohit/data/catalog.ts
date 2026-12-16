@@ -658,6 +658,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'dil-se-fm-dedication',
+    templateKey: 'dilsefm',
+    title: 'Dil Se FM Dedication',
+    category: 'romance',
+    categoryLabel: 'Mini Gift · Radio Show',
+    tagline:
+      'Tactile retro FM radio dial tuner playing custom RJ dedications across 4 stations and unlocking Secret Station 143.0 FM.',
+    price: 49,
+    mrp: 499,
+    discountPct: 90,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Retro Radio',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #F3E8FF 0%, #FDA4AF 100%)',
+    accent: '#E11D48',
+    emoji: '📻',
+    bestFor: ['Partner', 'Crush', 'Long Distance', 'Mini Surprise'],
+    highlights: [
+      'Interactive FM frequency slider & 4 quick-tune station buttons',
+      'Retro digital radio display screen with custom RJ dedications',
+      'Unlocks Secret Station 143.0 FM after tuning all 4 frequencies',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

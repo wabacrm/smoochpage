@@ -1,0 +1,92 @@
+.fm-root {
+  min-height: 100dvh;
+  width: 100%;
+  box-sizing: border-box;
+  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.fm-stage {
+  min-height: 100dvh;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 24px 16px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+.fm-stage.is-preview {
+  min-height: 100%;
+  padding: 18px 14px 28px;
+}
+
+.fm-tuner-box {
+  width: 100%;
+  background: #fffcf2;
+  color: #302a2c;
+  border-radius: 20px;
+  padding: 16px;
+  border: 1.5px solid #f5e6d3;
+  box-shadow: 0 14px 32px rgba(48, 42, 44, 0.08);
+  box-sizing: border-box;
+  margin-bottom: 14px;
+}
+
+.fm-freq-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #f1d5db;
+  background: #ffffff;
+  color: #9f1239;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fm-freq-pill.is-active {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+.fm-freq-pill.is-tuned:not(.is-active) {
+  background: #fdf2f8;
+  border-color: #f472b6;
+}
+
+.fm-screen {
+  width: 100%;
+  min-height: 112px;
+  background: #1c132b;
+  color: #f8fafc;
+  border-radius: 16px;
+  padding: 16px;
+  box-sizing: border-box;
+  text-align: left;
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.fm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 20px;
+  border-radius: 999px;
+  border: none;
+  background: #e11d48;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.fm-btn.is-ghost {
+  background: rgba(255, 255, 255, 0.9);
+  color: #1e1b4b;
+  border: 1px solid #e2e8f0;
+}

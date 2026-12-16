@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -858,6 +858,50 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'quiz' => $safeQuiz,
             'jarNotes' => $safeJar,
             'closingMessage' => $closingMessage,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'dilsefm') {
+        $rawFm = is_array($data['dilsefm'] ?? null) ? $data['dilsefm'] : [];
+        $allowedThemes = ['pastel', 'midnight', 'mint'];
+        $fmTheme = (string)($rawFm['theme'] ?? 'pastel');
+        if (!in_array($fmTheme, $allowedThemes, true)) {
+            $fmTheme = 'pastel';
+        }
+        $rjName = sanitizeStringInput($rawFm['rjName'] ?? 'RJ Aarav', 50);
+        $rawStations = is_array($rawFm['stations'] ?? null) ? $rawFm['stations'] : [];
+        $safeStations = [];
+        foreach (array_slice($rawStations, 0, 6) as $st) {
+            if (!is_array($st)) continue;
+            $freq = sanitizeStringInput($st['freq'] ?? '', 12);
+            $label = sanitizeStringInput($st['label'] ?? '', 60);
+            $ded = sanitizeStringInput($st['dedication'] ?? '', 260);
+            if ($freq === '' || $ded === '') continue;
+            $safeStations[] = [
+                'freq' => $freq,
+                'label' => $label !== '' ? $label : $freq,
+                'dedication' => $ded,
+            ];
+        }
+        if (count($safeStations) < 3) {
+            $onError(400, 'Dil Se FM requires at least 3 radio stations', 'invalid_dilsefm_stations');
+        }
+        $secretMessage = sanitizeStringInput($rawFm['secretMessage'] ?? '143.0 FM!', 600);
+        if (mb_strlen($secretMessage, 'UTF-8') < 5) {
+            $onError(400, 'Secret station message must be at least 5 characters', 'invalid_dilsefm_secret');
+        }
+        $allowedTracks = ['lofi-radio', 'warm-acoustic', 'silent'];
+        $musicTrack = (string)($rawFm['musicTrack'] ?? 'lofi-radio');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'lofi-radio';
+        }
+        $clean['m'] = mb_substr($secretMessage, 0, 400, 'UTF-8');
+        $clean['dilsefm'] = [
+            'rjName' => $rjName,
+            'theme' => $fmTheme,
+            'stations' => $safeStations,
+            'secretMessage' => $secretMessage,
             'musicTrack' => $musicTrack,
         ];
     }

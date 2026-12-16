@@ -672,6 +672,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Play the Bestie Quiz and pull notes from the Thank-You Jar!'],
     },
   },
+  {
+    key: 'dilsefm',
+    category: 'romance',
+    accent: '#E11D48',
+    badge: '📻',
+    title: {
+      hinglish: 'Dil Se FM Dedication',
+      english: 'Dil Se FM Dedication',
+    },
+    subtitle: {
+      hinglish: 'FM radio tuner with 4 stations & secret 143.0 FM',
+      english: 'FM radio tuner with 4 stations & secret 143.0 FM',
+    },
+    envelopeTitle: {
+      hinglish: 'Dil Se FM Live Broadcast 📻💖',
+      english: 'Dil Se FM Live Broadcast 📻💖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare naam ek special FM radio show dedicate kiya hai.',
+      english: 'dedicated a retro FM radio broadcast just for you.',
+    },
+    waIntro: {
+      hinglish: 'Dil Se FM pe aaj sirf tumhara show chal raha hai 📻💖👇',
+      english: 'Tune into Dil Se FM — I recorded 4 stations just for you 📻💖👇',
+    },
+    presets: {
+      hinglish: ['Charon stations tune karo aur 143.0 FM unlock karo!'],
+      english: ['Tune all 4 stations to unlock Secret Station 143.0 FM!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

@@ -10,6 +10,7 @@ import { MIDNIGHTBDAY_DEFAULT_DATA } from '../../templates/midnightbday/manifest
 import { BDAYCOUNTDOWN_DEFAULT_DATA } from '../../templates/bdaycountdown/manifest';
 import { MISSIONMANANA_DEFAULT_DATA } from '../../templates/missionmanana/manifest';
 import { BESTIEWORLD_DEFAULT_DATA } from '../../templates/bestieworld/manifest';
+import { DILSEFM_DEFAULT_DATA } from '../../templates/dilsefm/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -34,6 +35,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   bdaycountdown: BDAYCOUNTDOWN_DEFAULT_DATA as unknown as Record<string, unknown>,
   missionmanana: MISSIONMANANA_DEFAULT_DATA as unknown as Record<string, unknown>,
   bestieworld: BESTIEWORLD_DEFAULT_DATA as unknown as Record<string, unknown>,
+  dilsefm: DILSEFM_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {
