@@ -803,6 +803,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'you-are-my-favourite-song',
+    templateKey: 'oursong',
+    title: 'You Are My Favourite Song',
+    category: 'romance',
+    categoryLabel: 'Story Reel · Vinyl',
+    tagline:
+      'Spinning vinyl record, now-playing progress bar & multi-photo story reel dedicated to your favourite person.',
+    price: 49,
+    mrp: 149,
+    discountPct: 67,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Story Reel',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #3B0734 0%, #BE185D 100%)',
+    accent: '#FB7185',
+    emoji: '💿',
+    bestFor: ['Partner', 'Crush', 'Anniversary', 'Music Lovers'],
+    highlights: [
+      'Spinning vinyl record with your photo as the center label',
+      'Now-playing progress bar with Play, Pause, Prev & Next controls',
+      '3 dark vinyl moods (Velvet Plum, Midnight Vinyl & Crimson Rose)',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

@@ -822,6 +822,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Tap to open the envelope and flip through every custom page!'],
     },
   },
+  {
+    key: 'oursong',
+    category: 'romance',
+    accent: '#FB7185',
+    badge: '💿',
+    title: {
+      hinglish: 'You Are My Favourite Song',
+      english: 'You Are My Favourite Song',
+    },
+    subtitle: {
+      hinglish: 'Spinning vinyl record & photo story reel',
+      english: 'Spinning vinyl record & photo story reel',
+    },
+    envelopeTitle: {
+      hinglish: 'You Are My Favourite Song 💿💖',
+      english: 'You Are My Favourite Song 💿💖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhari photos ke saath ek spinning vinyl story banayi hai.',
+      english: 'turned your memories into a spinning vinyl story reel.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek spinning vinyl story reel banayi hai 💿💖👇',
+      english: 'I made a spinning vinyl story reel for you 💿💖👇',
+    },
+    presets: {
+      hinglish: ['Play dabao aur har memory frame dekho!'],
+      english: ['Hit play on the vinyl and watch every memory frame!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {

@@ -22,7 +22,8 @@ export type TemplateKey =
   | 'littleworld'
   | 'ourlittleworld'
   | 'supposedtobehere'
-  | 'makeyourown';
+  | 'makeyourown'
+  | 'oursong';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -292,6 +293,14 @@ export interface CardPayload {
       photoUrl?: string;
     }[];
     musicTrack: 'soft-piano' | 'warm-acoustic' | 'silent';
+  };
+  /** TPL-013 You Are My Favourite Song structured payload */
+  oursong?: {
+    songTitle: string;
+    theme: 'plum' | 'midnight' | 'rose';
+    frames: { id: string; caption: string; photoUrl: string }[];
+    dedicationNote: string;
+    musicTrack: 'warm-vinyl' | 'soft-piano' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

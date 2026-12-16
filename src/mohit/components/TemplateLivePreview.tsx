@@ -15,6 +15,7 @@ import { LITTLEWORLD_DEFAULT_DATA } from '../../templates/littleworld/manifest';
 import { OURLITTLEWORLD_DEFAULT_DATA } from '../../templates/ourlittleworld/manifest';
 import { SUPPOSEDTOBEHERE_DEFAULT_DATA } from '../../templates/supposedtobehere/manifest';
 import { MAKEYOUROWN_DEFAULT_DATA } from '../../templates/makeyourown/manifest';
+import { OURSONG_DEFAULT_DATA } from '../../templates/oursong/manifest';
 
 const CLASSIC_IFRAME_KEYS = new Set([
   'sorry',
@@ -44,6 +45,7 @@ const REGISTERED_DEMO_DATA: Record<string, Record<string, unknown>> = {
   ourlittleworld: OURLITTLEWORLD_DEFAULT_DATA as unknown as Record<string, unknown>,
   supposedtobehere: SUPPOSEDTOBEHERE_DEFAULT_DATA as unknown as Record<string, unknown>,
   makeyourown: MAKEYOUROWN_DEFAULT_DATA as unknown as Record<string, unknown>,
+  oursong: OURSONG_DEFAULT_DATA as unknown as Record<string, unknown>,
 };
 
 interface TemplateLivePreviewProps {

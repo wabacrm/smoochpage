@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1130,6 +1130,51 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'theme' => $mTheme,
             'coverPrompt' => $coverPrompt,
             'pages' => $safePages,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'oursong') {
+        $rawOs = is_array($data['oursong'] ?? null) ? $data['oursong'] : [];
+        $allowedThemes = ['plum', 'midnight', 'rose'];
+        $osTheme = (string)($rawOs['theme'] ?? 'plum');
+        if (!in_array($osTheme, $allowedThemes, true)) $osTheme = 'plum';
+        $songTitle = sanitizeStringInput($rawOs['songTitle'] ?? 'You Are My Favourite Song', 80);
+        $rawFrames = is_array($rawOs['frames'] ?? null) ? $rawOs['frames'] : [];
+        $safeFrames = [];
+        foreach (array_slice($rawFrames, 0, 8) as $idx => $fr) {
+            if (!is_array($fr)) continue;
+            $cap = sanitizeStringInput($fr['caption'] ?? '', 80);
+            $pUrl = trim((string)($fr['photoUrl'] ?? ''));
+            if ($pUrl !== '') {
+                $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $pUrl) === 1;
+                $isSvgData = str_starts_with($pUrl, 'data:image/svg+xml');
+                if (!$isServerMedia && !$isSvgData && !isSafeImageDataUrl($pUrl)) {
+                    $onError(400, 'Invalid Our Song photo URL', 'invalid_oursong_photo');
+                }
+            }
+            $safeFrames[] = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($fr['id'] ?? ('f_' . ($idx + 1)))),
+                'caption' => $cap !== '' ? $cap : ('Frame #' . ($idx + 1)),
+                'photoUrl' => $pUrl,
+            ];
+        }
+        if (count($safeFrames) < 2) {
+            $onError(400, 'Our Song requires at least 2 frames', 'invalid_oursong_frames');
+        }
+        $dedicationNote = sanitizeStringInput($rawOs['dedicationNote'] ?? 'My favourite melody.', 500);
+        if (mb_strlen($dedicationNote, 'UTF-8') < 5) {
+            $onError(400, 'Dedication note must be at least 5 characters', 'invalid_oursong_dedication');
+        }
+        $allowedTracks = ['warm-vinyl', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawOs['musicTrack'] ?? 'warm-vinyl');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'warm-vinyl';
+        $clean['m'] = mb_substr($dedicationNote, 0, 400, 'UTF-8');
+        $clean['oursong'] = [
+            'songTitle' => $songTitle,
+            'theme' => $osTheme,
+            'frames' => $safeFrames,
+            'dedicationNote' => $dedicationNote,
             'musicTrack' => $musicTrack,
         ];
     }
