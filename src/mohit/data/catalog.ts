@@ -687,6 +687,35 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     ],
     reviews: [],
   },
+  {
+    slug: 'little-world',
+    templateKey: 'littleworld',
+    title: 'Little World',
+    category: 'romance',
+    categoryLabel: 'Love · Desktop OS',
+    tagline:
+      'Cute romantic Desktop OS with clickable windows for memories, love letter, our song player, surprise gift box, and secret note.',
+    price: 99,
+    mrp: 699,
+    discountPct: 86,
+    isPro: true,
+    comingSoon: false,
+    rating: 0,
+    reviewCount: 0,
+    likes: 0,
+    badge: 'New · Desktop OS',
+    isDarkSpecial: false,
+    gradient: 'linear-gradient(135deg, #FFE4EB 0%, #FDE68A 100%)',
+    accent: '#9F1239',
+    emoji: '🖥️',
+    bestFor: ['Partner', 'Anniversary', 'Valentine', 'Long Distance'],
+    highlights: [
+      'Browser-window "Do you wanna see it?" YES/NO gate',
+      '5 interactive Desktop OS windows (memories, letter, song, gift, secret)',
+      '3 soft OS palettes (Blush OS, Lavender OS & Ocean OS)',
+    ],
+    reviews: [],
+  },
 ];
 
 export type CatalogSource = 'live' | 'fallback';

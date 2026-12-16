@@ -258,6 +258,41 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   const registeredTemplate =
     !serverPayload?.locked && (payload.starlight || payload.boardexam || payload.openwhen || payload.photopuzzle) ? getRegisteredTemplate(payload.k) : null;
   if (registeredTemplate) {
+    if (payload.k === 'littleworld' && payload.littleworld) {
+      const lw = payload.littleworld;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: lw.theme,
+              tagline: lw.tagline,
+              memories: lw.memories,
+              letterTitle: lw.letterTitle,
+              letterBody: lw.letterBody,
+              songTitle: lw.songTitle,
+              songArtist: lw.songArtist,
+              songNote: lw.songNote,
+              giftSurprise: lw.giftSurprise,
+              secretHint: lw.secretHint,
+              secretMessage: lw.secretMessage,
+              musicTrack: lw.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `${payload.t}'s Little World`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'dilsefm' && payload.dilsefm) {
       const fm = payload.dilsefm;
       return (

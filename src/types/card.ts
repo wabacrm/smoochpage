@@ -18,7 +18,8 @@ export type TemplateKey =
   | 'bdaycountdown'
   | 'missionmanana'
   | 'bestieworld'
-  | 'dilsefm';
+  | 'dilsefm'
+  | 'littleworld';
 
 export type SenderPersona = 'b' | 'g';
 
@@ -236,6 +237,21 @@ export interface CardPayload {
     stations: { freq: string; label: string; dedication: string }[];
     secretMessage: string;
     musicTrack: 'lofi-radio' | 'warm-acoustic' | 'silent';
+  };
+  /** TPL-006 Little World structured payload */
+  littleworld?: {
+    theme: 'original' | 'lavender' | 'ocean';
+    tagline: string;
+    memories: { id: string; caption: string; photoUrl: string }[];
+    letterTitle: string;
+    letterBody: string;
+    songTitle: string;
+    songArtist: string;
+    songNote: string;
+    giftSurprise: string;
+    secretHint: string;
+    secretMessage: string;
+    musicTrack: 'soft-piano' | 'warm-acoustic' | 'silent';
   };
   /** Creator account email for DB sync */
   ue?: string;

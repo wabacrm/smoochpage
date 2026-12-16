@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -901,6 +901,69 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'rjName' => $rjName,
             'theme' => $fmTheme,
             'stations' => $safeStations,
+            'secretMessage' => $secretMessage,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'littleworld') {
+        $rawLw = is_array($data['littleworld'] ?? null) ? $data['littleworld'] : [];
+        $allowedThemes = ['original', 'lavender', 'ocean'];
+        $lwTheme = (string)($rawLw['theme'] ?? 'original');
+        if (!in_array($lwTheme, $allowedThemes, true)) {
+            $lwTheme = 'original';
+        }
+        $tagline = sanitizeStringInput($rawLw['tagline'] ?? 'for-you.our-little.world', 80);
+        $rawMemories = is_array($rawLw['memories'] ?? null) ? $rawLw['memories'] : [];
+        $safeMemories = [];
+        foreach (array_slice($rawMemories, 0, 8) as $idx => $mem) {
+            if (!is_array($mem)) continue;
+            $cap = sanitizeStringInput($mem['caption'] ?? '', 80);
+            $pUrl = trim((string)($mem['photoUrl'] ?? ''));
+            if ($pUrl !== '') {
+                $isServerMedia = preg_match('/^\/uploads\/media\/[a-f0-9]{16}\/med_[a-f0-9]{16}\.(webp|jpg|png)$/', $pUrl) === 1;
+                $isSvgData = str_starts_with($pUrl, 'data:image/svg+xml');
+                if (!$isServerMedia && !$isSvgData && !isSafeImageDataUrl($pUrl)) {
+                    $onError(400, 'Invalid Little World photo URL', 'invalid_littleworld_photo');
+                }
+            }
+            $safeMemories[] = [
+                'id' => preg_replace('/[^a-zA-Z0-9_-]/', '', (string)($mem['id'] ?? ('lw_' . ($idx + 1)))),
+                'caption' => $cap !== '' ? $cap : ('Memory #' . ($idx + 1)),
+                'photoUrl' => $pUrl,
+            ];
+        }
+        $letterTitle = sanitizeStringInput($rawLw['letterTitle'] ?? 'A little letter for you', 80);
+        $letterBody = sanitizeStringInput($rawLw['letterBody'] ?? 'You are my favorite corner of the world.', 1000);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'Letter body must be at least 5 characters', 'invalid_littleworld_letter');
+        }
+        $songTitle = sanitizeStringInput($rawLw['songTitle'] ?? 'Our Midnight Song', 60);
+        $songArtist = sanitizeStringInput($rawLw['songArtist'] ?? 'Our Mix', 60);
+        $songNote = sanitizeStringInput($rawLw['songNote'] ?? 'Reminds me of us.', 180);
+        $giftSurprise = sanitizeStringInput($rawLw['giftSurprise'] ?? '1x Weekend Date', 180);
+        $secretHint = sanitizeStringInput($rawLw['secretHint'] ?? 'Tap to unlock', 80);
+        $secretMessage = sanitizeStringInput($rawLw['secretMessage'] ?? 'Always you.', 500);
+        if (mb_strlen($secretMessage, 'UTF-8') < 5) {
+            $onError(400, 'Secret message must be at least 5 characters', 'invalid_littleworld_secret');
+        }
+        $allowedTracks = ['soft-piano', 'warm-acoustic', 'silent'];
+        $musicTrack = (string)($rawLw['musicTrack'] ?? 'soft-piano');
+        if (!in_array($musicTrack, $allowedTracks, true)) {
+            $musicTrack = 'soft-piano';
+        }
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['littleworld'] = [
+            'theme' => $lwTheme,
+            'tagline' => $tagline,
+            'memories' => $safeMemories,
+            'letterTitle' => $letterTitle,
+            'letterBody' => $letterBody,
+            'songTitle' => $songTitle,
+            'songArtist' => $songArtist,
+            'songNote' => $songNote,
+            'giftSurprise' => $giftSurprise,
+            'secretHint' => $secretHint,
             'secretMessage' => $secretMessage,
             'musicTrack' => $musicTrack,
         ];

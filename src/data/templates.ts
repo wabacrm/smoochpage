@@ -702,6 +702,36 @@ export const TEMPLATES: TemplateConfig[] = [
       english: ['Tune all 4 stations to unlock Secret Station 143.0 FM!'],
     },
   },
+  {
+    key: 'littleworld',
+    category: 'romance',
+    accent: '#9F1239',
+    badge: '🖥️',
+    title: {
+      hinglish: 'Little World',
+      english: 'Little World',
+    },
+    subtitle: {
+      hinglish: 'Desktop OS with memories, letter, song & secret',
+      english: 'Desktop OS with memories, letter, song & secret',
+    },
+    envelopeTitle: {
+      hinglish: 'Our Little World 🖥️💖',
+      english: 'Our Little World 🖥️💖',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek cute Desktop OS world banaya hai.',
+      english: 'crafted a tiny romantic Desktop OS just for you.',
+    },
+    waIntro: {
+      hinglish: 'Tumhare liye ek Little World banaya hai — YES pe click karo 🖥️💖👇',
+      english: 'I made a Little World just for you — click YES to open 🖥️💖👇',
+    },
+    presets: {
+      hinglish: ['Memories folder, letter aur secret window kholke dekho!'],
+      english: ['Explore our memories folder, letter, song player & secret window!'],
+    },
+  },
 ];
 
 export interface ThemeTokens {
