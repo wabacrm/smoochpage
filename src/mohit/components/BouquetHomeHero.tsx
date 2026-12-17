@@ -32,7 +32,7 @@ export function BouquetHomeHero() {
       <div className="bqh-visual" aria-hidden="true">
         <div className="bqh-ring" />
         <div className="bqh-disc" />
-        <img className="bqh-img" src="/bouquet/hero-bouquet.webp" alt="" width={780} height={783} loading="eager" decoding="async" />
+        <img className="bqh-img" src="/img/bouquet-hero.webp" alt="" width={780} height={783} loading="eager" decoding="async" />
         <div className="bqh-tag">
           <span>Bloomora</span>
           <strong>For you ♡</strong>
