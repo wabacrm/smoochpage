@@ -136,9 +136,9 @@ export const BouquetLandingPage: React.FC = () => {
         </section>
 
         <section className="bq-land-faq" aria-labelledby="bq-land-faq-title">
-          <h2 id="bq-land-faq-title" className="bq-land-h2">About Bloomora</h2>
+          <h2 id="bq-land-faq-title" className="bq-land-h2">About the 3D Bouquet Studio</h2>
           <p className="bq-land-about">
-            Bloomora is the 3D bouquet studio by DilSeCraft. You build a bouquet flower by flower, choose the wrap, the handle and
+            The 3D Bouquet Studio is part of SmoochPage. You build a bouquet flower by flower, choose the wrap, the handle and
             the ribbon, add extras and a dedication card, and hide secret messages inside single flowers. Building is free.
           </p>
           <div className="bq-land-faqlist">

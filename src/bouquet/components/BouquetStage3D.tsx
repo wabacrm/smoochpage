@@ -622,7 +622,7 @@ export const BouquetStage3D: React.FC<BouquetStage3DProps> = ({
             shadows
             dpr={isMobile ? [1, 1.5] : [1, 2]}
             camera={{ position: [0, 1.35, 4.35], fov: 38 }}
-            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+            gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
           >
             <BouquetSceneContent
               config={config}

@@ -15,7 +15,7 @@ export function BouquetHomeHero() {
           Send them a bouquet <span className="bqh-hl">that never wilts</span>
         </h2>
         <p className="bqh-lede">
-          Bloomora is our 3D flower studio. Pick every flower, the wrap and the ribbon, hide secret notes inside the petals,
+          The SmoochPage 3D Bouquet Studio lets you build flowers that never wilt. Pick every flower, the wrap and the ribbon, hide secret notes inside the petals,
           and send it as a link. They open it, watch it bloom in 3D and tap the flowers to find your words.
         </p>
         <ul className="bqh-chips" aria-label="Highlights">
@@ -34,7 +34,7 @@ export function BouquetHomeHero() {
         <div className="bqh-disc" />
         <img className="bqh-img" src="/img/bouquet-hero.webp" alt="" width={780} height={783} loading="eager" decoding="async" />
         <div className="bqh-tag">
-          <span>Bloomora</span>
+          <span>SmoochPage</span>
           <strong>For you ♡</strong>
         </div>
       </div>

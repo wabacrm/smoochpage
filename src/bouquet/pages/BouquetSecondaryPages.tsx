@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, Copy, Lock, RotateCw, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Check, Copy, Download, Lock, RotateCw, Share2, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { bouquetCheckoutPath, bouquetRecipientPath, ROUTES } from '../../routes';
@@ -642,6 +642,10 @@ export const BouquetRecipientPage: React.FC = () => {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('top');
   const [selectedFlower, setSelectedFlower] = useState<FlowerInstance | null>(null);
   const [muted, setMuted] = useState(false);
+  const [spinning, setSpinning] = useState(true);
+  const [replayKey, setReplayKey] = useState(0);
+  const [foundNotes, setFoundNotes] = useState<Set<string>>(() => new Set());
+  const [toast, setToast] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const loadRecipient = useCallback(
@@ -792,18 +796,114 @@ export const BouquetRecipientPage: React.FC = () => {
     );
   }
 
+  const noteFlowers = cfg.flowers.filter((f) => f.secretMessage && f.secretMessage.trim() !== '');
+  const foundCount = noteFlowers.filter((f) => foundNotes.has(f.instanceId)).length;
+  const varietyCounts = Object.entries(
+    cfg.flowers.reduce<Record<string, number>>((acc, f) => {
+      const name = getVarietyById(f.varietyId)?.name || f.varietyId;
+      acc[name] = (acc[name] || 0) + 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]);
+  const selectFlower = (f: FlowerInstance | null) => {
+    setSelectedFlower(f);
+    if (f && f.secretMessage) {
+      setFoundNotes((prev) => (prev.has(f.instanceId) ? prev : new Set(prev).add(f.instanceId)));
+    }
+  };
+  const showToast = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 2200);
+  };
+  const handleSave = () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.bq-rx-stage canvas');
+    if (!canvas) return;
+    try {
+      const a = document.createElement('a');
+      a.href = canvas.toDataURL('image/png');
+      a.download = `bouquet-for-${(cfg.messages.recipientName || 'you').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+      a.click();
+      showToast('Picture saved');
+    } catch {
+      showToast('Could not save the picture on this device');
+    }
+  };
+  const handleShare = async () => {
+    const url = window.location.href;
+    const nav = navigator as Navigator & { share?: (d: { title?: string; url?: string }) => Promise<void> };
+    try {
+      if (nav.share) {
+        await nav.share({ title: 'A 3D bouquet for you', url });
+      } else {
+        await navigator.clipboard.writeText(url);
+        showToast('Link copied');
+      }
+    } catch {
+      // share sheet dismissed
+    }
+  };
+  const toName = cfg.messages.recipientName?.trim();
+  const fromName = cfg.messages.senderName?.trim();
+
   return (
-    <div className="bq-root" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
+    <div className="bq-root bq-rx">
       {bouquetData.audio_url && <audio ref={audioRef} src={bouquetData.audio_url} loop muted={muted} />}
-      <header className="bq-landing-nav" style={{ width: '100%' }}>
-        <span style={{ fontWeight: 700, fontSize: 14 }}>
-          {cfg.messages.recipientName ? `For ${cfg.messages.recipientName}` : 'Your 3D Bouquet'}
-        </span>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+
+      <header className="bq-rx-top">
+        <span className="bq-rx-brand">SmoochPage · 3D Bouquet</span>
+        <Link to={ROUTES.bouquetCreate} className="bq-rx-make">
+          Make one back ♡
+        </Link>
+      </header>
+
+      <section className="bq-rx-hero" aria-label="Your 3D bouquet">
+        <div className="bq-rx-heading">
+          <p className="bq-rx-kicker">{fromName ? `From ${fromName}` : 'A bouquet, just for you'}</p>
+          <h1 className="bq-rx-title">{toName ? `For ${toName}` : 'For you'}</h1>
+        </div>
+
+        <div className="bq-rx-stage">
+          <BouquetStage3D
+            key={replayKey}
+            config={cfg}
+            cameraPreset={cameraPreset}
+            autoRotate={spinning}
+            selectedInstanceId={selectedFlower?.instanceId ?? null}
+            onSelectFlower={(f) => selectFlower(f)}
+          />
+
+          {selectedFlower && (
+            <div className="bq-rx-note" role="dialog" aria-label="Secret note">
+              <button type="button" className="bq-rx-note-close" onClick={() => setSelectedFlower(null)} aria-label="Close note">
+                ×
+              </button>
+              <span className="bq-rx-note-kicker">{getVarietyById(selectedFlower.varietyId)?.name || 'A bloom'}</span>
+              <p>{selectedFlower.secretMessage || 'Picked especially for this bouquet.'}</p>
+            </div>
+          )}
+        </div>
+
+        <div className="bq-rx-tools" role="toolbar" aria-label="Bouquet view options">
+          {(['front', 'angle', 'top'] as CameraPreset[]).map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={`bq-rx-tool${cameraPreset === p ? ' is-on' : ''}`}
+              onClick={() => setCameraPreset(p)}
+            >
+              {p === 'front' ? 'Front' : p === 'angle' ? 'Angle' : 'Top'}
+            </button>
+          ))}
+          <button type="button" className={`bq-rx-tool${spinning ? ' is-on' : ''}`} onClick={() => setSpinning((v) => !v)}>
+            <RotateCw size={14} /> {spinning ? 'Spinning' : 'Spin'}
+          </button>
+          <button type="button" className="bq-rx-tool" onClick={() => { setSelectedFlower(null); setReplayKey((k) => k + 1); }}>
+            <Sparkles size={14} /> Replay
+          </button>
           {bouquetData.audio_url && (
             <button
               type="button"
-              className="bq-hud-pill"
+              className="bq-rx-tool"
               onClick={() => {
                 setMuted((m) => !m);
                 if (audioRef.current && audioRef.current.paused) {
@@ -812,88 +912,88 @@ export const BouquetRecipientPage: React.FC = () => {
               }}
               aria-label={muted ? 'Unmute music' : 'Mute music'}
             >
-              {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+              {muted ? <VolumeX size={14} /> : <Volume2 size={14} />} {muted ? 'Music off' : 'Music on'}
             </button>
           )}
-          <Link to={ROUTES.bouquetCreate} className="bq-back-link">
-            Create Your Own Bouquet →
-          </Link>
+          <button type="button" className="bq-rx-tool" onClick={handleSave}>
+            <Download size={14} /> Save picture
+          </button>
+          <button type="button" className="bq-rx-tool" onClick={() => void handleShare()}>
+            <Share2 size={14} /> Share
+          </button>
         </div>
-      </header>
+        <p className="bq-rx-hint">Drag to turn the bouquet. Tap a glowing bloom to open its note.</p>
+      </section>
 
-      <main className="bq-preview-grid">
-        <div className="bq-preview-stage">
-          <BouquetStage3D
-            config={cfg}
-            cameraPreset={cameraPreset}
-            autoRotate
-            selectedInstanceId={selectedFlower?.instanceId ?? null}
-            onSelectFlower={(f) => setSelectedFlower(f)}
-          />
-          {selectedFlower && (
-            <div
-              style={{
-                position: 'absolute',
-                bottom: 14,
-                left: 14,
-                right: 14,
-                zIndex: 20,
-                background: 'rgba(255,255,255,0.96)',
-                padding: '10px 14px',
-                borderRadius: 14,
-                border: '1px solid rgba(29,34,59,0.12)',
-                fontSize: 13,
-              }}
-            >
-              <strong>{getVarietyById(selectedFlower.varietyId)?.name || selectedFlower.varietyId}:</strong>{' '}
-              {selectedFlower.secretMessage || 'Picked especially for this bouquet.'}
+      <section className="bq-rx-body">
+        <article
+          className="bq-rx-card"
+          style={{
+            background: stationery.bgHex,
+            borderColor: stationery.borderHex,
+            color: stationery.id === 'midnight-gold' ? '#FFFFFF' : 'var(--bq-ink)',
+          }}
+        >
+          <span className="bq-rx-card-kicker">Dedication card</span>
+          <h2>{toName ? `Dear ${toName},` : 'For you,'}</h2>
+          <p className="bq-rx-card-msg">{cfg.messages.dedication || 'Sent with love and gratitude.'}</p>
+          <p className="bq-rx-card-sign">{fromName ? `With love, ${fromName}` : 'With love'}</p>
+        </article>
+
+        <div className="bq-rx-side">
+          {noteFlowers.length > 0 && (
+            <div className="bq-rx-panel">
+              <div className="bq-rx-panel-head">
+                <h3>Secret notes</h3>
+                <span className="bq-rx-progress">
+                  {foundCount} of {noteFlowers.length} found
+                </span>
+              </div>
+              <div className="bq-rx-bar" aria-hidden="true">
+                <span style={{ width: `${(foundCount / noteFlowers.length) * 100}%` }} />
+              </div>
+              <p className="bq-rx-panel-sub">Some flowers hide a message. Find them in the bouquet, or open one here.</p>
+              <div className="bq-rx-chips">
+                {noteFlowers.map((f, i) => (
+                  <button
+                    key={f.instanceId}
+                    type="button"
+                    className={`bq-rx-chip${foundNotes.has(f.instanceId) ? ' is-found' : ''}`}
+                    onClick={() => selectFlower(f)}
+                  >
+                    {foundNotes.has(f.instanceId) ? '♥' : '✉'} Note {i + 1}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
-        </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div
-            style={{
-              background: stationery.bgHex,
-              border: `1.5px solid ${stationery.borderHex}`,
-              borderRadius: 20,
-              padding: 20,
-              color: stationery.id === 'midnight-gold' ? '#FFFFFF' : '#1D223B',
-            }}
-          >
-            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase', opacity: 0.7 }}>
-              Dedication Card
-            </div>
-            <h2 style={{ fontFamily: 'var(--bq-serif)', fontSize: 22, margin: '6px 0 8px' }}>
-              {cfg.messages.recipientName ? `For ${cfg.messages.recipientName}` : 'For You'}
-            </h2>
-            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 12px', whiteSpace: 'pre-wrap' }}>
-              {cfg.messages.dedication || 'Sent with love and gratitude.'}
-            </p>
-            <div style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>
-              {cfg.messages.senderName ? `— ${cfg.messages.senderName}` : '— With love'}
-            </div>
-          </div>
-
-          <div className="bq-section-block bq-notes-card" style={{ marginBottom: 0 }}>
-            <h4>Tap any bloom in 3D to read its secret note ({cfg.flowers.length} blooms)</h4>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
-              {cfg.flowers.map((f, i) => (
-                <li key={f.instanceId} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>#{i + 1} {getVarietyById(f.varietyId)?.name || f.varietyId}</span>
-                  <span style={{ color: '#64667A' }}>{f.secretMessage ? 'Has note' : 'Bloom'}</span>
+          <div className="bq-rx-panel">
+            <h3>What's in your bouquet</h3>
+            <ul className="bq-rx-list">
+              {varietyCounts.map(([name, n]) => (
+                <li key={name}>
+                  <span>{name}</span>
+                  <strong>× {n}</strong>
                 </li>
               ))}
               {cfg.addons.map((a) => (
-                <li key={a.addonId} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span>{getAddonById(a.addonId)?.name || a.addonId} × {a.quantity}</span>
-                  <span style={{ color: '#64667A' }}>Accent</span>
+                <li key={a.addonId}>
+                  <span>{getAddonById(a.addonId)?.name || a.addonId}</span>
+                  <strong>× {a.quantity}</strong>
                 </li>
               ))}
             </ul>
+            <p className="bq-rx-total">{cfg.flowers.length} flowers, picked one at a time.</p>
           </div>
+
+          <Link to={ROUTES.bouquetCreate} className="bq-rx-cta">
+            Send a bouquet back ♡
+          </Link>
         </div>
-      </main>
+      </section>
+
+      {toast && <div className="bq-rx-toast" role="status">{toast}</div>}
     </div>
   );
 };
