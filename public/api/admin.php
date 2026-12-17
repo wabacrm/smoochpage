@@ -20,9 +20,9 @@ $defaultSettings = [
     'bundle_price_inr' => 149,
     'lifetime_price_inr' => 299,
     'support_email' => 'support@smoochpage.store',
-    'meta_pixel_id' => '',
-    'ga4_id' => '',
-    'clarity_id' => '',
+    'meta_pixel_id' => '3110704965942632',
+    'ga4_id' => 'G-9557734GXX',
+    'clarity_id' => 'zugk1hohu0',
     'coupons' => [
         ['code' => 'LOVE20', 'type' => 'percent', 'value' => 20],
     ],
@@ -34,7 +34,13 @@ function loadSiteSettings(PDO $pdo, array $defaults): array {
         $raw = json_decode((string)$row['setting_value'], true);
         if (is_array($raw)) {
             unset($raw['admin_pin']);
-            return array_merge($defaults, $raw);
+            $merged = array_merge($defaults, $raw);
+            foreach (['meta_pixel_id', 'ga4_id', 'clarity_id'] as $k) {
+                if (trim((string)($merged[$k] ?? '')) === '' && !empty($defaults[$k])) {
+                    $merged[$k] = $defaults[$k];
+                }
+            }
+            return $merged;
         }
     }
     return $defaults;

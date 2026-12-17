@@ -33,8 +33,8 @@ capiAssert(
 // 2. Fallback to site_settings.meta_pixel_id when config meta_pixel_id is empty
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec('CREATE TABLE site_settings (key_name VARCHAR(64) PRIMARY KEY, value TEXT NOT NULL);');
-$pdo->prepare('INSERT INTO site_settings (key_name, value) VALUES (?, ?)')
+$pdo->exec('CREATE TABLE site_settings (setting_key VARCHAR(64) PRIMARY KEY, setting_value TEXT NOT NULL);');
+$pdo->prepare('INSERT INTO site_settings (setting_key, setting_value) VALUES (?, ?)')
     ->execute(['config', json_encode(['meta_pixel_id' => '3110704965942632'])]);
 
 $resolved = metaCapiResolveConfig($pdo, ['meta_capi_token' => 'EAAB_DUMMY_TOKEN']);

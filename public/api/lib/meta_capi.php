@@ -29,7 +29,7 @@ function metaCapiResolveConfig(?PDO $pdo = null, array $cfg = []): array {
 
     if ($pixelId === '' && $pdo instanceof PDO) {
         try {
-            $stmt = $pdo->prepare("SELECT value FROM site_settings WHERE key_name = 'config' LIMIT 1");
+            $stmt = $pdo->prepare("SELECT setting_value FROM site_settings WHERE setting_key = 'config' LIMIT 1");
             if ($stmt && $stmt->execute()) {
                 $raw = $stmt->fetchColumn();
                 $decoded = is_string($raw) ? json_decode($raw, true) : null;
