@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/meta_capi.php';
 
 requireHttpMethod(['POST']);
 
@@ -45,6 +46,21 @@ try {
 }
 
 $entitlements = getUserEntitlementSummary($pdo, $user['id']);
+
+if (empty($result['already_fulfilled'])) {
+    $ordStmt = $pdo->prepare('SELECT amount_paise, currency, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
+    $ordStmt->execute([$orderId]);
+    $ordRow = $ordStmt->fetch();
+    $amtInr = $ordRow ? ((int)($ordRow['amount_paise'] ?? 0)) / 100 : 0.0;
+    metaCapiSendPurchase($pdo, [
+        'order_id' => $orderId,
+        'value' => $amtInr,
+        'currency' => (string)($ordRow['currency'] ?? 'INR'),
+        'content_name' => (string)(($ordRow['template_slug'] ?? '') !== '' ? $ordRow['template_slug'] : ($result['plan'] ?? 'template')),
+        'email' => (string)($user['email'] ?? ''),
+        'user_id' => (string)($user['id'] ?? ''),
+    ], $cfg);
+}
 
 jsonSuccess([
     'verified' => true,

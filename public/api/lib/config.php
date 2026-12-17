@@ -62,6 +62,9 @@ function loadAppConfig(): array {
         'template_storage_dir' => (string)($fileConfig['template_storage_dir'] ?? getenv('TEMPLATE_STORAGE_DIR') ?: ''),
         'template_runtime_origin' => (string)($fileConfig['template_runtime_origin'] ?? getenv('TEMPLATE_RUNTIME_ORIGIN') ?: ''),
         'template_signing_secret' => (string)($fileConfig['template_signing_secret'] ?? getenv('TEMPLATE_SIGNING_SECRET') ?: ''),
+        'meta_pixel_id' => (string)($fileConfig['meta_pixel_id'] ?? getenv('META_PIXEL_ID') ?: ''),
+        'meta_capi_token' => (string)($fileConfig['meta_capi_token'] ?? getenv('META_CAPI_TOKEN') ?: ''),
+        'meta_capi_test_event_code' => (string)($fileConfig['meta_capi_test_event_code'] ?? getenv('META_CAPI_TEST_EVENT_CODE') ?: ''),
         // Local integration tests only: app_env 'test' may point PDO at a SQLite file. Ignored in every other environment.
         'db_dsn' => (string)($fileConfig['db_dsn'] ?? ''),
         'allowed_origins' => $fileConfig['allowed_origins'] ?? [

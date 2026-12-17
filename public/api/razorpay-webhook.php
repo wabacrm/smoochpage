@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/email_engine.php';
+require_once __DIR__ . '/lib/meta_capi.php';
 
 requireHttpMethod(['POST']);
 
@@ -125,6 +126,18 @@ try {
             try {
                 fulfillPaidOrder($pdo, $orderId, $paymentId, null, $paidAmount, $paidCurrency, null, $provStart, $provEnd);
                 $processedStatus = 'processed';
+                $ordStmt = $pdo->prepare('SELECT user_id, user_email, amount_paise, currency, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
+                $ordStmt->execute([$orderId]);
+                if ($ordRow = $ordStmt->fetch()) {
+                    metaCapiSendPurchase($pdo, [
+                        'order_id' => $orderId,
+                        'value' => ((int)($ordRow['amount_paise'] ?? ($paidAmount ?? 0))) / 100,
+                        'currency' => (string)($ordRow['currency'] ?? $paidCurrency),
+                        'content_name' => (string)(($ordRow['template_slug'] ?? '') !== '' ? $ordRow['template_slug'] : ($ordRow['plan'] ?? 'template')),
+                        'email' => (string)($ordRow['user_email'] ?? ''),
+                        'user_id' => (string)($ordRow['user_id'] ?? ''),
+                    ], $cfg);
+                }
             } catch (PaymentException $e) {
                 if ($e->errorCode === 'discount_reservation_invalid') {
                     // Captured payment conflicted with expired reservation: durable reconciliation row is persisted; initiate safe refund

@@ -55,6 +55,9 @@ jobs:
           TEMPLATE_IMPORT_ENABLED: ${{ vars.TEMPLATE_IMPORT_ENABLED }}
           TEMPLATE_RUNTIME_ORIGIN: ${{ vars.TEMPLATE_RUNTIME_ORIGIN }}
           TEMPLATE_SIGNING_SECRET: ${{ secrets.TEMPLATE_SIGNING_SECRET }}
+          META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+          META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+          META_CAPI_TEST_EVENT_CODE: ${{ secrets.META_CAPI_TEST_EVENT_CODE }}
         run: |
           php -r '
             $cfg = [
@@ -75,6 +78,9 @@ jobs:
               "template_import_enabled" => getenv("TEMPLATE_IMPORT_ENABLED") === "true",
               "template_runtime_origin" => getenv("TEMPLATE_RUNTIME_ORIGIN") ?: "",
               "template_signing_secret" => getenv("TEMPLATE_SIGNING_SECRET") ?: "",
+              "meta_pixel_id" => getenv("META_PIXEL_ID") ?: "",
+              "meta_capi_token" => getenv("META_CAPI_TOKEN") ?: "",
+              "meta_capi_test_event_code" => getenv("META_CAPI_TEST_EVENT_CODE") ?: "",
             ];
             file_put_contents("dist/api/config.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
           '
@@ -103,6 +109,9 @@ jobs:
       - name: Run automated production DB backup & Bouquet Studio migration
         env:
           TEMPLATE_SIGNING_SECRET: ${{ secrets.TEMPLATE_SIGNING_SECRET }}
+          META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
+          META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
+          META_CAPI_TEST_EVENT_CODE: ${{ secrets.META_CAPI_TEST_EVENT_CODE }}
         run: |
           TS=$(date +%s)
           BODY="{}"

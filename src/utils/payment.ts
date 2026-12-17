@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiRequest, ApiError } from '../lib/api';
 import { subscribeAuth } from '../lib/auth';
-import { trackEvent } from './analytics';
+import { trackConfirmedPurchase, trackEvent } from './analytics';
 
 export type PlanId = 'pro_card' | 'couple_bundle' | 'lifetime_vip' | 'template' | 'creator_starter' | 'creator_pro' | 'creator_premium';
 export type SubscriptionPlanId = 'creator_starter' | 'creator_pro' | 'creator_premium';
@@ -446,11 +446,11 @@ export async function startRazorpayCheckout({
             purchasedAt: Date.now(),
           };
 
-          trackEvent('Purchase', {
-            currency: 'INR',
+          void trackConfirmedPurchase({
+            transactionId: verifyData.order_id,
             value: (orderData.amount || 0) / 100,
-            transaction_id: verifyData.payment_id,
-            plan,
+            currency: 'INR',
+            contentName: templateSlug || plan,
           });
 
           checkoutInFlight = false;
