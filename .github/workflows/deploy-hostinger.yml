@@ -121,6 +121,19 @@ jobs:
           fi
           echo "$JSON_BODY" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (empty($d["ok"])) { exit(1); }'
 
+      - name: Reset FTP sync state (one-time, after removing stale /bouquet folder)
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          HOST="${FTP_SERVER#ftp://}"
+          HOST="${HOST#ftps://}"
+          HOST="${HOST%/}"
+          # Deletes only the deploy action's bookkeeping file so it re-uploads without trying to
+          # delete a stale /bouquet entry. Ignore failure if the file does not exist.
+          curl --silent --user "${FTP_USERNAME}:${FTP_PASSWORD}" "ftp://${HOST}/" -Q "DELE .ftp-deploy-sync-state.json" || true
+
       - name: Deploy dist/ to Hostinger via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
