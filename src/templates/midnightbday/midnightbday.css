@@ -1,227 +1,213 @@
-.mb-root {
-  min-height: 100dvh;
-  width: 100%;
-  box-sizing: border-box;
+.mbd-root {
   position: relative;
-  overflow-x: hidden;
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  transition: background-color 0.35s ease, color 0.35s ease;
-}
-
-.mb-stage {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 24px 16px 40px;
-  max-width: 540px;
-  margin: 0 auto;
-  box-sizing: border-box;
-  position: relative;
-  z-index: 2;
-}
-
-.mb-stage.is-preview {
   min-height: 100%;
-  padding: 18px 14px 28px;
-}
-
-.mb-card {
   width: 100%;
-  background: rgba(255, 255, 255, 0.96);
-  color: #1e1b4b;
-  border-radius: 22px;
-  padding: 22px 18px;
-  box-shadow: 0 22px 48px rgba(10, 8, 30, 0.35);
-  box-sizing: border-box;
-}
-
-.mb-root.is-light .mb-card {
-  border: 1px solid #f1e8dc;
-  box-shadow: 0 18px 40px rgba(30, 27, 75, 0.08);
-}
-
-.mb-clock-btn {
-  background: transparent;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  display: inline-flex;
+  max-width: 100%;
+  overflow-x: clip;
+  display: flex;
   flex-direction: column;
   align-items: center;
-  transition: transform 0.2s ease;
+  justify-content: space-between;
+  padding: 14px 14px 22px;
+  box-sizing: border-box;
+  font-family: system-ui, -apple-system, sans-serif;
+  transition: background 0.6s ease;
 }
 
-.mb-clock-btn:hover {
-  transform: scale(1.03);
+.mbd-intro-bg {
+  background: radial-gradient(circle at 50% 24%, #FFD6E0 0%, #FFF3EC 48%, #FFE5D9 100%);
+  color: #7A2342;
 }
 
-.mb-clock-btn.is-ringing {
-  animation: mb-ring 0.35s ease-in-out infinite;
+.mbd-night-bg {
+  background: radial-gradient(circle at 50% 20%, #3E1646 0%, #240D2B 52%, #130618 100%);
+  color: #FFF8F4;
 }
 
-@keyframes mb-ring {
-  0%, 100% { transform: rotate(0deg) scale(1.04); }
-  25% { transform: rotate(-4deg) scale(1.06); }
-  75% { transform: rotate(4deg) scale(1.06); }
-}
-
-.mb-time-pill {
-  display: inline-block;
-  margin-top: 12px;
-  padding: 8px 20px;
-  border-radius: 12px;
-  font-family: 'Courier New', monospace;
-  font-size: 22px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-}
-
-.mb-root.is-light .mb-time-pill {
-  background: #1e1b4b;
-  color: #fff;
-}
-
-.mb-btn {
-  display: inline-flex;
+.mbd-topbar {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 12px 20px;
+  z-index: 5;
+}
+
+.mbd-pill-btn {
   border-radius: 999px;
-  border: none;
-  background: #f43f5e;
-  color: #fff;
+  padding: 6px 12px;
+  font-size: 12px;
   font-weight: 700;
-  font-size: 14px;
   cursor: pointer;
-  transition: transform 0.15s ease, opacity 0.15s ease;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: inherit;
 }
 
-.mb-btn:hover {
-  transform: translateY(-1px);
-}
-
-.mb-btn.is-ghost {
-  background: #f1f5f9;
-  color: #1e1b4b;
-}
-
-.mb-balloon-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 16px 0;
-}
-
-.mb-balloon {
-  border: none;
-  border-radius: 50% 50% 48% 48%;
-  aspect-ratio: 0.85 / 1;
-  color: #fff;
-  font-weight: 800;
-  font-size: 13px;
-  cursor: pointer;
+.mbd-stage {
+  width: 100%;
+  max-width: 460px;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: inset -6px -10px 16px rgba(0, 0, 0, 0.18), 0 10px 20px rgba(0, 0, 0, 0.18);
-  transition: transform 0.2s ease, opacity 0.2s ease;
+  text-align: center;
+  padding: 12px 4px;
+  box-sizing: border-box;
+}
+
+.mbd-glow-heart {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 0 28px rgba(244, 63, 94, 0.55));
+  animation: mbdPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes mbdPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.mbd-bow-area {
   position: relative;
+  width: 240px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
 
-.mb-balloon:hover {
-  transform: translateY(-4px) scale(1.04);
+.mbd-coral-cta {
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FF5E62 0%, #FF9966 100%);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 12px 28px;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(255, 94, 98, 0.4);
 }
 
-.mb-balloon.is-popped {
-  background: #fdf2f8 !important;
-  color: #881337;
-  border-radius: 14px;
-  box-shadow: none;
-  border: 1px dashed #fbcfe8;
-  font-size: 11.5px;
-  line-height: 1.35;
-  padding: 8px;
-}
-
-.mb-polaroid-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
+.mbd-cake-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   margin: 14px 0;
 }
 
-@media (max-width: 440px) {
-  .mb-polaroid-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.mb-polaroid {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 7px 7px 10px;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.1);
-  cursor: pointer;
-  text-align: center;
-  transition: transform 0.2s ease;
-}
-
-.mb-polaroid:hover {
-  transform: translateY(-2px);
-}
-
-.mb-polaroid-img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #0f172a;
+.mbd-cake-tier {
+  width: 170px;
+  height: 76px;
+  border-radius: 14px 14px 6px 6px;
+  background: linear-gradient(180deg, #F9A8D4 0%, #F472B6 48%, #EC4899 100%);
   position: relative;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
 }
 
-.mb-polaroid-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: filter 0.65s ease, opacity 0.65s ease;
-}
-
-.mb-polaroid-img.is-undeveloped img {
-  filter: blur(14px) brightness(0.35);
-}
-
-.mb-wheel-wrap {
-  position: relative;
-  width: 240px;
-  height: 240px;
-  margin: 14px auto;
-}
-
-.mb-wheel-pointer {
+.mbd-cake-icing {
   position: absolute;
-  top: -10px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 11px solid transparent;
-  border-right: 11px solid transparent;
-  border-top: 20px solid #f43f5e;
-  z-index: 4;
+  top: 0;
+  left: -2px;
+  right: -2px;
+  height: 22px;
+  background: #FFF9F5;
+  border-radius: 14px 14px 18px 18px;
 }
 
-.mb-fireworks-canvas {
-  position: fixed;
-  inset: 0;
+.mbd-cake-plate {
+  width: 204px;
+  height: 10px;
+  border-radius: 999px;
+  background: #F8FAFC;
+  margin-top: 2px;
+}
+
+.mbd-balloons-grid {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+
+.mbd-balloon-btn {
+  position: relative;
+  width: 62px;
+  height: 78px;
+  border-radius: 50% 50% 46% 46%;
+  border: none;
+  cursor: pointer;
+  box-shadow: inset -8px -10px 18px rgba(0, 0, 0, 0.2), 0 10px 24px rgba(0, 0, 0, 0.28);
+  animation: mbdFloat 3s ease-in-out infinite;
+}
+
+@keyframes mbdFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-9px); }
+}
+
+.mbd-polaroid {
+  background: #FFFDF9;
+  padding: 12px 12px 22px;
+  border-radius: 6px;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.48);
+  transform: rotate(-1.5deg);
+  max-width: 270px;
   width: 100%;
-  height: 100%;
-  z-index: 1;
-  cursor: crosshair;
+  color: #2B102F;
+  margin: 12px 0 18px;
+}
+
+.mbd-polaroid img {
+  width: 100%;
+  height: 230px;
+  object-fit: cover;
+  border-radius: 3px;
+  display: block;
+}
+
+.mbd-letter-paper {
+  width: 100%;
+  max-width: 360px;
+  background: repeating-linear-gradient(
+    #FFF8EC 0px,
+    #FFF8EC 27px,
+    rgba(180, 120, 70, 0.16) 28px
+  );
+  color: #6B3B1E;
+  border-radius: 10px;
+  padding: 20px 18px 24px;
+  text-align: left;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+  font-family: 'Georgia', serif;
+  line-height: 28px;
+  font-size: 14px;
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.mbd-video-card {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  background: #000;
+}
+
+.mbd-cat-mascot {
+  width: 210px;
+  max-width: 68%;
+  height: auto;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.5));
+  animation: mbdFloat 2.8s ease-in-out infinite;
 }

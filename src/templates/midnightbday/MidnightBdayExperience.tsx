@@ -1,591 +1,536 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Cake, Flame, Gift, RotateCcw, Sparkles } from 'lucide-react';
-import type { TemplateExperienceProps } from '../types';
-import {
-  MIDNIGHTBDAY_DEFAULT_DATA,
-  MIDNIGHTBDAY_THEMES,
-  type MidnightBdayData,
-} from './manifest';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { sound } from '../../utils/sound';
+import type { TemplateManifest } from '../types';
+import { MIDNIGHTBDAY_DEFAULT_DATA, type MidnightBdayData } from './manifest';
 import './midnightbday.css';
 
-type Stage = 'alarm' | 'balloons' | 'cake' | 'memories' | 'wheel' | 'finale';
-
-const BALLOON_COLORS = ['#F43F5E', '#8B5CF6', '#EC4899', '#0EA5E9', '#F59E0B', '#10B981'];
-const WHEEL_COLORS = ['#F43F5E', '#6366F1', '#EC4899', '#10B981', '#F59E0B', '#0EA5E9'];
-
-interface FireworkParticle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  color: string;
+interface Props {
+  manifest: TemplateManifest;
+  data: Partial<MidnightBdayData>;
+  mode: 'preview' | 'published';
+  cardId?: string;
+  onShare?: () => void;
 }
 
-export const MidnightBdayExperience: React.FC<TemplateExperienceProps> = ({
-  data: rawData,
-  mode = 'preview',
-  onReplay,
-}) => {
-  const data = {
-    ...MIDNIGHTBDAY_DEFAULT_DATA,
-    ...(rawData as Partial<MidnightBdayData>),
-  };
+const BALLOON_COLORS = ['#F472B6', '#FACC15', '#A78BFA', '#34D399', '#FB7185'];
 
-  const themeObj = MIDNIGHTBDAY_THEMES[data.theme] ?? MIDNIGHTBDAY_THEMES.midnight;
-  const recipient = data.recipientName || 'Riya';
-  const sender = data.senderName || 'Aarav';
-  const wishes =
-    Array.isArray(data.wishes) && data.wishes.length >= 3
-      ? data.wishes
-      : MIDNIGHTBDAY_DEFAULT_DATA.wishes;
-  const memories =
-    Array.isArray(data.memories) && data.memories.length > 0
-      ? data.memories
-      : MIDNIGHTBDAY_DEFAULT_DATA.memories;
-  const prizes =
-    Array.isArray(data.prizes) && data.prizes.length >= 4
-      ? data.prizes
-      : MIDNIGHTBDAY_DEFAULT_DATA.prizes;
+export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare }) => {
+  const merged: MidnightBdayData = useMemo(
+    () => ({
+      ...MIDNIGHTBDAY_DEFAULT_DATA,
+      ...data,
+      wishes:
+        Array.isArray(data.wishes) && data.wishes.length > 0
+          ? data.wishes
+          : MIDNIGHTBDAY_DEFAULT_DATA.wishes,
+      memories:
+        Array.isArray(data.memories) && data.memories.length > 0
+          ? data.memories
+          : MIDNIGHTBDAY_DEFAULT_DATA.memories,
+    }),
+    [data]
+  );
 
-  const [stage, setStage] = useState<Stage>('alarm');
-  const [secondsLeft, setSecondsLeft] = useState<number>(3);
-  const [ringing, setRinging] = useState<boolean>(false);
+  // 0: Bow & Arrow, 1: Heart Tree, 2: Cake, 3: 5 Balloons, 4: Memory Polaroid, 5: Lined Letter, 6: Kittens Video, 7: Finale
+  const [scene, setScene] = useState(0);
+  const [pullDist, setPullDist] = useState(0);
+  const [arrowShot, setArrowShot] = useState(false);
+  const [candlesLit, setCandlesLit] = useState(true);
   const [popped, setPopped] = useState<number[]>([]);
-  const [candlesLit, setCandlesLit] = useState<boolean[]>([true, true, true]);
-  const [cakeBaked, setCakeBaked] = useState<boolean>(false);
-  const [developed, setDeveloped] = useState<number[]>([]);
-  const [wheelAngle, setWheelAngle] = useState<number>(0);
-  const [spinning, setSpinning] = useState<boolean>(false);
-  const [wonPrize, setWonPrize] = useState<string | null>(null);
-  const [burstCount, setBurstCount] = useState<number>(0);
-
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const particlesRef = useRef<FireworkParticle[]>([]);
-
-  const handleClockTap = () => {
-    if (ringing) return;
-    if (secondsLeft > 1) {
-      setSecondsLeft((s) => s - 1);
-      return;
-    }
-    setSecondsLeft(0);
-    setRinging(true);
-  };
-
-  const popBalloon = (idx: number) => {
-    setPopped((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
-  };
-
-  const toggleCandle = (idx: number) => {
-    setCandlesLit((prev) => {
-      const next = [...prev];
-      next[idx] = !next[idx];
-      return next;
-    });
-  };
-
-  const blowAllCandles = () => {
-    setCandlesLit([false, false, false]);
-    setCakeBaked(true);
-  };
-
-  const spinWheel = () => {
-    if (spinning) return;
-    setSpinning(true);
-    const slice = 360 / prizes.length;
-    const chosenIndex = Math.floor(Math.random() * prizes.length);
-    const targetOffset = 360 - (chosenIndex * slice + slice / 2);
-    const nextAngle = wheelAngle + 360 * 4 + (targetOffset - (wheelAngle % 360));
-    setWheelAngle(nextAngle);
-    window.setTimeout(() => {
-      setSpinning(false);
-      setWonPrize(prizes[chosenIndex]);
-    }, 1800);
-  };
-
-  const launchFireworkAt = (x: number, y: number) => {
-    const color = WHEEL_COLORS[particlesRef.current.length % WHEEL_COLORS.length];
-    for (let i = 0; i < 24; i++) {
-      const ang = (Math.PI * 2 * i) / 24;
-      const spd = 1.8 + Math.random() * 3.2;
-      particlesRef.current.push({
-        x,
-        y,
-        vx: Math.cos(ang) * spd,
-        vy: Math.sin(ang) * spd,
-        life: 1,
-        color,
-      });
-    }
-    setBurstCount((c) => c + 1);
-  };
+  const [memIdx, setMemIdx] = useState(0);
+  const [muted, setMuted] = useState(merged.musicTrack === 'silent');
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
-    if (stage !== 'finale') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    sound.setMuted(muted);
+    return () => sound.stopAmbient();
+  }, [muted]);
 
-    const resize = () => {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener('resize', resize);
-
-    // Seed an opening firework burst
-    for (let i = 0; i < 22; i++) {
-      const ang = (Math.PI * 2 * i) / 22;
-      particlesRef.current.push({
-        x: canvas.width * 0.5,
-        y: canvas.height * 0.3,
-        vx: Math.cos(ang) * 2.8,
-        vy: Math.sin(ang) * 2.8,
-        life: 1,
-        color: WHEEL_COLORS[i % WHEEL_COLORS.length],
-      });
-    }
-
-    let raf = 0;
-    const tick = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const next: FireworkParticle[] = [];
-      for (const p of particlesRef.current) {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.04;
-        p.life -= 0.018;
-        if (p.life > 0) {
-          ctx.globalAlpha = Math.max(0, p.life);
-          ctx.fillStyle = p.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
-          ctx.fill();
-          next.push(p);
-        }
-      }
-      ctx.globalAlpha = 1;
-      particlesRef.current = next;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener('resize', resize);
-    };
-  }, [stage]);
-
-  const resetAll = () => {
-    setStage('alarm');
-    setSecondsLeft(3);
-    setRinging(false);
-    setPopped([]);
-    setCandlesLit([true, true, true]);
-    setCakeBaked(false);
-    setDeveloped([]);
-    setWonPrize(null);
-    setBurstCount(0);
-    onReplay?.();
+  const shootArrow = () => {
+    if (arrowShot) return;
+    setArrowShot(true);
+    setPullDist(0);
+    sound.playCelebration();
+    setTimeout(() => {
+      setScene(1);
+      setArrowShot(false);
+    }, 550);
   };
 
-  const formattedClock =
-    secondsLeft === 0
-      ? '12:00:00'
-      : `11:59:${String(60 - secondsLeft).padStart(2, '0')}`;
+  const balloons = merged.wishes.slice(0, 5);
+  const isLightIntro = scene <= 1;
 
   return (
     <div
-      className={`mb-root ${themeObj.isDark ? '' : 'is-light'}`}
-      style={{
-        backgroundColor: themeObj.bg,
-        color: themeObj.isDark ? '#F8FAFC' : '#1E1B4B',
-      }}
+      className={`mbd-root ${isLightIntro ? 'mbd-intro-bg' : 'mbd-night-bg'}`}
       data-testid="midnightbday-experience"
     >
-      {stage === 'finale' && (
-        <canvas
-          ref={canvasRef}
-          className="mb-fireworks-canvas"
-          data-testid="mb-fireworks-canvas"
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect();
-            launchFireworkAt(e.clientX - rect.left, e.clientY - rect.top);
-          }}
-        />
-      )}
-
-      <div className={`mb-stage ${mode === 'preview' ? 'is-preview' : ''}`}>
-        {stage === 'alarm' && (
-          <div style={{ textAlign: 'center' }} data-testid="mb-alarm-stage">
-            <div style={{ fontSize: 12, fontWeight: 700, opacity: 0.78, marginBottom: 14 }}>
-              {recipient}, {data.alarmSubtitle || MIDNIGHTBDAY_DEFAULT_DATA.alarmSubtitle}
-            </div>
-
+      <div className="mbd-topbar">
+        <span style={{ fontSize: 12, fontWeight: 700, opacity: 0.85 }}>
+          {mode === 'preview' ? 'Sample · Midnight Birthday Bash' : `For ${merged.recipientName}`}
+        </span>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <button
+            type="button"
+            className="mbd-pill-btn"
+            style={{ borderColor: isLightIntro ? 'rgba(122,35,66,0.25)' : undefined }}
+            onClick={() => setMuted((m) => !m)}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+          {onShare && (
             <button
               type="button"
-              className={`mb-clock-btn ${ringing ? 'is-ringing' : ''}`}
-              data-testid="mb-clock-btn"
-              onClick={handleClockTap}
-              aria-label="Tap midnight alarm clock"
+              className="mbd-pill-btn"
+              style={{ borderColor: isLightIntro ? 'rgba(122,35,66,0.25)' : undefined }}
+              onClick={onShare}
             >
-              <svg width="190" height="190" viewBox="0 0 200 200" aria-hidden="true">
-                <circle cx="52" cy="48" r="22" fill="#FBBF24" />
-                <circle cx="148" cy="48" r="22" fill="#FBBF24" />
-                <circle cx="100" cy="108" r="72" fill="#F43F5E" />
-                <circle cx="100" cy="108" r="56" fill="#FFFDF8" />
-                <text x="100" y="68" textAnchor="middle" fontSize="14" fontWeight="800" fill="#1E1B4B">12</text>
-                <text x="142" y="113" textAnchor="middle" fontSize="14" fontWeight="800" fill="#1E1B4B">3</text>
-                <text x="100" y="156" textAnchor="middle" fontSize="14" fontWeight="800" fill="#1E1B4B">6</text>
-                <text x="58" y="113" textAnchor="middle" fontSize="14" fontWeight="800" fill="#1E1B4B">9</text>
-                <line x1="100" y1="108" x2="100" y2="72" stroke="#1E1B4B" strokeWidth="5" strokeLinecap="round" />
-                <line
-                  x1="100"
-                  y1="108"
-                  x2={100 - secondsLeft * 6}
-                  y2="64"
-                  stroke="#F43F5E"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                />
-                <circle cx="100" cy="108" r="5" fill="#F43F5E" />
-              </svg>
+              Share
             </button>
+          )}
+        </div>
+      </div>
 
-            <h1 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 32, margin: '8px 0 4px' }}>
-              {ringing ? `Happy Birthday, ${recipient}!` : `Just ${secondsLeft} seconds to go`}
-            </h1>
-
-            <div>
-              <span className="mb-time-pill">{formattedClock}</span>
-            </div>
-
-            {!ringing ? (
-              <p style={{ fontSize: 13, opacity: 0.78, marginTop: 12 }}>
-                Tap the clock to make it midnight
-              </p>
-            ) : (
-              <div style={{ marginTop: 18 }}>
-                <button
-                  type="button"
-                  className="mb-btn"
-                  data-testid="mb-start-party"
-                  onClick={() => setStage('balloons')}
-                >
-                  <Sparkles size={16} />
-                  <span>Start the party →</span>
-                </button>
-              </div>
-            )}
+      {/* SCENE 0: Bow & Arrow Intro */}
+      {scene === 0 && (
+        <div className="mbd-stage">
+          <div style={{ fontStyle: 'italic', fontSize: 16, marginBottom: 14, opacity: 0.85 }}>
+            a little something, for you
           </div>
-        )}
+          <svg
+            viewBox="0 0 100 92"
+            className="mbd-glow-heart"
+            style={{
+              transform: arrowShot ? 'scale(1.22)' : undefined,
+              transition: 'transform 0.3s ease',
+            }}
+          >
+            <defs>
+              <radialGradient id="mbdHeartGrad" cx="35%" cy="30%" r="70%">
+                <stop offset="0%" stopColor="#FF9EBB" />
+                <stop offset="55%" stopColor="#EC4899" />
+                <stop offset="100%" stopColor="#9D174D" />
+              </radialGradient>
+            </defs>
+            <path
+              d="M50 86 C20 64 4 44 4 26 C4 12 15 4 28 4 C38 4 46 10 50 18 C54 10 62 4 72 4 C85 4 96 12 96 26 C96 44 80 64 50 86 Z"
+              fill="url(#mbdHeartGrad)"
+            />
+            <ellipse cx="28" cy="22" rx="9" ry="5" fill="#FFFFFF" opacity="0.55" transform="rotate(-25 28 22)" />
+          </svg>
 
-        {stage === 'balloons' && (
-          <div className="mb-card" data-testid="mb-balloons-stage">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 26, margin: 0 }}>
-                Every balloon holds a wish
-              </h2>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#E11D48' }}>
-                {popped.length}/{wishes.length}
-              </span>
-            </div>
-            <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
-              Tap the floating balloons to pop and read your midnight wishes.
-            </p>
-
-            <div className="mb-balloon-grid">
-              {wishes.map((wish, idx) => {
-                const isPopped = popped.includes(idx);
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    data-testid={`mb-balloon-${idx}`}
-                    className={`mb-balloon ${isPopped ? 'is-popped' : ''}`}
-                    style={{ background: BALLOON_COLORS[idx % BALLOON_COLORS.length] }}
-                    onClick={() => popBalloon(idx)}
-                  >
-                    {isPopped ? wish : `Pop #${idx + 1}`}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div style={{ textAlign: 'center' }}>
-              <button
-                type="button"
-                className="mb-btn"
-                data-testid="mb-to-cake"
-                onClick={() => setStage('cake')}
+          <div
+            className="mbd-bow-area"
+            onPointerDown={(e) => {
+              dragStartRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={(e) => {
+              if (!dragStartRef.current) return;
+              const dx = e.clientX - dragStartRef.current.x;
+              const dy = e.clientY - dragStartRef.current.y;
+              setPullDist(Math.min(36, Math.hypot(dx, dy)));
+            }}
+            onPointerUp={() => {
+              dragStartRef.current = null;
+              shootArrow();
+            }}
+            onClick={shootArrow}
+            role="button"
+            tabIndex={0}
+            aria-label="Pull and release bow"
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') shootArrow();
+            }}
+          >
+            <svg viewBox="0 0 140 120" style={{ width: 160, height: 130, overflow: 'visible' }}>
+              <path
+                d="M28 22 Q98 16 112 92"
+                fill="none"
+                stroke="#6B2D18"
+                strokeWidth="5"
+                strokeLinecap="round"
+              />
+              <line
+                x1="28"
+                y1="22"
+                x2={64 - pullDist * 0.6}
+                y2={56 + pullDist * 0.6}
+                stroke="#8D493A"
+                strokeWidth="2"
+              />
+              <line
+                x1="112"
+                y1="92"
+                x2={64 - pullDist * 0.6}
+                y2={56 + pullDist * 0.6}
+                stroke="#8D493A"
+                strokeWidth="2"
+              />
+              <g
+                style={{
+                  transform: arrowShot
+                    ? 'translate(40px, -110px)'
+                    : `translate(${-pullDist * 0.5}px, ${pullDist * 0.5}px)`,
+                  transition: arrowShot ? 'transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none',
+                }}
               >
-                <Cake size={16} />
-                <span>Now, the cake →</span>
-              </button>
-            </div>
+                <line x1="48" y1="74" x2="96" y2="26" stroke="#78350F" strokeWidth="3.5" />
+                <polygon points="96,26 86,28 94,36" fill="#F43F5E" />
+                <polygon points="48,74 42,66 52,70" fill="#EC4899" />
+              </g>
+            </svg>
           </div>
-        )}
 
-        {stage === 'cake' && (
-          <div className="mb-card" style={{ textAlign: 'center' }} data-testid="mb-cake-stage">
-            <h2 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 28, margin: '0 0 6px' }}>
-              {cakeBaked ? 'Wish locked in the stars!' : 'First, make a birthday wish'}
-            </h2>
-            <p style={{ fontSize: 13.5, color: '#475569', margin: '0 0 18px' }}>
-              {data.cakeWishPrompt || MIDNIGHTBDAY_DEFAULT_DATA.cakeWishPrompt}
-            </p>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={shootArrow}
+            style={{ letterSpacing: '0.12em', fontSize: 12, padding: '10px 22px' }}
+          >
+            PULL &amp; RELEASE 💘
+          </button>
+        </div>
+      )}
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 18, marginBottom: 6 }}>
-              {candlesLit.map((lit, idx) => (
+      {/* SCENE 1: Heart-Blooming Tree */}
+      {scene === 1 && (
+        <div className="mbd-stage">
+          <svg viewBox="0 0 220 200" style={{ width: 220, height: 200, marginBottom: 8 }}>
+            <path d="M110 195 L110 95" stroke="#5C2D38" strokeWidth="10" strokeLinecap="round" />
+            <path d="M110 120 Q80 85 55 55" fill="none" stroke="#5C2D38" strokeWidth="6" strokeLinecap="round" />
+            <path d="M110 112 Q140 80 168 50" fill="none" stroke="#5C2D38" strokeWidth="6" strokeLinecap="round" />
+            <path d="M110 98 Q95 62 85 38" fill="none" stroke="#5C2D38" strokeWidth="4" strokeLinecap="round" />
+            <path d="M110 98 Q128 62 142 38" fill="none" stroke="#5C2D38" strokeWidth="4" strokeLinecap="round" />
+            {[
+              [88, 70, '#F472B6'],
+              [125, 65, '#FB7185'],
+              [108, 48, '#FBBF24'],
+              [66, 52, '#EC4899'],
+              [154, 48, '#F43F5E'],
+              [108, 86, '#F472B6'],
+              [136, 84, '#FB923C'],
+            ].map(([cx, cy, col], i) => (
+              <circle key={i} cx={Number(cx)} cy={Number(cy)} r="13" fill={String(col)} opacity="0.88" />
+            ))}
+          </svg>
+          <div style={{ fontStyle: 'italic', fontSize: 13, opacity: 0.8 }}>
+            it&apos;s officially your day
+          </div>
+          <h1 style={{ fontSize: 30, fontWeight: 900, margin: '4px 0 16px', color: '#BE185D' }}>
+            Happy Birthday, {merged.recipientName}
+          </h1>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={() => {
+              setScene(2);
+              sound.playTap();
+            }}
+          >
+            Enter the Midnight Bash ✨
+          </button>
+        </div>
+      )}
+
+      {/* SCENE 2: Cake Scene */}
+      {scene === 2 && (
+        <div className="mbd-stage">
+          <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 6px' }}>
+            First things first 🎂
+          </h2>
+          <p style={{ fontSize: 13, opacity: 0.78, margin: '0 0 12px' }}>
+            {candlesLit ? merged.cakeWishPrompt : 'Wish locked in! ✨'}
+          </p>
+          <div className="mbd-cake-wrap">
+            <div style={{ display: 'flex', gap: 18, marginBottom: -4, zIndex: 2 }}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  {candlesLit && (
+                    <div
+                      style={{
+                        width: 10,
+                        height: 14,
+                        borderRadius: '50% 50% 45% 45%',
+                        background: 'radial-gradient(#FEF08A, #F97316)',
+                        boxShadow: '0 0 12px #FACC15',
+                        marginBottom: 2,
+                      }}
+                    />
+                  )}
+                  <div style={{ width: 8, height: 26, borderRadius: 4, background: '#FFFBEB' }} />
+                </div>
+              ))}
+            </div>
+            <div className="mbd-cake-tier">
+              <div className="mbd-cake-icing" />
+            </div>
+            <div className="mbd-cake-plate" />
+          </div>
+          <div style={{ fontSize: 12.5, opacity: 0.75, marginBottom: 16 }}>
+            {candlesLit ? 'Baking something sweet...' : 'Candles blown! Ready for the balloons'}
+          </div>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={() => {
+              if (candlesLit) {
+                setCandlesLit(false);
+                sound.playCelebration();
+              } else {
+                setScene(3);
+                sound.playTap();
+              }
+            }}
+          >
+            {candlesLit ? '💨 Blow the candles' : 'Pop the balloons 🎈 ›'}
+          </button>
+        </div>
+      )}
+
+      {/* SCENE 3: 5 Floating Balloons */}
+      {scene === 3 && (
+        <div className="mbd-stage">
+          <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 6px' }}>
+            Pop the balloons 🎈
+          </h2>
+          <p style={{ fontSize: 12.5, opacity: 0.8, margin: '0 0 10px' }}>
+            {balloons.length} balloons. Each one holds a reason you&apos;re loved. Pop them all ({popped.length}/{balloons.length})
+          </p>
+          <div className="mbd-balloons-grid">
+            {balloons.map((reason, idx) => {
+              const isPopped = popped.includes(idx);
+              return isPopped ? (
+                <div
+                  key={idx}
+                  style={{
+                    background: 'rgba(255,255,255,0.12)',
+                    border: '1px solid rgba(255,255,255,0.22)',
+                    borderRadius: 12,
+                    padding: '8px 12px',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                    maxWidth: 260,
+                  }}
+                >
+                  ✨ {reason}
+                </div>
+              ) : (
                 <button
                   key={idx}
                   type="button"
-                  onClick={() => toggleCandle(idx)}
-                  aria-label={`Candle ${idx + 1}`}
+                  className="mbd-balloon-btn"
+                  aria-label={`Pop balloon ${idx + 1}`}
                   style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
+                    background: BALLOON_COLORS[idx % BALLOON_COLORS.length],
+                    animationDelay: `${idx * 0.25}s`,
                   }}
-                >
-                  <Flame
-                    size={22}
-                    color={lit ? '#F59E0B' : '#CBD5E1'}
-                    fill={lit ? '#FBBF24' : 'none'}
-                  />
-                  <span style={{ width: 10, height: 28, background: '#FDA4AF', borderRadius: 4 }} />
-                </button>
-              ))}
-            </div>
+                  onClick={() => {
+                    setPopped((p) => [...p, idx]);
+                    sound.playTap();
+                  }}
+                />
+              );
+            })}
+          </div>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={() => {
+              setScene(4);
+              sound.playTap();
+            }}
+          >
+            Walk down memory lane 📸
+          </button>
+        </div>
+      )}
 
+      {/* SCENE 4: Memory Lane Polaroid */}
+      {scene === 4 && (
+        <div className="mbd-stage">
+          <h2 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px' }}>
+            A walk down memory lane
+          </h2>
+          <div style={{ fontSize: 12.5, opacity: 0.78, marginBottom: 10 }}>
+            a moment worth keeping 📸
+          </div>
+          <div style={{ display: 'flex', gap: 14, justifyContent: 'center', marginBottom: 4 }}>
+            {[0, 1, 2, 3, 4].map((b) => (
+              <span
+                key={b}
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: '50%',
+                  background: '#FDE68A',
+                  boxShadow: '0 0 12px #FACC15',
+                }}
+              />
+            ))}
+          </div>
+          <div className="mbd-polaroid">
+            <img
+              src={merged.memories[memIdx]?.photoUrl || MIDNIGHTBDAY_DEFAULT_DATA.memories[0].photoUrl}
+              alt={merged.memories[memIdx]?.caption || 'Memory'}
+            />
+            <div style={{ marginTop: 10, fontSize: 13.5, fontWeight: 700 }}>
+              {merged.memories[memIdx]?.caption}
+            </div>
+            {merged.memories.length > 1 && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="mbd-pill-btn"
+                  style={{ color: '#2B102F', borderColor: '#CBD5E1' }}
+                  onClick={() => setMemIdx((i) => (i - 1 + merged.memories.length) % merged.memories.length)}
+                >
+                  ‹
+                </button>
+                <span style={{ fontSize: 11, alignSelf: 'center' }}>
+                  {memIdx + 1} / {merged.memories.length}
+                </span>
+                <button
+                  type="button"
+                  className="mbd-pill-btn"
+                  style={{ color: '#2B102F', borderColor: '#CBD5E1' }}
+                  onClick={() => setMemIdx((i) => (i + 1) % merged.memories.length)}
+                >
+                  ›
+                </button>
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={() => {
+              setScene(5);
+              sound.playTap();
+            }}
+          >
+            Keep going ✨
+          </button>
+        </div>
+      )}
+
+      {/* SCENE 5: Lined Stationery Letter */}
+      {scene === 5 && (
+        <div className="mbd-stage">
+          <div className="mbd-letter-paper">
+            <div style={{ fontWeight: 800, fontSize: 16, marginBottom: 6 }}>
+              Dear {merged.recipientName},
+            </div>
+            <p style={{ margin: '0 0 12px' }}>{merged.letterBody}</p>
+            <div style={{ textAlign: 'right', fontStyle: 'italic', fontWeight: 700 }}>
+              With all my love,
+              <br />— {merged.senderName}
+            </div>
             <div
               style={{
-                width: 210,
-                height: 74,
-                margin: '0 auto 18px',
-                borderRadius: '18px 18px 10px 10px',
-                background: 'linear-gradient(180deg, #FB7185 0%, #E11D48 100%)',
-                color: '#fff',
+                position: 'absolute',
+                right: 14,
+                bottom: 12,
+                width: 26,
+                height: 26,
+                borderRadius: '50%',
+                background: '#F59E0B',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontWeight: 800,
-                fontSize: 15,
-                boxShadow: '0 10px 24px rgba(225, 29, 72, 0.28)',
+                fontSize: 13,
               }}
             >
-              {data.age ? `Happy ${data.age}th!` : `For ${recipient}`}
+              💗
             </div>
+          </div>
+          <button
+            type="button"
+            className="mbd-coral-cta"
+            onClick={() => {
+              setScene(6);
+              sound.playCelebration();
+            }}
+          >
+            Continue
+          </button>
+        </div>
+      )}
 
-            {!cakeBaked ? (
-              <button
-                type="button"
-                className="mb-btn"
-                data-testid="mb-blow-candles"
-                onClick={blowAllCandles}
-              >
-                Blow out candles ✨
+      {/* SCENE 6: Kittens Party Video Reel */}
+      {scene === 6 && (
+        <div className="mbd-stage">
+          <div className="mbd-video-card">
+            <video
+              src="/assets/midnightbday/kittens-party.mp4"
+              autoPlay
+              loop
+              playsInline
+              muted={muted}
+              style={{ width: '100%', display: 'block', maxHeight: 380, objectFit: 'cover' }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setScene(7);
+              sound.playCelebration();
+            }}
+            style={{
+              marginTop: 14,
+              background: 'transparent',
+              border: 'none',
+              color: '#FDE68A',
+              fontSize: 13,
+              fontWeight: 700,
+              cursor: 'pointer',
+              textDecoration: 'underline',
+            }}
+          >
+            Skip →
+          </button>
+        </div>
+      )}
+
+      {/* SCENE 7: Cat Mascot & Fireworks Finale */}
+      {scene === 7 && (
+        <div className="mbd-stage">
+          <h1 style={{ fontSize: 30, fontWeight: 900, margin: 0, lineHeight: 1.05, letterSpacing: '0.03em' }}>
+            HAPPY
+            <br />
+            BIRTHDAY
+          </h1>
+          <div style={{ fontSize: 28, fontWeight: 900, fontStyle: 'italic', color: '#F59E0B', margin: '4px 0 10px' }}>
+            {merged.recipientName}!
+          </div>
+          <img
+            src="/assets/midnightbday/hero-cat.png"
+            alt="Birthday cat with flowers"
+            className="mbd-cat-mascot"
+          />
+          <p style={{ fontSize: 13, opacity: 0.85, margin: '10px 0 16px' }}>
+            Made with love, just for you — <strong style={{ color: '#FBBF24' }}>{merged.senderName}</strong> 💛
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            {onShare ? (
+              <button type="button" className="mbd-coral-cta" onClick={onShare}>
+                Send it to {merged.recipientName} 🎁
               </button>
             ) : (
               <button
                 type="button"
-                className="mb-btn"
-                data-testid="mb-to-memories"
-                onClick={() => setStage('memories')}
+                className="mbd-coral-cta"
+                onClick={() => {
+                  setScene(0);
+                  setCandlesLit(true);
+                  setPopped([]);
+                }}
               >
-                Yes, I did →
+                Replay Surprise ↺
               </button>
             )}
           </div>
-        )}
-
-        {stage === 'memories' && (
-          <div className="mb-card" data-testid="mb-memories-stage">
-            <h2 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 26, margin: '0 0 4px' }}>
-              A few memories
-            </h2>
-            <p style={{ fontSize: 12.5, color: '#64748B', margin: '0 0 8px' }}>
-              Tap each Polaroid to develop it.
-            </p>
-
-            <div className="mb-polaroid-grid">
-              {memories.map((mem, idx) => {
-                const isDev = developed.includes(idx);
-                return (
-                  <button
-                    key={mem.id || idx}
-                    type="button"
-                    data-testid={`mb-polaroid-${idx}`}
-                    className="mb-polaroid"
-                    onClick={() => setDeveloped((p) => (p.includes(idx) ? p : [...p, idx]))}
-                  >
-                    <div className={`mb-polaroid-img ${isDev ? '' : 'is-undeveloped'}`}>
-                      <img src={mem.photoUrl} alt={mem.caption} />
-                    </div>
-                    <div style={{ fontSize: 11.5, fontWeight: 700, color: '#1E1B4B', marginTop: 6 }}>
-                      {isDev ? mem.caption : 'Tap to develop'}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div
-              style={{
-                background: '#FFF1F2',
-                borderRadius: 14,
-                padding: 14,
-                margin: '12px 0 16px',
-                textAlign: 'left',
-              }}
-            >
-              <div style={{ fontWeight: 800, fontSize: 14, color: '#9F1239', marginBottom: 6 }}>
-                {data.letterTitle || MIDNIGHTBDAY_DEFAULT_DATA.letterTitle}
-              </div>
-              <p style={{ fontSize: 13.5, lineHeight: 1.55, color: '#334155', margin: 0, whiteSpace: 'pre-wrap' }}>
-                {data.letterBody || MIDNIGHTBDAY_DEFAULT_DATA.letterBody}
-              </p>
-            </div>
-
-            <div style={{ textAlign: 'center' }}>
-              <button
-                type="button"
-                className="mb-btn"
-                data-testid="mb-to-wheel"
-                onClick={() => setStage('wheel')}
-              >
-                <Gift size={16} />
-                <span>Spin the birthday wheel →</span>
-              </button>
-            </div>
-          </div>
-        )}
-
-        {stage === 'wheel' && (
-          <div className="mb-card" style={{ textAlign: 'center' }} data-testid="mb-wheel-stage">
-            <h2 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 26, margin: '0 0 4px' }}>
-              Birthday Prize Wheel
-            </h2>
-            <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 8px' }}>
-              Spin to claim your birthday treat from {sender}!
-            </p>
-
-            <div className="mb-wheel-wrap">
-              <div className="mb-wheel-pointer" />
-              <div
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  borderRadius: '50%',
-                  border: '6px solid #1E1B4B',
-                  boxSizing: 'border-box',
-                  background: `conic-gradient(${prizes
-                    .map((_, i) => {
-                      const start = (i * 360) / prizes.length;
-                      const end = ((i + 1) * 360) / prizes.length;
-                      return `${WHEEL_COLORS[i % WHEEL_COLORS.length]} ${start}deg ${end}deg`;
-                    })
-                    .join(', ')})`,
-                  transform: `rotate(${wheelAngle}deg)`,
-                  transition: 'transform 1.8s cubic-bezier(0.17, 0.67, 0.12, 0.99)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    borderRadius: '50%',
-                    background: '#fff',
-                    border: '3px solid #1E1B4B',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    fontSize: 12,
-                  }}
-                >
-                  WIN
-                </div>
-              </div>
-            </div>
-
-            {wonPrize && (
-              <div
-                data-testid="mb-won-prize"
-                style={{
-                  padding: '10px 14px',
-                  borderRadius: 12,
-                  background: '#FEF3C7',
-                  color: '#92400E',
-                  fontWeight: 800,
-                  fontSize: 14,
-                  marginBottom: 14,
-                }}
-              >
-                You won: {wonPrize} 🎉
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="mb-btn"
-                data-testid="mb-spin-wheel"
-                disabled={spinning}
-                onClick={spinWheel}
-              >
-                {spinning ? 'Spinning...' : wonPrize ? 'One more spin' : 'Spin'}
-              </button>
-              <button
-                type="button"
-                className="mb-btn is-ghost"
-                data-testid="mb-to-finale"
-                onClick={() => setStage('finale')}
-              >
-                One last surprise →
-              </button>
-            </div>
-          </div>
-        )}
-
-        {stage === 'finale' && (
-          <div
-            className="mb-card"
-            style={{ textAlign: 'center', position: 'relative', zIndex: 3 }}
-            data-testid="mb-finale-stage"
-          >
-            <div style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#E11D48' }}>
-              Tap the sky · {burstCount + 1} fireworks lit
-            </div>
-            <h2 style={{ fontFamily: 'Cormorant Garamond, Georgia, serif', fontSize: 30, margin: '6px 0 8px' }}>
-              Happy Birthday, {recipient}!
-            </h2>
-            <p style={{ fontSize: 14, lineHeight: 1.6, color: '#334155', margin: '0 0 16px' }}>
-              {data.finaleNote || MIDNIGHTBDAY_DEFAULT_DATA.finaleNote}
-            </p>
-            <div style={{ fontWeight: 700, fontSize: 13.5, color: '#1E1B4B', marginBottom: 16 }}>
-              With love, {sender}
-            </div>
-            <button
-              type="button"
-              className="mb-btn is-ghost"
-              data-testid="mb-replay"
-              onClick={resetAll}
-            >
-              <RotateCcw size={15} />
-              <span>Watch it again</span>
-            </button>
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
