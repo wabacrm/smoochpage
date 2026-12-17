@@ -8,7 +8,7 @@ import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
-import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
+import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import type { TemplateBuilderProps } from '../types';
 import { MyHeroExperience } from './MyHeroExperience';
 import {
@@ -73,10 +73,7 @@ export const MyHeroBuilder: React.FC<TemplateBuilderProps> = ({
     };
   }, [editCardId]);
 
-  const canPublish =
-    (entitlements.owned_templates ?? []).some(
-      (t) => t.template_slug === productSlug || t.template_key === manifest.templateKey
-    ) || entitlements.is_pro;
+  const canPublish = canPublishTemplate(entitlements, productSlug, manifest.templateKey, priceInr);
 
   const currentData: MyHeroData = {
     recipientName: recipientName.trim() || 'Arjun',

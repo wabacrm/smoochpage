@@ -10,7 +10,7 @@ import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
-import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
+import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { useTemplateDraft } from '../runtime';
 import type { TemplateBuilderProps } from '../types';
 import { MidnightBdayExperience } from './MidnightBdayExperience';
@@ -85,10 +85,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
     };
   }, [editCardId, setDraft]);
 
-  const canPublish =
-    (entitlements.owned_templates ?? []).some(
-      (t) => t.template_slug === productSlug || t.template_key === manifest.templateKey
-    ) || entitlements.is_pro;
+  const canPublish = canPublishTemplate(entitlements, productSlug, manifest.templateKey, priceInr);
 
   const handleMemoryPhotoUpload = async (idx: number, file: File | null) => {
     if (!file) return;
@@ -176,6 +173,9 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
 
       const res = await saveCardAndBuildShareUrl(payload, editCardId || undefined);
       if (!res.ok) {
+        if (res.status === 402 || res.code === 'no_credits') {
+          setCheckoutOpen(true);
+        }
         setPublishError(res.error || 'Could not publish Midnight Birthday Bash.');
         return;
       }
@@ -549,11 +549,15 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
-          setCheckoutOpen(false);
           void refreshUserEntitlements();
+        }}
+        onContinue={() => {
+          setCheckoutOpen(false);
+          void finalizePublish();
         }}
         templateSlug={productSlug}
         templateTitle="Midnight Birthday Bash"
+        templatePriceInr={priceInr}
       />
     </div>
   );

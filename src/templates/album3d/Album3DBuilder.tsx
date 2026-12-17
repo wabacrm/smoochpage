@@ -8,7 +8,7 @@ import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
-import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
+import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import type { TemplateBuilderProps } from '../types';
 import { Album3DExperience } from './Album3DExperience';
 import {
@@ -69,10 +69,7 @@ export const Album3DBuilder: React.FC<TemplateBuilderProps> = ({
     };
   }, [editCardId]);
 
-  const canPublish =
-    (entitlements.owned_templates ?? []).some(
-      (t) => t.template_slug === productSlug || t.template_key === manifest.templateKey
-    ) || entitlements.is_pro;
+  const canPublish = canPublishTemplate(entitlements, productSlug, manifest.templateKey, priceInr);
 
   const currentData: Album3DData = {
     recipientName: recipientName.trim() || 'Aanya',

@@ -245,6 +245,23 @@ export async function refreshUserEntitlements(): Promise<UserEntitlements> {
   return cachedEntitlements;
 }
 
+export function canPublishTemplate(
+  entitlements: UserEntitlements,
+  productSlug: string,
+  templateKey: string,
+  priceInr: number
+): boolean {
+  if (priceInr <= 0) return true;
+  if (
+    (entitlements.owned_templates ?? []).some(
+      (t) => t.template_slug === productSlug || t.template_key === templateKey
+    )
+  ) {
+    return true;
+  }
+  return Boolean(entitlements.has_unlimited || entitlements.credits_remaining > 0);
+}
+
 export function useEntitlements(): UserEntitlements {
   const [entitlements, setLocal] = useState<UserEntitlements>(() => {
     ensureAuthWatcher();

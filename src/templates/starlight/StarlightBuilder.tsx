@@ -20,7 +20,7 @@ import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { authPath, templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
-import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
+import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { useTemplateDraft } from '../runtime';
 import type { TemplateBuilderProps } from '../types';
 import { StarlightExperience } from './StarlightExperience';
@@ -204,12 +204,7 @@ export const StarlightBuilder: React.FC<TemplateBuilderProps> = ({
     }
 
     // Check if template is owned or free before publishing
-    const owns =
-      priceInr === 0 ||
-      (entitlements.owned_templates ?? []).some(
-        (t) => t.template_slug === productSlug || t.template_key === manifest.templateKey
-      ) ||
-      entitlements.is_pro;
+    const owns = canPublishTemplate(entitlements, productSlug, manifest.templateKey, priceInr);
     if (!owns) {
       setCheckoutOpen(true);
       return;
