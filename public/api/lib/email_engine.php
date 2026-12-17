@@ -235,14 +235,15 @@ function emailEngineEnqueue(PDO $pdo, array $job): array {
 
     $elig = emailEngineCanSend($pdo, $recipient, $category, $userId);
     $initialStatus = $elig['allowed'] ? 'pending' : 'suppressed';
+    $initialError = $elig['allowed'] ? null : (string)($elig['reason'] ?? 'suppressed');
 
     $id = 'emlq_' . substr(bin2hex(random_bytes(6)), 0, 12);
     $payloadJson = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
 
     try {
         $pdo->prepare(
-            'INSERT INTO email_queue (id, idempotency_key, rule_id, campaign_id, event_name, event_id, user_id, recipient_email, template_key, category, subject, payload_json, status, attempts, max_attempts, scheduled_at, next_retry_at, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?)'
+            'INSERT INTO email_queue (id, idempotency_key, rule_id, campaign_id, event_name, event_id, user_id, recipient_email, template_key, category, subject, payload_json, status, attempts, max_attempts, scheduled_at, next_retry_at, last_error, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?, ?)'
         )->execute([
             $id,
             $idempotencyKey,
@@ -259,6 +260,7 @@ function emailEngineEnqueue(PDO $pdo, array $job): array {
             $initialStatus,
             $maxAttempts,
             $scheduledAt,
+            $initialError,
             $now,
             $now,
         ]);
@@ -342,8 +344,35 @@ function emailEngineDispatchEvent(PDO $pdo, string $eventName, string $eventId, 
             ]);
             if ($res['queued']) {
                 $queuedCount++;
+                if ((int)$rule['delay_seconds'] <= 0) {
+                    $hasImmediate = true;
+                }
             }
             $dispatched[] = $res;
+        }
+
+        if (!empty($hasImmediate) && PHP_SAPI !== 'cli') {
+            register_shutdown_function(static function () use ($pdo): void {
+                if (function_exists('fastcgi_finish_request')) {
+                    @fastcgi_finish_request();
+                }
+                $lockFile = sys_get_temp_dir() . '/smoochpage_email_queue.lock';
+                $lockFp = @fopen($lockFile, 'c+');
+                if ($lockFp !== false && !flock($lockFp, LOCK_EX | LOCK_NB)) {
+                    fclose($lockFp);
+                    return;
+                }
+                try {
+                    emailEngineProcessQueue($pdo, 5);
+                } catch (Throwable $e) {
+                    // Leave pending for cron retry
+                } finally {
+                    if (is_resource($lockFp)) {
+                        flock($lockFp, LOCK_UN);
+                        fclose($lockFp);
+                    }
+                }
+            });
         }
 
         return ['ok' => true, 'queued' => $queuedCount, 'results' => $dispatched];

@@ -56,6 +56,10 @@ export const BouquetPreviewPage: React.FC = () => {
     };
   }, [id, user]);
 
+  useEffect(() => {
+    void loadRazorpayScript();
+  }, []);
+
   const pricing = useMemo(() => calculateBouquetPricing(config), [config]);
   const stationery =
     STATIONERY_PAPERS.find((s) => s.id === config.messages.stationeryId) ?? STATIONERY_PAPERS[0];
@@ -320,6 +324,10 @@ export const BouquetCheckoutPage: React.FC = () => {
     };
   }, [id, user]);
 
+  useEffect(() => {
+    void loadRazorpayScript();
+  }, []);
+
   const pricing = useMemo(() => calculateBouquetPricing(config), [config]);
   const [couponInput, setCouponInput] = useState('');
   const [couponBusy, setCouponBusy] = useState(false);
@@ -434,6 +442,10 @@ export const BouquetCheckoutPage: React.FC = () => {
         prefill: {
           name: user.name || config.messages.senderName || '',
           email: user.email || '',
+          contact:
+            user.phone && user.phone.replace(/\D+/g, '').length >= 10
+              ? `+91${user.phone.replace(/\D+/g, '').slice(-10)}`
+              : '',
         },
         theme: { color: '#C8385A' },
         handler: async (resp: {

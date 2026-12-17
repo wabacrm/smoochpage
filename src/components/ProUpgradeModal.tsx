@@ -5,6 +5,7 @@ import { Check, CheckCircle2, Gift, Lock, ShieldCheck, X } from 'lucide-react';
 import { updateUserPhone, useAuth } from '../lib/auth';
 import {
   computeSubscriptionDiscountPreview,
+  loadRazorpayScript,
   PRO_PLANS,
   startRazorpayCheckout,
   SUBSCRIPTION_PLANS,
@@ -61,6 +62,7 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
   // so users can clear Phone completely without values snapping back.
   useEffect(() => {
     if (open && !wasOpenRef.current) {
+      void loadRazorpayScript();
       setSelectedPlan(
         initialPlan === 'couple_bundle' || initialPlan === 'lifetime_vip' ? initialPlan : 'pro_card'
       );
