@@ -57,6 +57,27 @@ if (!$signatureValid) {
     jsonError(400, 'Invalid webhook signature', 'invalid_webhook_signature');
 }
 
+// Bouquet Studio orders live in bouquet_orders, not orders. Razorpay sends every event to this one
+// webhook URL, so hand bouquet events to the bouquet processor (same secret, same signature check).
+// Without this, a bouquet payment whose browser verification never reached the server stayed unpaid.
+if ($orderId !== '') {
+    try {
+        $bqStmt = $pdo->prepare('SELECT 1 FROM bouquet_orders WHERE order_id = ? LIMIT 1');
+        $bqStmt->execute([$orderId]);
+        $isBouquetOrder = (bool)$bqStmt->fetchColumn();
+    } catch (Throwable $e) {
+        $isBouquetOrder = false; // bouquet tables absent: not a bouquet order
+    }
+    if ($isBouquetOrder) {
+        require_once __DIR__ . '/lib/bouquet_payments.php';
+        $bqResult = bouquetProcessWebhookEvent($pdo, $rawPayload, $signature, $eventIdHeader, $webhookSecret);
+        if (($bqResult['http_status'] ?? 200) >= 400) {
+            jsonError((int)$bqResult['http_status'], 'Webhook rejected', (string)($bqResult['error'] ?? 'webhook_rejected'));
+        }
+        jsonResponse(200, $bqResult);
+    }
+}
+
 if (!is_array($event)) {
     jsonError(400, 'Malformed webhook JSON', 'invalid_json');
 }

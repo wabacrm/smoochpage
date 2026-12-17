@@ -237,6 +237,46 @@ export const BouquetPreviewPage: React.FC = () => {
   );
 };
 
+/**
+ * Confirms a paid bouquet. Retries verification on network errors, then falls back to the status
+ * endpoint (the Razorpay webhook also fulfils the order server-side). Returns the recipient slug, or
+ * null if the payment is not confirmed yet.
+ */
+async function confirmBouquetPayment(
+  resp: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string },
+  bouquetId: string
+): Promise<string | null> {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  for (let attempt = 0; attempt < 4; attempt++) {
+    try {
+      const verified = await apiRequest<{ ok: boolean; recipient_slug: string }>(
+        '/api/bouquet-checkout.php?action=verify',
+        { method: 'POST', auth: true, body: resp }
+      );
+      if (verified?.ok && verified.recipient_slug) return verified.recipient_slug;
+      break;
+    } catch (e) {
+      // A definite server answer (4xx) will not change on retry; only retry network-level failures.
+      const status = (e as { status?: number })?.status;
+      if (typeof status === 'number' && status >= 400 && status < 500) break;
+      await wait(1500 * (attempt + 1));
+    }
+  }
+  for (let attempt = 0; attempt < 8; attempt++) {
+    try {
+      const st = await apiRequest<{ payment_status?: string; recipient_slug?: string | null; is_published?: boolean | number }>(
+        `/api/bouquet-checkout.php?action=status&id=${encodeURIComponent(bouquetId)}`,
+        { auth: true }
+      );
+      if (st?.payment_status === 'paid' && st.recipient_slug) return st.recipient_slug;
+    } catch {
+      // keep polling
+    }
+    await wait(2500);
+  }
+  return null;
+}
+
 export const BouquetCheckoutPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
@@ -244,6 +284,7 @@ export const BouquetCheckoutPage: React.FC = () => {
   const [bouquetId, setBouquetId] = useState<string | null>(id && id !== 'session' ? id : config.id);
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -399,23 +440,20 @@ export const BouquetCheckoutPage: React.FC = () => {
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
+          setError(null);
+          setConfirming(true);
           try {
-            const verified = await apiRequest<{
-              ok: boolean;
-              recipient_slug: string;
-            }>('/api/bouquet-checkout.php?action=verify', {
-              method: 'POST',
-              auth: true,
-              body: resp,
-            });
-            if (verified?.ok && verified.recipient_slug) {
-              setPublishedSlug(verified.recipient_slug);
+            const slug = await confirmBouquetPayment(resp, targetId);
+            if (slug) {
+              setPublishedSlug(slug);
             } else {
-              setError('Payment verification did not return a published link.');
+              setError(
+                `Your payment was received (${resp.razorpay_payment_id}) and is still being confirmed. ` +
+                  'Your bouquet link will appear in My Bouquets shortly. Please do not pay again.'
+              );
             }
-          } catch (ve) {
-            setError(ve instanceof Error ? ve.message : 'Payment verification failed.');
           } finally {
+            setConfirming(false);
             setBusy(false);
           }
         },
@@ -562,7 +600,7 @@ export const BouquetCheckoutPage: React.FC = () => {
             disabled={busy || pricing.totalPieces < 1}
             onClick={() => void handlePayAndPublish()}
           >
-            <span>{busy ? 'Opening Secure Checkout…' : `Pay ₹${finalTotalInr} & Publish Bouquet`}</span>
+            <span>{confirming ? 'Confirming your payment…' : busy ? 'Opening Secure Checkout…' : `Pay ₹${finalTotalInr} & Publish Bouquet`}</span>
           </button>
         )}
 
