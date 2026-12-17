@@ -6,7 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { bouquetCheckoutPath, bouquetRecipientPath, ROUTES } from '../../routes';
 import { loadRazorpayScript } from '../../utils/payment';
 import { getAddonById, getVarietyById, STATIONERY_PAPERS } from '../catalog/bouquetCatalog';
-import { BouquetStage3D, type CameraPreset } from '../components/BouquetStage3D';
+import { BouquetStage3D, FallingPetals, type CameraPreset } from '../components/BouquetStage3D';
 import { calculateBouquetPricing, createDefaultBouquetConfig } from '../pricing';
 import type { BouquetConfig, FlowerInstance } from '../types';
 import '../bouquet.css';
@@ -736,8 +736,9 @@ export const BouquetRecipientPage: React.FC = () => {
 
   if (!opened) {
     return (
-      <div className="bq-twilight">
+      <div className="bq-twilight bq-reveal-intro">
         {bouquetData.audio_url && <audio ref={audioRef} src={bouquetData.audio_url} loop muted={muted} />}
+        <FallingPetals color="#f4c2d0" />
         <span style={{ fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase', color: '#E4A5B5', fontWeight: 700 }}>
           SMOOCHPAGE · 3D BOUQUET
         </span>
@@ -836,7 +837,7 @@ export const BouquetRecipientPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="bq-section-block" style={{ marginBottom: 0 }}>
+          <div className="bq-section-block bq-notes-card" style={{ marginBottom: 0 }}>
             <h4>Tap any bloom in 3D to read its secret note ({cfg.flowers.length} blooms)</h4>
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
               {cfg.flowers.map((f, i) => (

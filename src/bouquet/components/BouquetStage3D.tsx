@@ -530,6 +530,42 @@ const BouquetSceneContent: React.FC<{
   );
 };
 
+/** Soft falling flower-petal confetti drawn over the 3D stage. Decorative only, never blocks touches. */
+const PETAL_COUNT = 14;
+export const FallingPetals: React.FC<{ color: string }> = ({ color }) => {
+  const petals = useMemo(
+    () =>
+      Array.from({ length: PETAL_COUNT }, (_, i) => ({
+        key: i,
+        left: (i * 53) % 100,
+        delay: -((i * 1.7) % 9),
+        duration: 9 + ((i * 2.3) % 6),
+        size: 8 + ((i * 3) % 7),
+        drift: (i % 2 ? 1 : -1) * (14 + ((i * 5) % 20)),
+      })),
+    []
+  );
+  return (
+    <div className="bq-petals" aria-hidden="true">
+      {petals.map((p) => (
+        <span
+          key={p.key}
+          className="bq-petal"
+          style={{
+            left: `${p.left}%`,
+            width: p.size,
+            height: p.size * 1.35,
+            background: color,
+            animationDelay: `${p.delay}s`,
+            animationDuration: `${p.duration}s`,
+            ['--bq-drift' as string]: `${p.drift}px`,
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
 export const BouquetStage3D: React.FC<BouquetStage3DProps> = ({
   config,
   cameraPreset = 'front',
@@ -598,6 +634,7 @@ export const BouquetStage3D: React.FC<BouquetStage3DProps> = ({
           </Canvas>
         </Suspense>
       </WebGLErrorBoundary>
+      {!reducedMotion && <FallingPetals color={scene.isDark ? '#f4c2d0' : '#e495a8'} />}
 
       {config.flowers.length === 0 && (
         <div className={`bq-empty-overlay ${scene.isDark ? 'dark' : ''}`}>

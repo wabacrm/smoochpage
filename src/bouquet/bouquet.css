@@ -771,3 +771,22 @@
     font-size: 16px;
   }
 }
+
+/* Falling petal confetti over the 3D stage (decorative, never blocks taps). */
+.bq-petals { position: absolute; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+.bq-petal {
+  position: absolute; top: -24px; border-radius: 50% 0 50% 0; opacity: 0.85;
+  animation-name: bq-petal-fall; animation-timing-function: linear; animation-iteration-count: infinite;
+}
+@keyframes bq-petal-fall {
+  0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(var(--bq-drift), 50vh, 0) rotate(180deg); }
+  100% { transform: translate3d(calc(var(--bq-drift) * -0.5), 110vh, 0) rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) { .bq-petal { animation: none; display: none; } }
+
+/* Mobile rail: fit all seven sections on one row instead of cutting off Messages. */
+@media (max-width: 900px) {
+  .bq-rail { overflow-x: hidden; }
+  .bq-rail-btn { flex: 1 1 0; min-width: 0; width: auto; padding: 6px 2px; font-size: 10px; }
+}
