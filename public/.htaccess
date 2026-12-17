@@ -28,6 +28,9 @@ Options -Indexes
   RewriteRule ^mohit/?$ / [R=301,L]
   RewriteRule ^mohit/(.*)$ /$1 [R=301,L]
 
+  # Dynamic runtime sitemap (MySQL + fallback)
+  RewriteRule ^sitemap\.xml$ /seo-sitemap.php [L]
+
   # Serve existing files and directories directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
@@ -36,8 +39,8 @@ Options -Indexes
   # Missing static assets must return 404, never index.html (prevents MIME-type blank screens on stale chunks)
   RewriteRule ^assets/ - [R=404,L]
 
-  # SPA Fallback for React Router
-  RewriteRule ^ /index.html [L]
+  # Server-rendered SEO head, JSON-LD, 404s, and initial HTML for crawlers + SPA hydration
+  RewriteRule ^ /seo-render.php [L]
 </IfModule>
 
 # Security Headers

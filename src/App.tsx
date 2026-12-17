@@ -1,50 +1,18 @@
-import { installTouchFeedback } from './creative/haptics';
 import React, { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { legacyMohitToRoot } from './routes';
+import { installTouchFeedback } from './creative/haptics';
 import { PageSkeleton } from './components/PageSkeleton';
 import { RouteProgressBar } from './components/RouteProgressBar';
 import { initAuthListener } from './lib/auth';
-import { applyRouteTrackingGate, initTracking, isPrivateOrRecipientPath } from './utils/analytics';
+import { RouteHead } from './seo/RouteHead';
+import { applyRouteTrackingGate, initTracking } from './utils/analytics';
 
 const TrackingGate: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(() => {
     applyRouteTrackingGate(pathname);
     void initTracking(pathname);
-  }, [pathname]);
-  return null;
-};
-
-const SITE_ORIGIN = 'https://smoochpage.store';
-
-function upsertHeadTag(selector: string, create: () => HTMLElement): HTMLElement {
-  let el = document.head.querySelector(selector) as HTMLElement | null;
-  if (!el) {
-    el = create();
-    document.head.appendChild(el);
-  }
-  return el;
-}
-
-/** Keeps the canonical URL and robots directive in step with the current route. */
-const RouteHead: React.FC = () => {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    const isPrivate = isPrivateOrRecipientPath(pathname);
-    const robots = upsertHeadTag('meta[name="robots"]', () => {
-      const m = document.createElement('meta');
-      m.setAttribute('name', 'robots');
-      return m;
-    });
-    robots.setAttribute('content', isPrivate ? 'noindex, nofollow' : 'index, follow');
-    const canonical = upsertHeadTag('link[rel="canonical"]', () => {
-      const l = document.createElement('link');
-      l.setAttribute('rel', 'canonical');
-      return l;
-    });
-    const cleanPath = pathname.length > 1 ? pathname.replace(/\/+$/, '') : '/';
-    canonical.setAttribute('href', `${SITE_ORIGIN}${isPrivate ? '/' : cleanPath}`);
   }, [pathname]);
   return null;
 };
@@ -162,6 +130,7 @@ const PricingPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) =>
 const PrivacyPolicyPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })));
 const RefundPolicyPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.RefundPolicyPage })));
 const TermsPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.TermsPage })));
+const NotFoundPage = lazyWithRetry(() => import('./pages/LegalPages').then((m) => ({ default: m.NotFoundPage })));
 const RecipientPage = lazyWithRetry(() => import('./pages/RecipientPage').then((m) => ({ default: m.RecipientPage })));
 const MohitAccountPage = lazyWithRetry(() => import('./mohit/pages/MohitAccountPage').then((m) => ({ default: m.MohitAccountPage })));
 const MohitAnalyticsPage = lazyWithRetry(() => import('./mohit/pages/MohitAnalyticsPage').then((m) => ({ default: m.MohitAnalyticsPage })));
@@ -264,7 +233,7 @@ export const App: React.FC = () => {
           <Route path="/diwali/*" element={<RecipientPage forcedTemplate="diwali" />} />
           <Route path="/dinner/*" element={<RecipientPage forcedTemplate="dinner" />} />
           <Route path="/:templateParam/*" element={<RecipientPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </Suspense>
       </RouteErrorBoundary>

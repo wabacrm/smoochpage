@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  isPrivateOrRecipientPath,
+  trackConfirmedPurchase,
+  resetTrackingForTests,
+} from '../src/utils/analytics.ts';
+import {
+  PRIVATE_ROUTE_PREFIXES,
+  resolveClientSeoMeta,
+  STATIC_PAGE_META,
+} from '../src/seo/policy.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const rootDir = path.resolve(__dirname, '..');
+
+test('Analytics private route gating treats /bouquet as public and studio/recipient routes as private', () => {
+  assert.equal(isPrivateOrRecipientPath('/'), false);
+  assert.equal(isPrivateOrRecipientPath('/templates'), false);
+  assert.equal(isPrivateOrRecipientPath('/templates/birthday-special'), false);
+  assert.equal(isPrivateOrRecipientPath('/bouquet'), false);
+  assert.equal(isPrivateOrRecipientPath('/pricing'), false);
+
+  for (const prefix of PRIVATE_ROUTE_PREFIXES) {
+    assert.equal(isPrivateOrRecipientPath(prefix), true, `analytics must block policy private prefix ${prefix}`);
+  }
+  assert.equal(isPrivateOrRecipientPath('/b/recipient-slug'), true);
+  assert.equal(isPrivateOrRecipientPath('/sorry/abc123'), true);
+});
+
+test('Client SEO policy matches route publication rules and 404 distinction', () => {
+  for (const [routePath, meta] of Object.entries(STATIC_PAGE_META)) {
+    const resolved = resolveClientSeoMeta(routePath, []);
+    assert.equal(resolved.robots, 'index, follow', `${routePath} should be index, follow`);
+    assert.equal(resolved.canonical, `https://smoochpage.store${routePath === '/' ? '/' : routePath}`);
+    assert.ok(resolved.title.length >= 20, `${routePath} title non-empty`);
+    assert.ok(resolved.description.length >= 50, `${routePath} description non-empty`);
+    assert.equal(meta.path, routePath);
+  }
+
+  const demoMeta = resolveClientSeoMeta('/demo/birthday-special', []);
+  assert.equal(demoMeta.robots, 'noindex, nofollow');
+  assert.equal(demoMeta.canonical, null);
+
+  const recipientMeta = resolveClientSeoMeta('/b/my-gift', []);
+  assert.equal(recipientMeta.robots, 'noindex, nofollow');
+  assert.equal(recipientMeta.canonical, null);
+
+  const notFoundMeta = resolveClientSeoMeta('/totally-missing-route', []);
+  assert.equal(notFoundMeta.robots, 'noindex, nofollow');
+  assert.equal(notFoundMeta.canonical, null);
+  assert.match(notFoundMeta.title, /^Page Not Found \|/);
+});
+
+test('Generated dist/robots.txt obeys policy and no static dist/sitemap.xml shadows /seo-sitemap.php', () => {
+  const robots = fs.readFileSync(path.join(rootDir, 'dist/robots.txt'), 'utf8');
+  assert.match(robots, /Sitemap: https:\/\/smoochpage\.store\/sitemap\.xml/);
+  assert.match(robots, /Disallow: \/admin/);
+  assert.match(robots, /Disallow: \/bouquet\/create/);
+  assert.doesNotMatch(robots, /Disallow: \/demo/);
+  assert.doesNotMatch(robots, /Disallow: \/b\b/);
+
+  // Ensure static sitemap.xml cannot shadow runtime /seo-sitemap.php on Apache/LiteSpeed
+  assert.equal(fs.existsSync(path.join(rootDir, 'dist/sitemap.xml')), false);
+  assert.equal(fs.existsSync(path.join(rootDir, 'public/sitemap.xml')), false);
+});
+
+test('Bouquet confirmed purchase tracking deduplicates, strips PII/URLs, and skips page views on private checkout', async () => {
+  const origWindow = globalThis.window;
+  const origDocument = globalThis.document;
+  const origFetch = globalThis.fetch;
+
+  const fbqCalls = [];
+  const gtagCalls = [];
+  const store = new Map();
+
+  globalThis.document = {
+    getElementById: () => null,
+    createElement: () => ({}),
+    head: { appendChild: () => {} },
+  };
+  globalThis.window = {
+    location: { pathname: '/bouquet/checkout/bq-secret-999' },
+    sessionStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+    },
+    fbq: (...args) => fbqCalls.push(args),
+    gtag: (...args) => gtagCalls.push(args),
+    dataLayer: [],
+  };
+  globalThis.fetch = async () => ({ ok: false });
+
+  try {
+    resetTrackingForTests();
+    const first = await trackConfirmedPurchase({
+      transactionId: 'order_test_1001',
+      value: 149,
+      currency: 'INR',
+      contentName: '3D Bouquet Studio',
+    });
+    assert.equal(first, true);
+
+    // Duplicate retry or reload with same transactionId must be ignored
+    const retry = await trackConfirmedPurchase({
+      transactionId: 'order_test_1001',
+      value: 149,
+      currency: 'INR',
+      contentName: '3D Bouquet Studio',
+    });
+    assert.equal(retry, false);
+
+    // Empty transaction (cancelled/failed) emits nothing
+    const failed = await trackConfirmedPurchase({
+      transactionId: '',
+      value: 149,
+      currency: 'INR',
+      contentName: '3D Bouquet Studio',
+    });
+    assert.equal(failed, false);
+
+    assert.equal(fbqCalls.length, 1);
+    assert.equal(gtagCalls.length, 1);
+    assert.equal(fbqCalls[0][0], 'track');
+    assert.equal(fbqCalls[0][1], 'Purchase');
+    assert.equal(gtagCalls[0][0], 'event');
+    assert.equal(gtagCalls[0][1], 'purchase');
+
+    const serialized = JSON.stringify({ fbqCalls, gtagCalls });
+    assert.doesNotMatch(serialized, /bq-secret-999/);
+    assert.doesNotMatch(serialized, /PageView/);
+    assert.doesNotMatch(serialized, /page_view/);
+  } finally {
+    globalThis.window = origWindow;
+    globalThis.document = origDocument;
+    globalThis.fetch = origFetch;
+  }
+});

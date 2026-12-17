@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Check, Mail, ShieldCheck, Sparkles } from 'lucide-react';
-import { SiteFooter } from '../components/SiteFooter';
+import { ArrowRight, Check, Mail, ShieldCheck, Sparkles } from 'lucide-react';
 import { ProUpgradeModal } from '../components/ProUpgradeModal';
 import { MohitFooter } from '../mohit/components/MohitFooter';
 import { MohitNavbar } from '../mohit/components/MohitNavbar';
@@ -14,28 +13,66 @@ const PageShell: React.FC<{ title: string; subtitle: string; children: React.Rea
   subtitle,
   children,
 }) => (
-  <div className="studio-shell">
-    <div className="wrap legal-wrap">
-      <div className="legal-top-nav">
-        <Link to="/" className="back-pill">
-          <ArrowLeft size={15} />
-          <span>Back to SmoochPage</span>
-        </Link>
-        <span className="brand-pill">
-          <span className="brand-dot" />
-          <span>smoochpage.store</span>
-        </span>
-      </div>
+  <div className="mohit-root m-fade-in">
+    <div className="mohit-container">
+      <MohitNavbar />
 
-      <article className="legal-card">
-        <h1>{title}</h1>
-        <p className="legal-sub">{subtitle}</p>
-        <div className="legal-body">{children}</div>
-      </article>
+      <main style={{ maxWidth: 760, margin: '28px auto 48px', padding: '0 4px' }}>
+        <article
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid var(--m-border, #EDE4E7)',
+            borderRadius: 20,
+            padding: 'clamp(22px, 4vw, 36px)',
+            boxShadow: '0 10px 30px rgba(26, 10, 15, 0.04)',
+          }}
+        >
+          <h1
+            style={{
+              fontFamily: "'Cormorant Garamond', Georgia, serif",
+              fontSize: 'clamp(28px, 4vw, 38px)',
+              lineHeight: 1.15,
+              margin: '0 0 8px',
+              color: 'var(--m-ink, #1A0A0F)',
+            }}
+          >
+            {title}
+          </h1>
+          <p style={{ margin: '0 0 22px', fontSize: 14, color: 'var(--m-mute, #6B555D)', lineHeight: 1.5 }}>
+            {subtitle}
+          </p>
+          <div className="legal-body" style={{ lineHeight: 1.7, fontSize: 15, color: '#2D1B22' }}>
+            {children}
+          </div>
+        </article>
+      </main>
 
-      <SiteFooter />
+      <MohitFooter />
     </div>
   </div>
+);
+
+export const NotFoundPage: React.FC = () => (
+  <PageShell
+    title="Page not found"
+    subtitle="The link you followed may have moved or is no longer available."
+  >
+    <p>
+      Explore our interactive greeting cards, 3D keepsakes, and custom 3D bouquets below.
+    </p>
+    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+      <Link to={ROUTES.home} className="m-crimson-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <span>Go to SmoochPage Home</span>
+        <ArrowRight size={15} />
+      </Link>
+      <Link to={ROUTES.templates} className="m-outline-pill">
+        Browse All Templates
+      </Link>
+      <Link to={ROUTES.bouquet} className="m-outline-pill">
+        3D Bouquet Studio
+      </Link>
+    </div>
+  </PageShell>
 );
 
 export const AboutPage: React.FC = () => (
@@ -56,10 +93,10 @@ export const AboutPage: React.FC = () => (
     </p>
     <h3>Key Capabilities</h3>
     <ul>
-      <li>6+ interactive mini-game card templates in Hinglish and English.</li>
-      <li>Couple Keepsake Builder with live Days Together timer, countdowns, and promises.</li>
-      <li>Couple Photo theme extraction, custom Polaroid memories, and AI Poem Helper.</li>
-      <li>Privacy-first architecture: private links are hidden from search engines.</li>
+      <li>Interactive mini-game and 3D greeting card templates in Hinglish and English.</li>
+      <li>3D Bouquet Studio with customizable blooms, wrapping, and hidden flower notes.</li>
+      <li>Custom Polaroid memories, personal letters, and optional passcode protection.</li>
+      <li>Privacy-first architecture: private gift links are marked noindex and never listed publicly.</li>
     </ul>
   </PageShell>
 );
@@ -435,15 +472,8 @@ export const ContactPage: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleCopyEmail()}
-            style={{
-              marginLeft: 6,
-              fontSize: 11.5,
-              background: 'none',
-              border: '1px solid var(--line)',
-              borderRadius: 6,
-              padding: '2px 8px',
-              cursor: 'pointer',
-            }}
+            className="m-outline-pill"
+            style={{ marginLeft: 6, fontSize: 12, padding: '3px 10px' }}
           >
             {copiedEmail ? 'Copied ✓' : 'Copy'}
           </button>
@@ -462,43 +492,52 @@ export const ContactPage: React.FC = () => {
             <strong>support@smoochpage.store</strong> — please click Send inside your email app.
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', marginTop: 10 }}>
-            <a href={mailtoHref} className="btn primary">
+            <a href={mailtoHref} className="m-crimson-btn">
               Open Email App
             </a>
-            <button type="button" className="btn soft" onClick={() => setMailtoHref(null)}>
+            <button type="button" className="m-outline-pill" onClick={() => setMailtoHref(null)}>
               Edit Message
             </button>
           </div>
         </div>
       ) : (
         <form className="contact-form" onSubmit={handleSubmit}>
+          <label htmlFor="contact-name" style={{ fontSize: 13, fontWeight: 600 }}>
+            Your Name
+          </label>
           <input
+            id="contact-name"
             type="text"
             required
-            aria-label="Your Name"
             placeholder="Your Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
+          <label htmlFor="contact-email" style={{ fontSize: 13, fontWeight: 600 }}>
+            Your Email
+          </label>
           <input
+            id="contact-email"
             type="email"
             required
-            aria-label="Your Email"
-            placeholder="Your Email"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          <label htmlFor="contact-msg" style={{ fontSize: 13, fontWeight: 600 }}>
+            Your Message
+          </label>
           <textarea
+            id="contact-msg"
             rows={4}
             required
-            aria-label="Your Message"
             placeholder="How can we help you?"
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
           />
-          <button type="submit" className="btn primary full">
+          <button type="submit" className="m-crimson-btn" style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
             <Mail size={16} />
-            <span>Compose Email to Support</span>
+            <span>Open Email Draft to Support</span>
           </button>
           <p className="legal-sub" style={{ margin: 0, textAlign: 'center', fontSize: 12 }}>
             Opens your default email client pre-addressed to support@smoochpage.store.

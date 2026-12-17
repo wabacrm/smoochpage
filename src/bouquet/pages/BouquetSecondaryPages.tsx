@@ -4,6 +4,7 @@ import { ArrowLeft, Check, Copy, Download, Lock, RotateCw, Share2, ShieldCheck, 
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { bouquetCheckoutPath, bouquetRecipientPath, ROUTES } from '../../routes';
+import { trackConfirmedPurchase } from '../../utils/analytics';
 import { loadRazorpayScript } from '../../utils/payment';
 import { getAddonById, getVarietyById, STATIONERY_PAPERS } from '../catalog/bouquetCatalog';
 import { BouquetStage3D, FallingPetals, type CameraPreset } from '../components/BouquetStage3D';
@@ -445,6 +446,12 @@ export const BouquetCheckoutPage: React.FC = () => {
           try {
             const slug = await confirmBouquetPayment(resp, targetId);
             if (slug) {
+              void trackConfirmedPurchase({
+                transactionId: resp.razorpay_order_id,
+                value: finalTotalInr,
+                currency: 'INR',
+                contentName: '3D Bouquet Studio',
+              });
               setPublishedSlug(slug);
             } else {
               setError(

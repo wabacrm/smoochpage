@@ -1,15 +1,8 @@
 User-agent: *
 Allow: /
-Allow: /templates
-Allow: /templates/
-Allow: /demo/
-Allow: /about
-Allow: /pricing
-Allow: /privacy-policy
-Allow: /terms
-Allow: /refund-policy
-Allow: /contact
-# Private account, creation and authentication flows
+Allow: /assets/
+Allow: /screenshots/
+Disallow: /api/
 Disallow: /account
 Disallow: /analytics
 Disallow: /create
@@ -17,22 +10,10 @@ Disallow: /auth
 Disallow: /start
 Disallow: /notifications
 Disallow: /admin
-Disallow: /api/
-# Classic studio is preserved for existing users; the storefront at / is the canonical landing page
 Disallow: /old
-# Legacy prefix (301-redirected to the root)
+Disallow: /bouquet/create
+Disallow: /bouquet/preview
+Disallow: /bouquet/checkout
 Disallow: /mohit
-# Private recipient cards
-Disallow: /sorry
-Disallow: /miss
-Disallow: /thanks
-Disallow: /bday
-Disallow: /love
-Disallow: /cheer
-Disallow: /loveos
-Disallow: /bestie
-Disallow: /membook
-Disallow: /diwali
-Disallow: /dinner
 
 Sitemap: https://smoochpage.store/sitemap.xml

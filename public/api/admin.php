@@ -8,6 +8,7 @@ require_once __DIR__ . '/lib/audit.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/coupons.php';
 require_once __DIR__ . '/lib/catalog.php';
+require_once __DIR__ . '/lib/seo.php';
 
 $pdo = requireDbConnection();
 $action = sanitizeStringInput($_GET['action'] ?? '', 32);
@@ -332,7 +333,11 @@ if ($action === 'save_template') {
          ON DUPLICATE KEY UPDATE template_key = VALUES(template_key), title = VALUES(title), category = VALUES(category), price_inr = VALUES(price_inr), is_pro = VALUES(is_pro), is_active = VALUES(is_active), sort_order = VALUES(sort_order), updated_at = VALUES(updated_at)'
     )->execute([$slug, $tplKey, $title, $category, $priceInr, $isPro, $isActive, $sortOrder, $now, $now]);
 
+    if (!$isActive) {
+        seoPurgeSnapshotWithdrawal($slug);
+    }
     recordAdminAuditLog($pdo, $admin['id'], 'save_template', 'template', $slug, ['price_inr' => $priceInr, 'is_active' => $isActive]);
+    seoInvalidateCatalogCache(SEO_SITE_ORIGIN . '/templates/' . rawurlencode($slug), getConfig());
     jsonSuccess(['slug' => $slug]);
 }
 
