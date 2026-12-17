@@ -311,7 +311,7 @@ const BouquetSceneContent: React.FC<{
   onSelectFlower?: (flower: FlowerInstance) => void;
 }> = ({ config, cameraPreset, autoRotate, selectedInstanceId, onSelectFlower }) => {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
-  const { camera } = useThree();
+  const { camera, size } = useThree();
 
   const targetPos = useMemo(() => {
     if (cameraPreset === 'top') return new THREE.Vector3(0, 4.4, 1.3);
@@ -320,17 +320,55 @@ const BouquetSceneContent: React.FC<{
   }, [cameraPreset]);
 
   const transitioningRef = useRef(false);
+  const fitRef = useRef(1);
   useEffect(() => {
     transitioningRef.current = true;
   }, [targetPos]);
 
   const groupRef = useRef<THREE.Group | null>(null);
+
+  // Auto-fit: pull the camera back until the whole bouquet (any size, any rotation) fits the stage,
+  // so tall or wide bouquets are never cropped in the studio, the preview or the shared link.
+  const fitKey = JSON.stringify([config.flowers, config.wraps, config.handle, config.ribbon, config.addons, config.studio]);
+  useEffect(() => {
+    const group = groupRef.current;
+    const cam = camera as THREE.PerspectiveCamera;
+    if (!group) return;
+    group.updateWorldMatrix(true, true);
+    const box = new THREE.Box3().setFromObject(group);
+    if (box.isEmpty()) {
+      fitRef.current = 1;
+      return;
+    }
+    const t = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const aspect = Math.max(0.2, size.width / Math.max(1, size.height));
+    // Extents measured from the orbit target (origin), so the view centre never drifts off the bouquet.
+    const maxAbsY = Math.max(Math.abs(box.max.y), Math.abs(box.min.y));
+    const radiusXZ = Math.max(
+      Math.hypot(box.max.x, box.max.z),
+      Math.hypot(box.min.x, box.min.z),
+      Math.hypot(box.max.x, box.min.z),
+      Math.hypot(box.min.x, box.max.z)
+    );
+    const needVertical = (maxAbsY * 1.22) / t;
+    const needHorizontal = (radiusXZ * 1.18) / (t * aspect);
+    const needed = Math.min(16, Math.max(needVertical, needHorizontal));
+    const base = Math.max(0.5, targetPos.length());
+    fitRef.current = Math.min(4, Math.max(1, needed / base));
+    if (controlsRef.current) {
+      controlsRef.current.maxDistance = Math.max(7.5, needed * 1.1);
+    }
+    transitioningRef.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fitKey, cameraPreset, size.width, size.height]);
+
   useFrame((_state, delta) => {
     if (transitioningRef.current) {
-      camera.position.lerp(targetPos, Math.min(1, delta * 6));
+      const goal = targetPos.clone().multiplyScalar(fitRef.current);
+      camera.position.lerp(goal, Math.min(1, delta * 6));
       controlsRef.current?.update();
-      if (camera.position.distanceTo(targetPos) < 0.03) {
-        camera.position.copy(targetPos);
+      if (camera.position.distanceTo(goal) < 0.03) {
+        camera.position.copy(goal);
         transitioningRef.current = false;
       }
     }
