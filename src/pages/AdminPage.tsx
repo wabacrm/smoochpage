@@ -521,6 +521,63 @@ export const AdminPage: React.FC = () => {
     loadAuditAndSecurity,
   ]);
 
+  // Header Refresh: reload the dashboard AND the section on screen, with visible progress.
+  const [refreshing, setRefreshing] = useState(false);
+  const [sectionKey, setSectionKey] = useState(0);
+  const refreshAll = useCallback(async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const sectionLoaders: Partial<Record<AdminSection, () => Promise<void>>> = {
+        customers: loadCustomers,
+        templates: loadTemplates,
+        purchases: loadPurchases,
+        orders: loadOrders,
+        payments: loadPayments,
+        subscriptions: loadSubscriptions,
+        coupons: loadCoupons,
+        reviews: loadReviews,
+        cards: loadCards,
+        email: loadAuditAndSecurity,
+        security: loadAuditAndSecurity,
+      };
+      const loader = sectionLoaders[activeSection];
+      await Promise.all([loadDashboardAndSettings(), loader ? loader() : Promise.resolve()]);
+      // Sections that load their own data (3D bouquets, packages) re-fetch on remount.
+      setSectionKey((k) => k + 1);
+      showToast('Data refreshed');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [
+    refreshing,
+    activeSection,
+    loadDashboardAndSettings,
+    loadCustomers,
+    loadTemplates,
+    loadPurchases,
+    loadOrders,
+    loadPayments,
+    loadSubscriptions,
+    loadCoupons,
+    loadReviews,
+    loadCards,
+    loadAuditAndSecurity,
+    showToast,
+  ]);
+
+  // Light haptic tick on admin buttons (phones that support it); no-op elsewhere.
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest('.adm2-btn, .adm2-nav-item, button')) return;
+      const nav = navigator as Navigator & { vibrate?: (p: number) => boolean };
+      if (e.pointerType === 'touch' && typeof nav.vibrate === 'function') nav.vibrate(8);
+    };
+    document.addEventListener('pointerdown', onDown, { passive: true });
+    return () => document.removeEventListener('pointerdown', onDown);
+  }, []);
+
   // Global search debounce
   useEffect(() => {
     if (!adminAuthorized || globalQuery.trim().length < 2) {
@@ -774,13 +831,20 @@ export const AdminPage: React.FC = () => {
               )}
             </div>
 
-            <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void loadDashboardAndSettings()}>
-              <RefreshCw size={14} /> Refresh
+            <button
+              type="button"
+              className="adm2-btn adm2-btn-sm"
+              onClick={() => void refreshAll()}
+              disabled={refreshing}
+              aria-busy={refreshing}
+            >
+              <RefreshCw size={14} className={refreshing ? 'adm2-spin' : undefined} /> {refreshing ? 'Refreshing…' : 'Refresh'}
             </button>
           </div>
         </header>
 
-        <main className="adm2-content">
+        {(refreshing || loadingDashboard) && <div className="adm2-topbar-progress" role="progressbar" aria-label="Loading" />}
+        <main className="adm2-content" key={`sec-${activeSection}`}>
           {actionError && (
             <div className="adm2-banner adm2-banner-error">
               <span>{actionError}</span>
@@ -837,9 +901,9 @@ export const AdminPage: React.FC = () => {
             />
           )}
 
-          {activeSection === 'packages' && <TemplatePackagesSection />}
+          {activeSection === 'packages' && <TemplatePackagesSection key={`pk-${sectionKey}`} />}
 
-          {activeSection === 'bouquets' && <BouquetAdminSection />}
+          {activeSection === 'bouquets' && <BouquetAdminSection key={`bq-${sectionKey}`} />}
 
           {activeSection === 'purchases' && (
             <PurchasesSection

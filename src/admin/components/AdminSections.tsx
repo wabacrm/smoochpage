@@ -181,6 +181,7 @@ export const OverviewSection: React.FC<{
             <span>Templates: <strong>{formatInr(charts.revenue_by_type_inr.template)}</strong></span>
             <span>Subscriptions: <strong>{formatInr(charts.revenue_by_type_inr.subscription)}</strong></span>
             <span>Legacy Plans: <strong>{formatInr(charts.revenue_by_type_inr.legacy_plan)}</strong></span>
+            <span>3D Bouquets: <strong>{formatInr(charts.revenue_by_type_inr.bouquet ?? 0)}</strong></span>
           </div>
         </div>
       </div>
@@ -298,7 +299,7 @@ export const CustomersSection: React.FC<{
     </div>
 
     {loading ? (
-      <div className="adm2-skeleton" style={{ height: 140 }} />
+      <AdminSkeletonRows />
     ) : rows.length === 0 ? (
       <div style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>
         No matching customers found.
@@ -385,7 +386,7 @@ export const TemplatesSection: React.FC<{
     </div>
 
     {loading ? (
-      <div className="adm2-skeleton" style={{ height: 140 }} />
+      <AdminSkeletonRows />
     ) : (
       <div className="adm2-table-wrap">
         <table className="adm2-table">
@@ -454,7 +455,7 @@ export const PurchasesSection: React.FC<{
       </select>
     </div>
     {loading ? (
-      <div className="adm2-skeleton" style={{ height: 120 }} />
+      <AdminSkeletonRows />
     ) : rows.length === 0 ? (
       <div style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>No template entitlements found.</div>
     ) : (
@@ -530,7 +531,7 @@ export const OrdersSection: React.FC<{
       </select>
     </div>
     {loading ? (
-      <div className="adm2-skeleton" style={{ height: 140 }} />
+      <AdminSkeletonRows />
     ) : rows.length === 0 ? (
       <div style={{ padding: '24px 0', textAlign: 'center', color: '#64748b', fontSize: 13 }}>No matching orders.</div>
     ) : (
@@ -662,7 +663,7 @@ export const PaymentsSection: React.FC<{
         <input className="adm2-input" placeholder="Search order ID, payment ID, event…" value={q} onChange={(e) => onFilterChange({ q: e.target.value, page: 1 })} />
       </div>
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : webhooks.length === 0 ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>No webhook logs found.</div>
       ) : (
@@ -765,7 +766,7 @@ export const SubscriptionsSection: React.FC<{
         </select>
       </div>
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : rows.length === 0 ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>No customer subscriptions yet.</div>
       ) : (
@@ -821,7 +822,7 @@ export const CouponsSection: React.FC<{
         </button>
       </div>
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : coupons.length === 0 ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>No coupons created yet.</div>
       ) : (
@@ -944,7 +945,7 @@ export const ReviewsSection: React.FC<{
       </div>
 
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : reviews.length === 0 ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>No reviews match current filters.</div>
       ) : (
@@ -1044,7 +1045,7 @@ export const CardsSection: React.FC<{
       </select>
     </div>
     {loading ? (
-      <div className="adm2-skeleton" style={{ height: 120 }} />
+      <AdminSkeletonRows />
     ) : rows.length === 0 ? (
       <div style={{ fontSize: 13, color: '#64748b' }}>No cards found.</div>
     ) : (
@@ -1286,7 +1287,7 @@ export const SecuritySection: React.FC<{
         <input className="adm2-input" placeholder="Search action, target, admin email…" value={q} onChange={(e) => onFilterChange({ q: e.target.value, page: 1 })} />
       </div>
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : auditLogs.length === 0 ? (
         <div style={{ fontSize: 13, color: '#64748b' }}>No audit entries found.</div>
       ) : (
@@ -1390,5 +1391,19 @@ export const SettingsSection: React.FC<{
         </label>
       </div>
     </div>
+  </div>
+);
+
+/** Table-shaped loading placeholder: a header line and several shimmering rows. */
+export const AdminSkeletonRows: React.FC<{ rows?: number }> = ({ rows = 6 }) => (
+  <div className="adm2-skel-table" aria-busy="true" aria-label="Loading">
+    {Array.from({ length: rows }, (_, i) => (
+      <div key={i} className="adm2-skel-row">
+        <div className="adm2-skeleton" style={{ width: '18%' }} />
+        <div className="adm2-skeleton" style={{ width: '34%' }} />
+        <div className="adm2-skeleton" style={{ width: '14%' }} />
+        <div className="adm2-skeleton" style={{ width: '20%' }} />
+      </div>
+    ))}
   </div>
 );

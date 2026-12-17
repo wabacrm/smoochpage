@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, Lock, RefreshCw, Trash2, Volume2, RotateCcw } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { AdminSkeletonRows } from './AdminSections';
 import { formatTs, StatusBadge } from './AdminDrawers';
 
 interface AdminBouquetRow {
@@ -126,7 +127,7 @@ export const BouquetAdminSection: React.FC = () => {
           <option value="refunded">Refunded</option>
         </select>
         <button type="button" className="adm2-btn" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={14} /> Refresh
+          <RefreshCw size={14} className={loading ? 'adm2-spin' : undefined} /> {loading ? 'Refreshing…' : 'Refresh'}
         </button>
       </div>
 
@@ -149,8 +150,8 @@ export const BouquetAdminSection: React.FC = () => {
           <tbody>
             {loading && rows.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ textAlign: 'center', padding: 24 }}>
-                  Loading 3D bouquets...
+                <td colSpan={7} style={{ padding: 12 }}>
+                  <AdminSkeletonRows rows={5} />
                 </td>
               </tr>
             ) : rows.length === 0 ? (

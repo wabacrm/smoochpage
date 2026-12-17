@@ -720,3 +720,28 @@
     font-size: 16px;
   }
 }
+
+/* ---- Feedback & loading polish ---- */
+.adm2-btn { transition: background 0.15s, border-color 0.15s, transform 0.08s ease, box-shadow 0.15s; }
+.adm2-btn:active:not(:disabled) { transform: scale(0.96); }
+.adm2-btn:focus-visible { outline: 2px solid #c8385a; outline-offset: 2px; }
+.adm2-spin { animation: adm2Spin 0.8s linear infinite; }
+@keyframes adm2Spin { to { transform: rotate(360deg); } }
+.adm2-topbar-progress {
+  position: sticky; top: 0; z-index: 40; height: 3px; width: 100%;
+  background: linear-gradient(90deg, transparent 0%, #c8385a 40%, #e63973 60%, transparent 100%);
+  background-size: 50% 100%; background-repeat: no-repeat; animation: adm2Progress 1.1s ease-in-out infinite;
+}
+@keyframes adm2Progress { 0% { background-position: -50% 0; } 100% { background-position: 150% 0; } }
+.adm2-content { animation: adm2FadeUp 0.22s ease-out; }
+@keyframes adm2FadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.adm2-kpi-card { transition: transform 0.15s ease, box-shadow 0.15s ease; }
+.adm2-kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08); }
+.adm2-skel-table { display: flex; flex-direction: column; gap: 14px; padding: 6px 0; }
+.adm2-skel-row { display: flex; gap: 16px; align-items: center; }
+.adm2-skel-row .adm2-skeleton { height: 14px; }
+table tbody tr { transition: background 0.12s; }
+@media (prefers-reduced-motion: reduce) {
+  .adm2-spin, .adm2-topbar-progress, .adm2-content, .adm2-skeleton { animation: none; }
+  .adm2-btn:active:not(:disabled), .adm2-kpi-card:hover { transform: none; }
+}

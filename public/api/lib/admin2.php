@@ -185,6 +185,17 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
          FROM orders ORDER BY created_at ASC'
     )->fetchAll();
 
+    // 3D Bouquet Studio orders are kept in bouquet_orders. Count them in every revenue figure.
+    $bouquetOrderRows = [];
+    if (admin2TableExists($pdo, 'bouquet_orders')) {
+        $bouquetOrderRows = $pdo->query(
+            "SELECT order_id, 'bouquet' AS order_type, NULL AS plan, '3d-bouquet' AS template_slug, amount_paise,
+                    0 AS discount_paise, 0 AS subscription_discount_paise, status, created_at, paid_at
+             FROM bouquet_orders ORDER BY created_at ASC"
+        )->fetchAll();
+        $orderRows = array_merge($orderRows, $bouquetOrderRows);
+    }
+
     $grossPaidPaiseAll = 0;
     $refundedPaiseAll = 0;
     $paidOrdersAll = 0;
@@ -205,6 +216,7 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         'template' => 0,
         'subscription' => 0,
         'legacy_plan' => 0,
+        'bouquet' => 0,
     ];
 
     $days = $window['range'] === 'all' ? 30 : $window['bucket_days'];
@@ -278,6 +290,20 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         ];
     }
 
+    $bqPaidWindow = 0;
+    $bqPaidCount = 0;
+    foreach ($bouquetOrderRows as $bq) {
+        if ((string)$bq['status'] === 'paid' && (int)$bq['created_at'] >= $startTs) {
+            $bqPaidWindow += (int)$bq['amount_paise'];
+            $bqPaidCount++;
+        }
+    }
+    if ($bqPaidCount > 0) {
+        $topTemplates[] = ['slug' => '3d-bouquet', 'orders_count' => $bqPaidCount, 'revenue_inr' => round($bqPaidWindow / 100, 2)];
+        usort($topTemplates, static fn(array $a, array $b): int => $b['revenue_inr'] <=> $a['revenue_inr']);
+        $topTemplates = array_slice($topTemplates, 0, 6);
+    }
+
     $recentOrders = $pdo->query(
         'SELECT order_id, payment_id, user_email, plan, order_type, template_slug, amount_paise, status, created_at
          FROM orders ORDER BY created_at DESC LIMIT 8'
@@ -326,6 +352,7 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
                 'template' => round($revenueByType['template'] / 100, 2),
                 'subscription' => round($revenueByType['subscription'] / 100, 2),
                 'legacy_plan' => round($revenueByType['legacy_plan'] / 100, 2),
+                'bouquet' => round($revenueByType['bouquet'] / 100, 2),
             ],
             'top_templates' => $topTemplates,
             'subscriptions_by_plan' => $subPlanCounts,

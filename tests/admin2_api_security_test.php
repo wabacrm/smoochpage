@@ -297,6 +297,9 @@ $pdo->prepare('INSERT INTO cards (id, user_id, entitlement_source, user_email, t
 $pdo->prepare('INSERT INTO reviews (id, slug, name, city, rating, text, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     ->execute(['rev_1', 'loveflix', 'Alice', 'Mumbai', 5, 'Amazing!', 'pending', $now - 1000]);
 
+// bouquet_orders exists but is empty for the first dashboard assertions
+$pdo->exec('CREATE TABLE bouquet_orders (order_id TEXT PRIMARY KEY, bouquet_id TEXT NOT NULL, user_id TEXT NOT NULL, amount_paise INTEGER NOT NULL, currency TEXT NOT NULL, status TEXT NOT NULL, payment_id TEXT, razorpay_signature TEXT, failure_reason TEXT, refund_id TEXT, refunded_at INTEGER, created_at INTEGER NOT NULL, paid_at INTEGER)');
+
 // 2. Dashboard KPIs
 $dash = admin2GetDashboard($pdo, '30d', $now);
 assertTrue($dash['kpis']['total_users'] === 3, 'dashboard counts 3 users');
@@ -305,6 +308,16 @@ assertTrue($dash['kpis']['refunded_inr'] === 49.0, 'dashboard refunded revenue i
 assertTrue($dash['kpis']['net_revenue_inr'] === 100.0, 'dashboard net revenue is 100');
 assertTrue($dash['kpis']['active_subscriptions'] === 1, 'dashboard active subscriptions is 1');
 assertTrue($dash['kpis']['pending_reviews'] === 1, 'dashboard pending reviews is 1');
+
+// 2b. 3D Bouquet orders count toward revenue
+$bqIns = $pdo->prepare('INSERT INTO bouquet_orders (order_id, bouquet_id, user_id, amount_paise, currency, status, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+$bqIns->execute(['order_bq1', 'bq_1', 'usr_cust1', 5500, 'INR', 'paid', $now - 500, $now - 400]);
+$bqIns->execute(['order_bq2', 'bq_2', 'usr_cust1', 900, 'INR', 'created', $now - 300, null]);
+$dashBq = admin2GetDashboard($pdo, '30d', $now);
+assertTrue($dashBq['kpis']['gross_revenue_inr'] === 204.0, 'paid bouquet order adds 55 to gross revenue');
+assertTrue($dashBq['kpis']['net_revenue_inr'] === 155.0, 'paid bouquet order adds 55 to net revenue');
+assertTrue($dashBq['charts']['revenue_by_type_inr']['bouquet'] === 55.0, 'bouquet revenue reported by type');
+assertTrue($dashBq['kpis']['window_gross_revenue_inr'] >= 55.0, 'bouquet revenue in window revenue');
 
 // 3. Global Search LIKE escaping & privacy
 $searchWildcard = admin2GlobalSearch($pdo, '100%');

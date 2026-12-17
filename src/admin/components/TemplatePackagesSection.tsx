@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, apiRequest, getFreshIdToken } from '../../lib/api';
 import { formatTs, StatusBadge } from './AdminDrawers';
+import { AdminSkeletonRows } from './AdminSections';
 import { PackageFrame } from '../../templates/packages/PackageFrame';
 import { normalizePackageListing, type PackageListing } from '../../templates/packages/types';
 import { PackageDemo, PackageDetails, PackageHeroMedia, PackageScreens } from '../../templates/packages/PackageProductSections';
@@ -255,7 +256,7 @@ export const TemplatePackagesSection: React.FC = () => {
       {uploadReport && !uploadReport.ok && <ReportView report={uploadReport} />}
 
       {loading ? (
-        <div className="adm2-skeleton" style={{ height: 120 }} />
+        <AdminSkeletonRows />
       ) : (
         <div className="adm2-table-wrap">
           <table className="adm2-table">
