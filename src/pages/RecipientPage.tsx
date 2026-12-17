@@ -45,7 +45,7 @@ interface RecipientPageProps {
 
 const VALID_TEMPLATE_KEYS = new Set<string>([
   'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday',
 ]);
 
 /**

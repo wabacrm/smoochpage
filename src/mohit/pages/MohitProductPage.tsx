@@ -1,3 +1,5 @@
+import { templateShots } from '../data/templateShots';
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -20,7 +22,6 @@ import {
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
-import { usePageReady } from '../../hooks/usePageReady';
 import { useAuth } from '../../lib/auth';
 import { trackEvent } from '../../utils/analytics';
 import { computeSubscriptionDiscountPreview, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
@@ -35,9 +36,9 @@ import { TemplateLivePreview } from '../components/TemplateLivePreview';
 export const MohitProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { products } = useCatalog();
+  const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
+  const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
-  const ready = usePageReady(200, product.slug);
   const entitlements = useEntitlements();
   const ownsProduct = Boolean(
     entitlements.owned_templates?.some(
@@ -109,7 +110,9 @@ export const MohitProductPage: React.FC = () => {
     if (!target) return;
 
     const updateFromRect = () => {
-      setShowStickyCta(target.getBoundingClientRect().bottom <= 10);
+      const preview = document.querySelector('.sp-device')?.getBoundingClientRect();
+      const interacting = preview && preview.top < window.innerHeight && preview.bottom > 0;
+      setShowStickyCta(!interacting && target.getBoundingClientRect().bottom <= 10);
     };
 
     let obs: IntersectionObserver | null = null;
@@ -178,60 +181,7 @@ export const MohitProductPage: React.FC = () => {
   const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
   const { user } = useAuth();
 
-  const screenshotSlides =
-    product.screenshots && product.screenshots.length > 0
-      ? product.screenshots.map((s) => ({
-          step: s.step,
-          emoji: product.emoji,
-          title: s.title,
-          caption: s.caption,
-          detail: s.caption,
-          label: s.label,
-          sub: s.sub,
-          src: s.src,
-        }))
-      : [
-          {
-            step: '01 · Reveal',
-            emoji: '💌',
-            title: 'Wax-Seal Envelope',
-            caption: 'Tap to break the seal & unlock the surprise.',
-            detail: 'Recipients open a private, animated envelope with an optional secret PIN lock.',
-            label: 'Opening Screen',
-            sub: 'Animated seal + PIN lock',
-            src: undefined as string | undefined,
-          },
-          {
-            step: '02 · Experience',
-            emoji: product.emoji,
-            title: product.title,
-            caption: product.highlights[0] || 'Interactive moment built for phones.',
-            detail: product.highlights[0] || product.tagline,
-            label: 'Interactive Scene',
-            sub: 'Tap-to-play moment',
-            src: undefined as string | undefined,
-          },
-          {
-            step: '03 · Keepsake',
-            emoji: '📝',
-            title: 'Personal Note & Photo',
-            caption: product.highlights[1] || 'Handwritten note paired with your memory.',
-            detail: product.highlights[1] || 'Customize names, message, photo colors, and Hinglish or English mode.',
-            label: 'Message & Memory',
-            sub: 'Custom photo + note',
-            src: undefined as string | undefined,
-          },
-          {
-            step: '04 · Share',
-            emoji: '🔗',
-            title: 'Private Link & QR',
-            caption: product.highlights[2] || 'One link ready to share on WhatsApp.',
-            detail: product.highlights[2] || 'Hidden from Google search and accessible permanently on any phone.',
-            label: 'Instant Delivery',
-            sub: 'Link + QR code',
-            src: undefined as string | undefined,
-          },
-        ];
+  const screenshotSlides = product.screenshots ?? templateShots(product.templateKey, product.title);
 
   const handleUseTemplate = () => {
     setCreatingNav(true);
@@ -346,7 +296,7 @@ export const MohitProductPage: React.FC = () => {
                 <ArrowRight size={15} />
               </button>
               <a
-                href={`/${product.templateKey}/`}
+                href={demoPath(product.slug)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="m-outline-pill"
@@ -375,20 +325,19 @@ export const MohitProductPage: React.FC = () => {
               </button>
             </div>
 
-            <div
-              className="m-device-frame"
-              style={{
-                maxWidth: deviceView === 'phone' ? 360 : 760,
-                height: deviceView === 'phone' ? 560 : 450,
-                borderColor: '#27272A',
-                boxShadow: '0 24px 70px rgba(229, 9, 20, 0.25)',
-              }}
-            >
+            <DevicePreview device={deviceView}>
               <iframe
                 src={`/${product.templateKey}/`}
                 title="LOVEFLIX Live Preview"
                 style={{ width: '100%', height: '100%', border: 'none' }}
               />
+            </DevicePreview>
+            <h2>Inside Screenshots</h2>
+            <div className="m-shots-strip">
+              {screenshotSlides.map(shot => <a key={shot.src} href={shot.src} target="_blank" rel="noopener noreferrer" className="m-shot-card">
+                <img src={shot.src} alt={shot.title} style={{width:'100%',borderRadius:14}}/>
+                <span>{shot.label}</span>
+              </a>)}
             </div>
           </section>
 
@@ -694,7 +643,7 @@ export const MohitProductPage: React.FC = () => {
             </section>
             )}
 
-            {/* App-Store-Style Screenshots / Inside Preview Gallery */}
+            {(product.pkg || screenshotSlides.length > 0) && (
             <section id="screenshots" style={{ marginBottom: 40 }}>
               <div className="m-sec-head">
                 <h2 className="m-editorial-h2" style={{ margin: 0 }}>Inside Screenshots</h2>
@@ -724,30 +673,7 @@ export const MohitProductPage: React.FC = () => {
                     className="m-shot-card"
                     onClick={() => setActiveShot(idx)}
                   >
-                    <div className="m-shot-phone" style={{ background: product.gradient }}>
-                      <div className="m-shot-notch" aria-hidden="true" />
-                      {s.src ? (
-                        <img
-                          src={s.src}
-                          alt={s.title}
-                          loading="lazy"
-                          style={{
-                            width: '100%',
-                            height: '100%',
-                            objectFit: 'cover',
-                            objectPosition: 'top center',
-                            display: 'block',
-                          }}
-                        />
-                      ) : (
-                        <div className="m-shot-surface">
-                          <span className="m-shot-step">{s.step}</span>
-                          <span className="m-shot-emoji" aria-hidden="true">{s.emoji}</span>
-                          <strong className="m-shot-title">{s.title}</strong>
-                          <span className="m-shot-caption">{s.caption}</span>
-                        </div>
-                      )}
-                    </div>
+                    <img src={s.src} alt={s.title} loading="lazy" className="sp-gallery-shot" />
                     <div className="m-shot-meta">
                       <strong>{s.label}</strong>
                       <span>{s.sub}</span>
@@ -758,10 +684,11 @@ export const MohitProductPage: React.FC = () => {
               )}
             </section>
 
+            )}
             {/* Interactive Phone Live Demo */}
             <section id="demo" style={{ marginBottom: 40 }}>
               <div className="m-sec-head">
-                <h2 className="m-editorial-h2" style={{ margin: 0 }}>Interactive Phone Preview</h2>
+                <h2 className="m-editorial-h2" style={{ margin: 0 }}>Interactive Preview</h2>
                 <Link
                   to={demoPath(product.slug)}
                   className="m-view-all"
@@ -775,9 +702,9 @@ export const MohitProductPage: React.FC = () => {
               {product.pkg ? (
                 <PackageDemo pkg={product.pkg} title={product.title} />
               ) : (
-              <div className="m-device-frame" style={{ maxWidth: 360, height: 550, position: 'relative' }}>
+              <DevicePreview>
                 <TemplateLivePreview product={product} title={`${product.title} Live Preview`} />
-              </div>
+              </DevicePreview>
               )}
             </section>
 
@@ -1038,25 +965,8 @@ export const MohitProductPage: React.FC = () => {
                 <X size={16} />
               </button>
             </div>
-            <div className="m-shot-phone" style={{ background: product.gradient, aspectRatio: '9 / 13', marginBottom: 14 }}>
-              <div className="m-shot-notch" aria-hidden="true" />
-              {screenshotSlides[activeShot].src ? (
-                <img
-                  src={screenshotSlides[activeShot].src}
-                  alt={screenshotSlides[activeShot].title}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top center', display: 'block' }}
-                />
-              ) : (
-                <div className="m-shot-surface" style={{ padding: 20 }}>
-                  <span className="m-shot-step">{screenshotSlides[activeShot].step}</span>
-                  <span style={{ fontSize: 44, margin: '8px 0' }} aria-hidden="true">{screenshotSlides[activeShot].emoji}</span>
-                  <strong style={{ fontSize: 17, color: 'var(--m-ink)' }}>{screenshotSlides[activeShot].title}</strong>
-                  <p style={{ fontSize: 12.5, color: 'var(--m-mute)', margin: '6px 0 0', lineHeight: 1.5 }}>
-                    {screenshotSlides[activeShot].detail}
-                  </p>
-                </div>
-              )}
-            </div>
+            <img src={screenshotSlides[activeShot].src} alt={screenshotSlides[activeShot].title}
+              style={{width:'100%',maxHeight:'65dvh',objectFit:'contain',marginBottom:12}} />
             <div style={{ display: 'flex', gap: 8 }}>
               <button
                 type="button"

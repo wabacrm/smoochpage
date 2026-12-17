@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, apiRequest, getFreshIdToken } from '../../lib/api';
 import { formatTs, StatusBadge } from './AdminDrawers';
@@ -418,6 +419,7 @@ export const TemplatePackagesSection: React.FC = () => {
               <p className="adm2-panel-sub">
                 Runs the real builder in the sandbox. Photo uploads go through host storage; nothing is published from here.
               </p>
+              <DevicePreview>
               <PackageFrame
                 key={`creator-${p.id}`}
                 entry={detail.preview.builder}
@@ -445,8 +447,9 @@ export const TemplatePackagesSection: React.FC = () => {
                   setTab('recipient');
                   return { ok: false, code: 'admin_preview', error: 'Preview only: publishing is disabled in the admin preview.' };
                 }}
-                style={{ width: '100%', maxWidth: 430, height: 720, borderRadius: 18, overflow: 'hidden', border: '1px solid #e2e8f0' }}
+                style={{ width: '100%', height: '100%' }}
               />
+              </DevicePreview>
             </div>
           )}
 
@@ -465,6 +468,7 @@ export const TemplatePackagesSection: React.FC = () => {
                   Current creator draft
                 </button>
               </div>
+              <DevicePreview>
               <PackageFrame
                 key={`recipient-${p.id}-${recipientSource}`}
                 entry={detail.preview.recipient}
@@ -472,8 +476,9 @@ export const TemplatePackagesSection: React.FC = () => {
                 mode="recipient"
                 title="Recipient experience preview"
                 payload={recipientSource === 'draft' ? creatorDraft : demoPayload}
-                style={{ width: '100%', maxWidth: 430, height: 760, borderRadius: 18, overflow: 'hidden', border: '1px solid #e2e8f0' }}
+                style={{ width: '100%', height: '100%' }}
               />
+              </DevicePreview>
             </div>
           )}
 

@@ -53,8 +53,8 @@ export const Heart3DStage: React.FC<{ hit: boolean; dpr?: [number, number] }> = 
   hit,
   dpr = [1, 1.5],
 }) => (
-  <div style={{ width: '100%', height: 220, maxWidth: 340, margin: '0 auto' }}>
-    <Canvas dpr={dpr} camera={{ position: [0, 0, 3.6], fov: 42 }}>
+  <div style={{ width: '100%', height: "min(220px, 32dvh)", maxWidth: 340, margin: '0 auto' }}>
+    <Canvas dpr={dpr} camera={{ position: [0, 0, 4.1], fov: 42 }}>
       <ambientLight intensity={0.9} />
       <directionalLight position={[3, 4, 5]} intensity={1.4} color="#FFF1F2" />
       <pointLight position={[-3, -2, 3]} intensity={1.1} color="#F472B6" />
@@ -65,10 +65,22 @@ export const Heart3DStage: React.FC<{ hit: boolean; dpr?: [number, number] }> = 
 
 const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candlesLit, sliced }) => {
   const cakeRef = useRef<THREE.Group>(null);
+  const baseTier = useRef<THREE.Group>(null);
+  const topTier = useRef<THREE.Group>(null);
+  const candles = useRef<THREE.Group>(null);
   const sliceRef = useRef<THREE.Group>(null);
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
+    // Drop each layer separately with a damped landing.
+    [baseTier, topTier, candles].forEach((ref, index) => {
+      const part = ref.current;
+      if (!part) return;
+      const age = t - index * .32;
+      part.visible = age >= 0;
+      part.position.y = age < 0 ? 2 : 1.5 * Math.exp(-7*age) * Math.cos(9*age);
+      part.scale.setScalar(Math.min(1, Math.max(.01,age * 4)));
+    });
     if (cakeRef.current) {
       cakeRef.current.rotation.y = Math.sin(t * 0.38) * 0.36;
     }
@@ -107,7 +119,7 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
         <meshStandardMaterial color="#FFFFFF" roughness={0.2} metalness={0.08} />
       </mesh>
 
-      {/* Bottom Cake Tier */}
+      <group ref={baseTier}>
       <mesh position={[0, 0.32, 0]}>
         <cylinderGeometry args={[1.18, 1.22, 0.64, 36]} />
         <meshStandardMaterial color="#F472B6" roughness={0.45} />
@@ -123,7 +135,8 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
         </mesh>
       ))}
 
-      {/* Top Cake Tier */}
+      </group>
+      <group ref={topTier}>
       <mesh position={[0, 0.96, 0]}>
         <cylinderGeometry args={[0.78, 0.82, 0.52, 32]} />
         <meshStandardMaterial color="#EC4899" roughness={0.4} />
@@ -133,7 +146,8 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
         <meshStandardMaterial color="#FFF8F4" roughness={0.28} />
       </mesh>
 
-      {/* 5 Candles + Glowing Flames */}
+      </group>
+      <group ref={candles}>
       {candlePositions.map(([cx, cz], i) => (
         <group key={i} position={[cx, 1.46, cz]}>
           <mesh>
@@ -149,8 +163,9 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
         </group>
       ))}
 
+      </group>
       {/* Interactive Cut Slice */}
-      <group ref={sliceRef}>
+      <group ref={sliceRef} visible={sliced}>
         <mesh position={[0, 0.45, 0.65]} rotation={[0, Math.PI / 2, 0]}>
           <cylinderGeometry args={[0.42, 0.42, 0.56, 3]} />
           <meshStandardMaterial color="#FFF8F4" roughness={0.38} />
@@ -165,8 +180,8 @@ export const Cake3DStage: React.FC<{
   sliced: boolean;
   dpr?: [number, number];
 }> = ({ candlesLit, sliced, dpr = [1, 1.5] }) => (
-  <div style={{ width: '100%', height: 300, maxWidth: 460, margin: '0 auto' }}>
-    <Canvas dpr={dpr} camera={{ position: [0, 1.95, 4.1], fov: 44 }}>
+  <div style={{ width: '100%', height: "min(270px, 38dvh, 78vw)", maxWidth: 460, margin: '0 auto' }}>
+    <Canvas dpr={dpr} camera={{ position: [0, 1.95, 4.55], fov: 44 }}>
       <ambientLight intensity={0.85} />
       <directionalLight position={[4, 6, 4]} intensity={1.25} color="#FFF8F4" />
       <pointLight

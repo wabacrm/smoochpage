@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -142,7 +143,7 @@ export const NightOfLightsBuilder: React.FC<TemplateBuilderProps> = ({
         </button>
       </header>
 
-      <div style={{ maxWidth: 1180, margin: '0 auto', padding: '20px 16px 48px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'start' }}>
+      <div style={{ maxWidth: 1180, margin: '0 auto', padding: '20px 16px 48px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 24, alignItems: 'start' }}>
         <div style={{ display: 'grid', gap: 14 }}>
           {stepError && <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13.5, fontWeight: 600 }}>{stepError}</div>}
           {publishError && <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13.5, fontWeight: 600 }}>{publishError}</div>}
@@ -230,9 +231,9 @@ export const NightOfLightsBuilder: React.FC<TemplateBuilderProps> = ({
               <button type="button" onClick={() => setPreviewDevice('desktop')} style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: previewDevice === 'desktop' ? '#1D223B' : '#fff', color: previewDevice === 'desktop' ? '#fff' : '#1D223B', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>Wide</button>
             </div>
           </div>
-          <div style={{ width: previewDevice === 'phone' ? 375 : '100%', maxWidth: '100%', height: 640, margin: '0 auto', borderRadius: 24, overflowY: 'auto', overflowX: 'hidden', border: '8px solid #1E1B4B', boxShadow: '0 24px 50px rgba(30, 27, 75, 0.2)' }}>
+          <DevicePreview device={previewDevice}>
             <NightOfLightsExperience key={previewKey} manifest={manifest} data={draft as unknown as Record<string, unknown>} mode="preview" />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

@@ -63,7 +63,7 @@ export const PackageRecipient: React.FC<{ cardId: string; templateKey: string }>
   return (
     <main style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', fontFamily: 'system-ui, sans-serif' }}>
       {state.status === 'loading' ? (
-        <p role="status">Opening your surprise…</p>
+        <div role="status"><div className="skeleton-block" style={{ width: "min(80vw,360px)", height: "42dvh", borderRadius: 24 }}/>Opening your surprise…</div>
       ) : (
         <div>
           <h1 style={{ fontSize: 22 }}>{state.status === 'unavailable' ? 'This surprise is resting for a moment' : 'We could not find this surprise'}</h1>

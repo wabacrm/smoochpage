@@ -27,3 +27,17 @@ export function triggerHaptic(pattern: HapticPattern = 'tap'): void {
     }
   }
 }
+
+// A completed touch activation, never pointerdown (which can become a scroll).
+// Scenes with their own patterns opt out to avoid two pulses per action.
+export function installTouchFeedback(): () => void {
+  const onClick = (event: MouseEvent) => {
+    if (!event.isTrusted || !('pointerType' in event) || event.pointerType !== 'touch') return;
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest('button, [role="button"], [role="tab"], input[type="checkbox"], input[type="radio"]');
+    if (!control || control.closest(':disabled, [aria-disabled="true"], [data-haptics="custom"], [inert]')) return;
+    triggerHaptic();
+  };
+  document.addEventListener('click', onClick, true);
+  return () => document.removeEventListener('click', onClick, true);
+}

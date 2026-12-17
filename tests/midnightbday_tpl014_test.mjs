@@ -28,3 +28,33 @@ test('TPL-014 is wired into registry and RecipientPage', () => {
   assert.match(reg, /MIDNIGHTBDAY_MANIFEST/);
   assert.match(rec, /payload\.k === 'midnightbday'/);
 });
+
+test('Midnight shared links and PIN unlock retain the server card, never the PIN in the link', async () => {
+  await import('./support/ts-resolve.mjs');
+  const { fetchCardFromServer, unlockCardOnServer } = await import('../src/utils/codec.ts');
+  const original = globalThis.fetch;
+  const card = { k: 'midnightbday', t: 'Sam', f: 'Jo', midnightbday: {
+    ...MIDNIGHTBDAY_DEFAULT_DATA, wishes: ['First','Second','Third','Fourth','Fifth','Sixth'],
+  }};
+  try {
+    for (const response of [card, {card,locked:false}]) {
+      globalThis.fetch = async () => Response.json(response);
+      const result = await fetchCardFromServer('abcd1234','midnightbday');
+      assert.deepEqual(result.midnightbday, card.midnightbday);
+    }
+    globalThis.fetch = async () => Response.json({card:{k:card.k},locked:true});
+    const locked = await fetchCardFromServer('abcd1234','midnightbday');
+    assert.equal(locked.locked,true);
+    assert.equal(locked.midnightbday, undefined);
+    globalThis.fetch = async (url,init) => {
+      assert.equal(init.method,'POST');
+      assert.ok(!url.includes('1357'));
+      return Response.json({card,unlocked:true});
+    };
+    const result = await unlockCardOnServer('abcd1234','1357','midnightbday');
+    assert.ok(result.ok);
+    assert.equal(result.card.midnightbday.wishes[5],'Sixth');
+  } finally {
+    globalThis.fetch = original;
+  }
+});

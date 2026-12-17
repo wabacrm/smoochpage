@@ -1,9 +1,9 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
-import { usePageReady } from '../../hooks/usePageReady';
 import { getMohitProduct, useCatalog } from '../data/catalog';
 import { useAuth } from '../../lib/auth';
 import '../mohit.css';
@@ -14,9 +14,9 @@ import { TemplateLivePreview } from '../components/TemplateLivePreview';
 export const MohitDemoPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { products } = useCatalog();
+  const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
+  const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
-  const ready = usePageReady(180, product.slug);
   const { user } = useAuth();
   const [creatingNav, setCreatingNav] = useState(false);
 
@@ -34,7 +34,7 @@ export const MohitDemoPage: React.FC = () => {
   if (!ready) return <PageSkeleton variant="demo" />;
 
   return (
-    <div className="mohit-root" style={{ minHeight: '100dvh', height: '100dvh', display: 'flex', flexDirection: 'column', background: '#FAF6F3', overflow: 'hidden' }}>
+    <div className="mohit-root m-demo-page" style={{ minHeight: '100dvh', height: '100dvh', display: 'flex', flexDirection: 'column', background: '#FAF6F3', overflow: 'hidden' }}>
       {/* Top Demo Banner */}
       <div className="m-demo-banner">
         <Link to={templatePath(product.slug)} className="m-demo-back">
@@ -43,7 +43,7 @@ export const MohitDemoPage: React.FC = () => {
         </Link>
         <div className="m-demo-pill">
           <Sparkles size={13} />
-          <span>THIS IS A LIVE DEMO PREVIEW</span>
+          <span>Live demo</span>
         </div>
         <button
           type="button"
@@ -72,18 +72,7 @@ export const MohitDemoPage: React.FC = () => {
 
       {/* Centered Phone Bezel */}
       <main style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '10px 14px' }}>
-        <div
-          className="m-device-frame"
-          style={{
-            position: 'relative',
-            width: '100%',
-            maxWidth: 390,
-            height: '100%',
-            minHeight: 0,
-            maxHeight: 680,
-            background: '#fff',
-          }}
-        >
+        <DevicePreview fill>
           {product.pkg ? (
             <PackageFrame
               entry={product.pkg.entry}
@@ -91,12 +80,12 @@ export const MohitDemoPage: React.FC = () => {
               mode="preview"
               title={`${product.title} Demo`}
               payload={null}
-              style={{ width: '100%', height: '100%', borderRadius: 24, overflow: 'hidden' }}
+              style={{ width: '100%', height: '100%', overflow: 'hidden' }}
             />
           ) : (
             <TemplateLivePreview product={product} title={`${product.title} Demo`} />
           )}
-        </div>
+        </DevicePreview>
       </main>
 
       {/* Bottom Demo CTA Bar */}

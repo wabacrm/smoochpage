@@ -47,7 +47,7 @@ test('Product Page: screenshots section, Create + ArrowRight CTAs, scroll-to-top
   assert.equal(product.includes('Personalise →'), false);
   assert.equal(product.includes('heroCtaRef'), true);
   assert.equal(product.includes("showStickyCta ? 'is-visible' : ''"), true);
-  assert.equal(product.includes('usePageReady(200, product.slug)'), true);
+  assert.match(product, /!catalogLoading \|\| catalogSource !== 'fallback'/);
   assert.equal(product.includes("window.scrollTo({ top: 0, behavior: 'auto' })"), true);
   assert.equal(product.includes('ArrowRight'), true);
 
@@ -60,9 +60,8 @@ test('Skeleton Loading: RouteProgressBar mounted globally and all customer pages
   const app = read('src/App.tsx');
   assert.equal(app.includes('<RouteProgressBar />'), true);
 
-  const hook = read('src/hooks/usePageReady.ts');
-  assert.equal(hook.includes('resetKey?: string'), true);
-  assert.equal(hook.includes('prefers-reduced-motion'), true);
+  assert.match(app, /fallback=\{<RouteSkeleton/);
+  assert.match(read('src/index.css'), /prefers-reduced-motion: reduce/);
 
   const skel = read('src/components/PageSkeleton.tsx');
   for (const v of ['home', 'catalog', 'product', 'create', 'account', 'demo', 'auth', 'generic']) {
@@ -79,6 +78,8 @@ test('Skeleton Loading: RouteProgressBar mounted globally and all customer pages
     'src/mohit/pages/MohitAuthPage.tsx',
     'src/mohit/pages/MohitNotificationsPage.tsx',
   ]) {
+    assert.doesNotMatch(read(file), /usePageReady/);
+    assert.match(read(file), /catalogLoading|authLoading/);
     assert.equal(read(file).includes('PageSkeleton'), true, `${file} missing PageSkeleton`);
   }
 });

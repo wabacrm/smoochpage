@@ -25,7 +25,7 @@ interface Props {
   onShare?: () => void;
 }
 
-const BALLOON_COLORS = ['#F472B6', '#FACC15', '#A78BFA', '#34D399', '#FB7185'];
+import { BirthdayTree, Countdown, PromiseWheel, WishBalloons } from './BirthdayMoments';
 
 const Heart2DFallback: React.FC<{ hit: boolean }> = ({ hit }) => (
   <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -103,6 +103,15 @@ const StarfieldFireworksCanvas: React.FC<{ fireworks: boolean; reducedMotion: bo
     const sparks: { x: number; y: number; vx: number; vy: number; life: number; color: string }[] = [];
     let tick = 0;
 
+    let target: {x:number;y:number} | null = null;
+    const lightSky = (e: MouseEvent) => {
+      if (!fireworks || (e.target instanceof Element && e.target.closest('button'))) return;
+      const box=canvas.getBoundingClientRect();
+      target={x:e.clientX-box.left,y:e.clientY-box.top};
+      triggerHaptic('pop');
+    };
+    const root = canvas.parentElement;
+    root?.addEventListener('click',lightSky);
     const frame = () => {
       tick++;
       const w = canvas.width;
@@ -117,9 +126,10 @@ const StarfieldFireworksCanvas: React.FC<{ fireworks: boolean; reducedMotion: bo
         ctx.fill();
       }
 
-      if (fireworks && tick % 28 === 0) {
-        const cx = (0.2 + Math.random() * 0.6) * w;
-        const cy = (0.15 + Math.random() * 0.4) * h;
+      if (fireworks && (target || tick % 48 === 0)) {
+        const cx = target?.x ?? (0.2 + Math.random() * 0.6) * w;
+        const cy = target?.y ?? (0.15 + Math.random() * 0.4) * h;
+        target=null;
         const palette = ['#F472B6', '#FACC15', '#34D399', '#FB923C', '#A78BFA'];
         const col = palette[Math.floor(Math.random() * palette.length)];
         for (let i = 0; i < 20; i++) {
@@ -151,6 +161,7 @@ const StarfieldFireworksCanvas: React.FC<{ fireworks: boolean; reducedMotion: bo
 
     raf = requestAnimationFrame(frame);
     return () => {
+      root?.removeEventListener('click',lightSky);
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', resize);
     };
@@ -183,7 +194,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
   const [arrowShot, setArrowShot] = useState(false);
   const [candlesLit, setCandlesLit] = useState(true);
   const [cakeSliced, setCakeSliced] = useState(false);
-  const [popped, setPopped] = useState<number[]>([]);
+  const [promise, setPromise] = useState('');
+  const swipe = useRef<{x:number; y:number} | null>(null);
+  const arrowTimer = useRef<number | undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(arrowTimer.current),[]);
+  const finishCountdown = React.useCallback(()=>{ sound.playCelebration(); setScene(2); },[]);
+  const openParty = () => { triggerHaptic('celebrate'); setDoorsOpen(true); sound.playFlip(); };
+
   const [memIdx, setMemIdx] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: -1.5 });
   const [envelopeOpen, setEnvelopeOpen] = useState(false);
@@ -194,11 +211,26 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
 
   useEffect(() => {
     sound.setMuted(muted);
-    return () => sound.stopAmbient();
-  }, [muted]);
+    const visibility = () => {
+      if (document.hidden) sound.stopAmbient();
+      else if (!muted && merged.musicTrack !== 'silent' && scene > 0) sound.startAmbient(merged.musicTrack);
+    };
+    document.addEventListener('visibilitychange',visibility);
+    return () => document.removeEventListener('visibilitychange',visibility);
+  }, [muted, merged.musicTrack, scene]);
+  useEffect(()=>()=>{sound.stopAmbient(); sound.setMuted(false);},[]);
 
   useEffect(() => {
-    if (caps.reducedMotion || !stageRef.current) return;
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.tabIndex = -1;
+    if (scene > 0 || stage.parentElement?.contains(document.activeElement)) {
+      stage.focus({preventScroll: true});
+      const frame = stage.parentElement?.parentElement;
+      if (frame && frame.scrollHeight > frame.clientHeight) frame.scrollTop = 0;
+      else if (stage.parentElement?.getBoundingClientRect().top && mode==='published') window.scrollTo(0,0);
+    }
+    if (caps.reducedMotion) return;
     const ctx = gsap.context(() => {
       gsap.fromTo(
         stageRef.current,
@@ -207,11 +239,11 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
       );
     }, stageRef);
     return () => ctx.revert();
-  }, [scene, caps.reducedMotion]);
+  }, [scene, caps.reducedMotion, mode]);
 
   const ensureAudioStarted = () => {
     if (!muted && merged.musicTrack !== 'silent' && !sound.isAmbientPlaying()) {
-      sound.startAmbient();
+      sound.startAmbient(merged.musicTrack);
     }
   };
 
@@ -222,23 +254,27 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
     setArrowShot(true);
     setPullDist(0);
     sound.playHeartbeat();
-    setTimeout(() => {
-      sound.playCelebration();
-      setScene(1);
+    arrowTimer.current = window.setTimeout(() => {
+      setScene(caps.reducedMotion ? 2 : 1);
       setArrowShot(false);
-    }, 520);
+    }, caps.reducedMotion ? 0 : 520);
   };
 
-  const balloons = merged.wishes.slice(0, 5);
-  const isLightIntro = scene <= 1;
+  const prizes = (merged.prizes || []).filter(p=>p.trim());
+  const moveMemory = (step:number) => {
+    triggerHaptic('tap');
+    setMemIdx(i=>(i+step+merged.memories.length)%merged.memories.length);
+    sound.playFlip();
+  };
+  const isLightIntro = scene <= 2;
 
   return (
     <div
       className={`mbd-root ${isLightIntro ? 'mbd-intro-bg' : 'mbd-night-bg'}`}
-      data-testid="midnightbday-experience"
+      data-testid="midnightbday-experience" data-scene={scene} data-theme={merged.theme} data-haptics="custom"
     >
       {!isLightIntro && (
-        <StarfieldFireworksCanvas fireworks={scene === 7} reducedMotion={caps.reducedMotion} />
+        <StarfieldFireworksCanvas fireworks={scene === 9} reducedMotion={caps.reducedMotion} />
       )}
 
       <div className="mbd-topbar">
@@ -252,8 +288,9 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             style={{ borderColor: isLightIntro ? 'rgba(122,35,66,0.25)' : undefined }}
             onClick={() => {
               const next = !muted;
+              sound.setMuted(next);
               setMuted(next);
-              if (!next && merged.musicTrack !== 'silent') sound.startAmbient();
+              if (!next && merged.musicTrack !== 'silent') sound.startAmbient(merged.musicTrack);
             }}
           >
             {muted ? '🔇 Muted' : '🔊 Music'}
@@ -272,7 +309,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
       </div>
 
       <div className="mbd-progress" aria-hidden="true">
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((idx) => (
           <span
             key={idx}
             className={`mbd-dot ${scene === idx ? 'active' : ''}`}
@@ -295,12 +332,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             a little something, for you
           </div>
           <CreativeStageBoundary fallback={<Heart2DFallback hit={arrowShot} />}>
-            <Heart3DStage hit={arrowShot} dpr={caps.dpr} />
+            {caps.reducedMotion ? <Heart2DFallback hit={false}/> : <Heart3DStage hit={arrowShot} dpr={caps.dpr} />}
           </CreativeStageBoundary>
 
           <div
             className="mbd-bow-area"
             onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
               dragStartRef.current = { x: e.clientX, y: e.clientY };
             }}
             onPointerMove={(e) => {
@@ -309,6 +347,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               const dy = e.clientY - dragStartRef.current.y;
               setPullDist(Math.min(38, Math.hypot(dx, dy)));
             }}
+            onPointerCancel={()=>{ dragStartRef.current=null; setPullDist(0); }}
             onPointerUp={() => {
               dragStartRef.current = null;
               shootArrow();
@@ -351,29 +390,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         </div>
       )}
 
-      {/* SCENE 1: Balloon-Tree Birthday Reveal */}
-      {scene === 1 && (
+      {/* SCENE 2: Balloon-Tree Birthday Reveal */}
+      {scene === 1 && <div className="mbd-stage" ref={stageRef}>
+        <Countdown line={merged.alarmSubtitle} finish={finishCountdown}/>
+      </div>}
+      {scene === 2 && (
         <div ref={stageRef} className="mbd-stage">
-          <svg viewBox="0 0 260 220" style={{ width: 260, height: 220, marginBottom: 6 }}>
-            <path d="M130 212 L130 105" stroke="#5C2D38" strokeWidth="11" strokeLinecap="round" />
-            <path d="M130 135 Q92 98 62 66" fill="none" stroke="#5C2D38" strokeWidth="6.5" strokeLinecap="round" />
-            <path d="M130 124 Q168 90 198 58" fill="none" stroke="#5C2D38" strokeWidth="6.5" strokeLinecap="round" />
-            <path d="M130 108 Q106 64 94 36" fill="none" stroke="#5C2D38" strokeWidth="4.5" strokeLinecap="round" />
-            <path d="M130 108 Q154 64 168 36" fill="none" stroke="#5C2D38" strokeWidth="4.5" strokeLinecap="round" />
-            {[
-              [98, 72, '#F472B6', 17],
-              [148, 66, '#FB7185', 18],
-              [126, 46, '#FBBF24', 16],
-              [70, 56, '#EC4899', 15],
-              [186, 54, '#F43F5E', 16],
-              [126, 92, '#F472B6', 14],
-              [162, 88, '#FB923C', 15],
-              [104, 34, '#A78BFA', 13],
-              [160, 32, '#34D399', 13],
-            ].map(([cx, cy, col, r], i) => (
-              <circle key={i} cx={Number(cx)} cy={Number(cy)} r={Number(r)} fill={String(col)} opacity="0.9" />
-            ))}
-          </svg>
+          <BirthdayTree initial={Array.from(merged.recipientName.trim())[0]?.toUpperCase() || '♥'} />
           <div style={{ fontStyle: 'italic', fontSize: 14, opacity: 0.8 }}>
             it&apos;s officially your day{merged.age ? ` · chapter ${merged.age}` : ''}
           </div>
@@ -389,7 +412,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             onClick={() => {
               ensureAudioStarted();
               triggerHaptic('tap');
-              setScene(2);
+              setScene(3);
               sound.playTap();
             }}
           >
@@ -398,11 +421,11 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         </div>
       )}
 
-      {/* SCENE 2: Cinematic 3D Birthday Cake */}
-      {scene === 2 && (
+      {/* SCENE 3: Cinematic 3D Birthday Cake */}
+      {scene === 3 && (
         <div ref={stageRef} className="mbd-stage">
           <h2 className="mbd-serif-hero" style={{ marginBottom: 4 }}>
-            First things first
+            Make a wish, {merged.recipientName}
           </h2>
           <p style={{ fontSize: 13.5, opacity: 0.8, margin: '0 0 8px' }}>
             {candlesLit
@@ -412,7 +435,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 : 'Candles out! Now cut a celebratory slice'}
           </p>
           <CreativeStageBoundary fallback={<Cake2DFallback candlesLit={candlesLit} />}>
-            <Cake3DStage candlesLit={candlesLit} sliced={cakeSliced} dpr={caps.dpr} />
+            {caps.reducedMotion ? <Cake2DFallback candlesLit={candlesLit}/> : <Cake3DStage candlesLit={candlesLit} sliced={cakeSliced} dpr={caps.dpr} />}
           </CreativeStageBoundary>
           <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 10 }}>
             {candlesLit ? (
@@ -445,7 +468,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 className="mbd-coral-cta"
                 onClick={() => {
                   triggerHaptic('tap');
-                  setScene(3);
+                  setScene(4);
                   sound.playTap();
                 }}
               >
@@ -456,70 +479,14 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         </div>
       )}
 
-      {/* SCENE 3: 5 Floating Balloons */}
-      {scene === 3 && (
+      {scene === 4 && (
         <div ref={stageRef} className="mbd-stage">
-          <h2 className="mbd-serif-hero" style={{ marginBottom: 6 }}>
-            Pop the balloons
-          </h2>
-          <p style={{ fontSize: 13.5, opacity: 0.82, margin: '0 0 8px' }}>
-            {balloons.length} balloons. Each holds a reason you&apos;re loved ({popped.length}/{balloons.length})
-          </p>
-          <div className="mbd-balloons-grid">
-            {balloons.map((reason, idx) => {
-              const isPopped = popped.includes(idx);
-              return isPopped ? (
-                <div
-                  key={idx}
-                  style={{
-                    background: 'rgba(255,255,255,0.12)',
-                    border: '1px solid rgba(255,255,255,0.24)',
-                    borderRadius: 14,
-                    padding: '12px 16px',
-                    fontSize: 13.5,
-                    fontWeight: 600,
-                    maxWidth: 260,
-                    backdropFilter: 'blur(8px)',
-                  }}
-                >
-                  {reason}
-                </div>
-              ) : (
-                <div key={idx} className="mbd-balloon-wrap" style={{ animationDelay: `${idx * 0.28}s` }}>
-                  <button
-                    type="button"
-                    className="mbd-balloon-btn"
-                    aria-label={`Pop balloon ${idx + 1}`}
-                    style={{ background: BALLOON_COLORS[idx % BALLOON_COLORS.length] }}
-                    onClick={() => {
-                      triggerHaptic('pop');
-                      setPopped((p) => [...p, idx]);
-                      sound.playTap();
-                    }}
-                  />
-                  <svg width="16" height="44" viewBox="0 0 16 44" aria-hidden="true">
-                    <path d="M8 0 Q2 14 10 26 T8 44" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5" />
-                  </svg>
-                </div>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            className="mbd-coral-cta"
-            onClick={() => {
-              triggerHaptic('tap');
-              setScene(4);
-              sound.playFlip();
-            }}
-          >
-            Walk down memory lane
-          </button>
+          <WishBalloons wishes={merged.wishes.filter(w=>w.trim())} next={()=>{ setScene(5); sound.playFlip(); }} />
         </div>
       )}
 
-      {/* SCENE 4: Memory Lane Polaroid with Fairy Lights & Parallax */}
-      {scene === 4 && (
+      {/* SCENE 5: Memory Lane Polaroid with Fairy Lights & Parallax */}
+      {scene === 5 && (
         <div ref={stageRef} className="mbd-stage">
           <h2 className="mbd-serif-hero" style={{ marginBottom: 4 }}>
             A walk down memory lane
@@ -535,9 +502,17 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
           </svg>
           <div
             className="mbd-polaroid"
+            onTouchStart={e=>{swipe.current={x:e.touches[0].clientX,y:e.touches[0].clientY};}}
+            onTouchEnd={e=>{
+              if (!swipe.current) return;
+              const dx=e.changedTouches[0].clientX-swipe.current.x;
+              const dy=e.changedTouches[0].clientY-swipe.current.y;
+              if(Math.abs(dx)>42 && Math.abs(dx)>Math.abs(dy)) moveMemory(dx<0?1:-1);
+              swipe.current=null;
+            }}
             style={{ transform: `perspective(800px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)` }}
             onPointerMove={(e) => {
-              if (caps.reducedMotion) return;
+              if (caps.reducedMotion || e.pointerType !== "mouse") return;
               const r = e.currentTarget.getBoundingClientRect();
               const nx = ((e.clientX - r.left) / r.width - 0.5) * 10;
               const ny = ((e.clientY - r.top) / r.height - 0.5) * -10;
@@ -546,6 +521,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             onPointerLeave={() => setTilt({ x: 0, y: -1.5 })}
           >
             <img
+              key={memIdx}
               src={merged.memories[memIdx]?.photoUrl || MIDNIGHTBDAY_DEFAULT_DATA.memories[0].photoUrl}
               alt={merged.memories[memIdx]?.caption || 'Memory'}
             />
@@ -559,8 +535,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                   className="mbd-pill-btn"
                   style={{ color: '#2B102F', borderColor: '#CBD5E1' }}
                   onClick={() => {
-                    setMemIdx((i) => (i - 1 + merged.memories.length) % merged.memories.length);
-                    sound.playFlip();
+                    moveMemory(-1);
                   }}
                 >
                   Prev
@@ -573,8 +548,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                   className="mbd-pill-btn"
                   style={{ color: '#2B102F', borderColor: '#CBD5E1' }}
                   onClick={() => {
-                    setMemIdx((i) => (i + 1) % merged.memories.length);
-                    sound.playFlip();
+                    moveMemory(+1);
                   }}
                 >
                   Next
@@ -587,7 +561,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             className="mbd-coral-cta"
             onClick={() => {
               triggerHaptic('tap');
-              setScene(5);
+              setScene(6);
               sound.playTap();
             }}
           >
@@ -596,27 +570,15 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         </div>
       )}
 
-      {/* SCENE 5: Animated Wax-Sealed Envelope & Personal Letter */}
-      {scene === 5 && (
+      {/* SCENE 6: Animated Wax-Sealed Envelope & Personal Letter */}
+      {scene === 6 && (
         <div ref={stageRef} className="mbd-stage">
           {!envelopeOpen ? (
-            <div
-              className="mbd-env-shell"
-              role="button"
-              tabIndex={0}
-              onClick={() => {
-                triggerHaptic('tap');
-                setEnvelopeOpen(true);
-                sound.playWaxBreak();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  triggerHaptic('tap');
-                  setEnvelopeOpen(true);
-                  sound.playWaxBreak();
-                }
-              }}
-            >
+            <button type="button" className="mbd-env-shell" onClick={() => {
+              triggerHaptic('heart');
+              setEnvelopeOpen(true);
+              sound.playWaxBreak();
+            }}>
               <div style={{ fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase', fontWeight: 800, opacity: 0.75 }}>
                 Sealed For {merged.recipientName}
               </div>
@@ -640,14 +602,14 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 ♥
               </div>
               <div style={{ marginTop: 16, fontSize: 13, fontWeight: 700 }}>Tap to break wax seal</div>
-            </div>
+            </button>
           ) : (
             <>
               <div className="mbd-letter-paper" style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
                 <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 6 }}>
                   Dear {merged.recipientName},
                 </div>
-                <p style={{ margin: '0 0 14px' }}>{merged.letterBody}</p>
+                <p style={{ margin: '0 0 14px', whiteSpace: 'pre-wrap' }}>{merged.letterBody}</p>
                 <div style={{ textAlign: 'right', fontStyle: 'italic', fontWeight: 700 }}>
                   With all my love,
                   <br />— {merged.senderName}
@@ -658,7 +620,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 className="mbd-coral-cta"
                 onClick={() => {
                   triggerHaptic('tap');
-                  setScene(6);
+                  setScene(prizes.length ? 7 : 8);
                   sound.playFlip();
                 }}
               >
@@ -669,74 +631,39 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         </div>
       )}
 
-      {/* SCENE 6: Double-Door Opening Surprise with Interactive Brass Handle & Kitten Reveal */}
-      {scene === 6 && (
+      {/* SCENE 8: Double-Door Opening Surprise with Interactive Brass Handle & Kitten Reveal */}
+      {scene === 7 && <div className="mbd-stage" ref={stageRef}>
+        <PromiseWheel prizes={prizes} reduced={caps.reducedMotion} next={gift=>{setPromise(gift); setScene(8);}}/>
+      </div>}
+      {scene === 8 && (
         <div ref={stageRef} className="mbd-stage">
+          <p className="mbd-kicker">Someone stayed up for you</p>
           <div className="mbd-doors-wrap">
-            <div
-              className={`mbd-door-panel mbd-door-left ${doorsOpen ? 'open' : ''}`}
-              onClick={() => {
-                if (!doorsOpen) {
-                  triggerHaptic('celebrate');
-                  setDoorsOpen(true);
-                  sound.playFlip();
-                }
-              }}
-            >
-              <span style={{ color: '#F59E0B', fontSize: 18, fontWeight: 800 }}>✦</span>
-            </div>
-            <div
-              className={`mbd-door-panel mbd-door-right ${doorsOpen ? 'open' : ''}`}
-              onClick={() => {
-                if (!doorsOpen) {
-                  triggerHaptic('celebrate');
-                  setDoorsOpen(true);
-                  sound.playFlip();
-                }
-              }}
-            >
-              <span style={{ color: '#F59E0B', fontSize: 18, fontWeight: 800 }}>✦</span>
-            </div>
-            <video
-              src="/assets/midnightbday/kittens-party.mp4"
-              autoPlay
-              loop
-              playsInline
-              muted={muted}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-            />
+            {doorsOpen ? (
+              <video src="/assets/midnightbday/kittens-party.mp4" autoPlay={!caps.reducedMotion}
+                controls playsInline muted={muted} poster="/assets/midnightbday/hero-cat.png"
+                aria-label="A kitten birthday party" style={{ width:'100%',height:'100%',objectFit:'contain' }}/>
+            ) : null}
+            {['left','right'].map(side=><div key={side} aria-hidden="true"
+              className={`mbd-door-panel mbd-door-${side} ${doorsOpen?'open':''}`}>✦</div>)}
+            {!doorsOpen && <button type="button" aria-label="Reveal the party" className="mbd-handle" onClick={openParty}>♥</button>}
           </div>
-
           {!doorsOpen ? (
-            <button
-              type="button"
-              className="mbd-coral-cta"
-              onClick={() => {
-                triggerHaptic('celebrate');
-                setDoorsOpen(true);
-                sound.playFlip();
-              }}
-            >
-              Open the door
-            </button>
+            <button className="mbd-coral-cta" type="button" onClick={openParty}>Open the door</button>
           ) : (
-            <button
-              type="button"
-              className="mbd-coral-cta"
-              onClick={() => {
-                triggerHaptic('celebrate');
-                setScene(7);
-                sound.playCelebration();
-              }}
-            >
+            <button className="mbd-coral-cta" type="button" onClick={() => {
+              triggerHaptic('celebrate');
+              setScene(9);
+              sound.playCelebration();
+            }}>
               Grand Finale →
             </button>
           )}
         </div>
       )}
 
-      {/* SCENE 7: Grand Finale with Canvas Fireworks, Cat Mascot, Replay & Sharing */}
-      {scene === 7 && (
+      {/* SCENE 9: Grand Finale with Canvas Fireworks, Cat Mascot, Replay & Sharing */}
+      {scene === 9 && (
         <div ref={stageRef} className="mbd-stage">
           <h1 style={{ fontSize: 'clamp(30px, 5vw, 44px)', fontWeight: 900, margin: 0, lineHeight: 1.05, letterSpacing: '0.03em' }}>
             HAPPY
@@ -752,12 +679,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             className="mbd-cat-mascot"
           />
           <p style={{ fontSize: 14, opacity: 0.9, margin: '12px 0 18px' }}>
+            {promise && <strong className="mbd-receipt">From {merged.senderName} · {promise}</strong>}
             {merged.finaleNote || `Made with love, just for you — ${merged.senderName}`}
           </p>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
             {onShare && (
               <button type="button" className="mbd-coral-cta" onClick={onShare}>
-                Send it to {merged.recipientName}
+                Share this gift
               </button>
             )}
             <button
@@ -769,7 +697,8 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 setScene(0);
                 setCandlesLit(true);
                 setCakeSliced(false);
-                setPopped([]);
+                setPromise('');
+                setMemIdx(0);
                 setEnvelopeOpen(false);
                 setDoorsOpen(false);
               }}

@@ -20,6 +20,7 @@ const VALID_TEMPLATES: TemplateKey[] = [
   'membook',
   'diwali',
   'dinner',
+  'midnightbday',
 ];
 
 const VALID_THEMES: CardTheme[] = ['parchment', 'blush', 'midnight', 'matcha', 'indian', 'photo'];
@@ -204,6 +205,16 @@ export function extractCardIdFromHash(hash: string): string | null {
   return match ? match[1] : null;
 }
 
+// Only restore the structured fields returned by card.php after server validation.
+// Legacy URL payloads continue through the narrower hash sanitizer.
+function serverCard(raw: CardPayload, fallback: TemplateKey): CardPayload {
+  const clean = sanitizePayload(raw, fallback);
+  if (raw.k === 'midnightbday' && fallback === 'midnightbday' && raw.midnightbday) {
+    clean.midnightbday = raw.midnightbday;
+  }
+  return clean;
+}
+
 export async function fetchCardFromServer(
   id: string,
   fallbackTemplate: TemplateKey = 'sorry'
@@ -216,13 +227,13 @@ export async function fetchCardFromServer(
     const raw = (await res.json()) as CardPayload | { locked?: boolean; card?: CardPayload };
     if (raw && 'card' in raw && raw.card && raw.card.k) {
       return {
-        ...sanitizePayload(raw.card, fallbackTemplate),
+        ...serverCard(raw.card, fallbackTemplate),
         locked: Boolean(raw.locked),
       };
     }
     const parsed = raw as CardPayload;
     if (parsed && parsed.k) {
-      return sanitizePayload(parsed, fallbackTemplate);
+      return serverCard(parsed, fallbackTemplate);
     }
     return null;
   } catch {
@@ -252,7 +263,7 @@ export async function unlockCardOnServer(
     if (res.ok && data?.unlocked && data.card && data.card.k) {
       return {
         ok: true,
-        card: sanitizePayload(data.card, fallbackTemplate),
+        card: serverCard(data.card, fallbackTemplate),
       };
     }
 

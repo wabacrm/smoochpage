@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -198,7 +199,7 @@ export const PhotoPuzzleBuilder: React.FC<TemplateBuilderProps> = ({
         </div>
       </header>
 
-      <div style={{ maxWidth: 1320, margin: '0 auto', padding: '20px 16px 40px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'start' }}>
+      <div style={{ maxWidth: 1320, margin: '0 auto', padding: '20px 16px 40px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 24, alignItems: 'start' }}>
         <div>
           {stepError && <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', borderRadius: 12, padding: '10px 14px', fontSize: 13, marginBottom: 12 }}>{stepError}</div>}
           {publishError && <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#991B1B', borderRadius: 12, padding: '10px 14px', fontSize: 13, marginBottom: 12 }}>{publishError}</div>}
@@ -323,7 +324,7 @@ export const PhotoPuzzleBuilder: React.FC<TemplateBuilderProps> = ({
             <button type="button" className="pp-btn is-ghost" style={{ background: previewDevice === 'desktop' ? '#1D223B' : '#fff', color: previewDevice === 'desktop' ? '#fff' : '#1D223B' }} onClick={() => setPreviewDevice('desktop')}>Desktop</button>
             <button type="button" className="pp-btn is-ghost" onClick={() => setPreviewKey((k) => k + 1)}><RotateCcw size={13} /> Replay</button>
           </div>
-          <div style={{ width: '100%', maxWidth: previewDevice === 'phone' ? 390 : '100%', margin: '0 auto', borderRadius: previewDevice === 'phone' ? 34 : 20, border: previewDevice === 'phone' ? '8px solid #1D223B' : '2px solid rgba(29,34,59,0.16)', overflow: 'hidden', maxHeight: 700, overflowY: 'auto' }}>
+          <DevicePreview device={previewDevice}>
             <PhotoPuzzleExperience
               key={previewKey}
               manifest={manifest}
@@ -344,7 +345,7 @@ export const PhotoPuzzleBuilder: React.FC<TemplateBuilderProps> = ({
                 musicTrack: draft.musicTrack,
               }}
             />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

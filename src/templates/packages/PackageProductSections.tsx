@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useState } from 'react';
 import { Check } from 'lucide-react';
 import type { PackageListing } from './types';
@@ -187,15 +188,16 @@ export const PackageDemo: React.FC<{ pkg: PackageListing; title: string }> = ({ 
       {pkg.live_demo && (
         <div>
           {live ? (
+            <DevicePreview>
             <PackageFrame
               entry={pkg.entry}
               templateId={pkg.template_id}
               mode="preview"
               title={`${title} live demo with sample data`}
               payload={null}
-              className="m-device-frame"
-              style={{ maxWidth: 360, height: 640, overflow: 'hidden' }}
+              style={{ width: '100%', height: '100%', overflow: 'hidden' }}
             />
+            </DevicePreview>
           ) : (
             <button type="button" className="m-outline-pill" onClick={() => setLive(true)} data-testid="package-live-demo">
               Try the live demo (sample data, nothing is saved)

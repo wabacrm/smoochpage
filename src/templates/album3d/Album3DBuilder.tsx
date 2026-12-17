@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
@@ -290,9 +291,9 @@ export const Album3DBuilder: React.FC<TemplateBuilderProps> = ({
           </label>
         </div>
 
-        <div style={{ borderRadius: 18, overflow: 'hidden', border: '1px solid #EADBC8' }}>
-          <Album3DExperience manifest={manifest} data={currentData} mode="preview" />
-        </div>
+        <DevicePreview>
+            <Album3DExperience manifest={manifest} data={currentData} mode="preview" />
+          </DevicePreview>
       </div>
 
       <MohitAuthModal

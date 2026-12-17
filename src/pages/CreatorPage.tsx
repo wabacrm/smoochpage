@@ -1,3 +1,4 @@
+import { DevicePreview } from '../components/DevicePreview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -1055,11 +1056,13 @@ export const CreatorPage: React.FC = () => {
                 <X size={18} />
               </button>
             </div>
+            <DevicePreview fill>
             <iframe
               src={previewTargetUrl || generatedUrl || ''}
               title="Card Live Preview"
               className="phone-preview-iframe"
             />
+            </DevicePreview>
           </div>
         </div>
       )}

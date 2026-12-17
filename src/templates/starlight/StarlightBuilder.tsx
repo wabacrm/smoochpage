@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -627,12 +628,14 @@ export const StarlightBuilder: React.FC<TemplateBuilderProps> = ({
         </section>
 
         <section className="sl-builder-right" aria-label="Live Starlight preview">
-          <StarlightExperience
+          <DevicePreview>
+            <StarlightExperience
             manifest={manifest}
             data={draft}
             mode="preview"
             onUnlockCheckout={() => void finalizePublish()}
           />
+          </DevicePreview>
         </section>
       </div>
 

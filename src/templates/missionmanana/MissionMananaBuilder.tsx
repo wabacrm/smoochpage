@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -185,7 +186,7 @@ export const MissionMananaBuilder: React.FC<TemplateBuilderProps> = ({
           margin: '0 auto',
           padding: '20px 16px 48px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: 24,
           alignItems: 'start',
         }}
@@ -396,26 +397,14 @@ export const MissionMananaBuilder: React.FC<TemplateBuilderProps> = ({
             </div>
           </div>
 
-          <div
-            style={{
-              width: previewDevice === 'phone' ? 375 : '100%',
-              maxWidth: '100%',
-              height: 640,
-              margin: '0 auto',
-              borderRadius: 24,
-              overflowY: 'auto',
-              overflowX: 'hidden',
-              border: '8px solid #1E1B4B',
-              boxShadow: '0 24px 50px rgba(30, 27, 75, 0.2)',
-            }}
-          >
+          <DevicePreview device={previewDevice}>
             <MissionMananaExperience
               key={previewKey}
               manifest={manifest}
               data={draft as unknown as Record<string, unknown>}
               mode="preview"
             />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

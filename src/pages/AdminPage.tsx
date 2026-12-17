@@ -566,18 +566,6 @@ export const AdminPage: React.FC = () => {
     showToast,
   ]);
 
-  // Light haptic tick on admin buttons (phones that support it); no-op elsewhere.
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const el = e.target as HTMLElement | null;
-      if (!el?.closest('.adm2-btn, .adm2-nav-item, button')) return;
-      const nav = navigator as Navigator & { vibrate?: (p: number) => boolean };
-      if (e.pointerType === 'touch' && typeof nav.vibrate === 'function') nav.vibrate(8);
-    };
-    document.addEventListener('pointerdown', onDown, { passive: true });
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, []);
-
   // Global search debounce
   useEffect(() => {
     if (!adminAuthorized || globalQuery.trim().length < 2) {

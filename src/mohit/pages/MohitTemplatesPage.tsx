@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
-import { usePageReady } from '../../hooks/usePageReady';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_CATEGORIES, useCatalog, type MohitCategory } from '../data/catalog';
@@ -10,8 +9,8 @@ import '../mohit.css';
 import { templatePath, demoPath } from '../../routes';
 
 export const MohitTemplatesPage: React.FC = () => {
-  const ready = usePageReady(200);
-  const { products, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
+  const { products, loading: catalogLoading, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
+  const ready = !catalogLoading || catalogSource !== 'fallback';
   const [params, setParams] = useSearchParams();
   const category = ((params.get('category') as MohitCategory) || 'all');
   const [query, setQuery] = useState('');

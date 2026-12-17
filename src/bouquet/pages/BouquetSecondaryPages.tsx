@@ -724,7 +724,10 @@ export const BouquetRecipientPage: React.FC = () => {
   if (loading) {
     return (
       <div className="bq-twilight">
-        <h1>Preparing your bouquet…</h1>
+        <div role="status" style={{ width: 'min(88vw, 520px)', textAlign: 'center' }}>
+          <div className="skeleton-block" style={{ height: '46dvh', borderRadius: 32 }} />
+          <p>Preparing your bouquet…</p>
+        </div>
       </div>
     );
   }

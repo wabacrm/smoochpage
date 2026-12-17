@@ -3392,3 +3392,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media (max-width: 600px), (max-height: 580px) {
+  .m-demo-page .m-demo-banner { padding: 8px 12px; gap: 4px; }
+  .m-demo-page .m-demo-banner.bottom { display:none; }
+  .m-demo-page .m-demo-pill { padding:4px 6px; letter-spacing:0; }
+  .m-demo-page .m-demo-banner button { min-height:40px; }
+}
+
+.sp-gallery-shot {display:block;width:100%;aspect-ratio:1/2;object-fit:contain;border-radius:14px;background:#fff}

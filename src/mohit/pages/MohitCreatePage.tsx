@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { Suspense, useRef, useState, useMemo } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -16,7 +17,6 @@ import {
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { BrandLogo } from '../../components/BrandLogo';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
-import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
@@ -58,9 +58,9 @@ const HEARD_FROM = [
 export const MohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const { products } = useCatalog();
+  const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
+  const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
-  const ready = usePageReady(180, product.slug);
   const tpl = getTemplateByKey(product.templateKey);
   const [draftIframeLoaded, setDraftIframeLoaded] = useState(false);
 
@@ -75,7 +75,7 @@ export const MohitCreatePage: React.FC = () => {
   // Photo Upload with 0->100% progress ring
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [photoPalette, setPhotoPalette] = useState<CouplePhotoPalette | undefined>(undefined);
-  const [uploadingPct, setUploadingPct] = useState<number | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
   const [previewLightbox, setPreviewLightbox] = useState(false);
@@ -100,7 +100,7 @@ export const MohitCreatePage: React.FC = () => {
 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   const buildPayload = (): CardPayload => ({
     k: product.templateKey,
@@ -143,25 +143,18 @@ export const MohitCreatePage: React.FC = () => {
       e.target.value = '';
       return;
     }
-    setUploadingPct(25);
-    const timer = window.setInterval(() => {
-      setUploadingPct((p) => (p !== null && p < 90 ? p + 25 : p));
-    }, 90);
+    const input = e.currentTarget;
+    setPreparingPhoto(true);
     try {
       const url = await compressImageToDataUrl(file, 210, 0.56);
       const pal = await extractPaletteFromImage(url);
-      setUploadingPct(100);
-      window.setTimeout(() => {
-        setPhotoDataUrl(url);
-        setPhotoPalette(pal);
-        setUploadingPct(null);
-      }, 220);
+      setPhotoDataUrl(url);
+      setPhotoPalette(pal);
     } catch {
-      setUploadingPct(null);
       setUploadError('Could not process that photo. Please try another image.');
     } finally {
-      window.clearInterval(timer);
-      e.target.value = '';
+      setPreparingPhoto(false);
+      input.value = '';
     }
   };
 
@@ -260,7 +253,7 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
-  if (!ready) return <PageSkeleton variant="create" />;
+  if (!ready || authLoading) return <PageSkeleton variant="create" />;
 
   if (!user) {
     return (
@@ -406,9 +399,9 @@ export const MohitCreatePage: React.FC = () => {
 
                 <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePhotoChange} />
 
-                {uploadingPct !== null ? (
+                {preparingPhoto ? (
                   <div className="m-upload-square">
-                    <div className="m-pct-ring">{uploadingPct}%</div>
+                    <span role="status">Preparing photo…</span>
                   </div>
                 ) : photoDataUrl ? (
                   <div>
@@ -477,7 +470,7 @@ export const MohitCreatePage: React.FC = () => {
             <div className="m-draft-pill">
               🎁 Draft Preview · Link ready · Share to publish live
             </div>
-            <div className="m-device-frame" style={{ width: '100%', maxWidth: 350, height: 540, marginTop: 14, background: '#fff', position: 'relative' }}>
+            <DevicePreview>
               {!draftIframeLoaded && (
                 <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
               )}
@@ -488,7 +481,7 @@ export const MohitCreatePage: React.FC = () => {
                 onLoad={() => setDraftIframeLoaded(true)}
                 style={{ width: '100%', height: '100%', border: 'none' }}
               />
-            </div>
+            </DevicePreview>
           </div>
         )}
 
@@ -631,7 +624,7 @@ export const MohitCreatePage: React.FC = () => {
               type="button"
               className="m-crimson-btn"
               style={{ width: '100%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
-              disabled={uploadingPct !== null}
+              disabled={preparingPhoto}
               onClick={() => {
                 if (!toName.trim()) {
                   setStepError('Please enter their name before previewing.');
@@ -642,10 +635,10 @@ export const MohitCreatePage: React.FC = () => {
                 setStep(2);
               }}
             >
-              {uploadingPct !== null ? (
+              {preparingPhoto ? (
                 <>
                   <span className="m-btn-spinner" aria-hidden="true" />
-                  <span>Uploading media…</span>
+                  <span>Preparing photo…</span>
                 </>
               ) : (
                 <>

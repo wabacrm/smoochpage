@@ -6,7 +6,6 @@ import { MohitFooter } from '../components/MohitFooter';
 import { AvatarCropModal } from '../../components/AvatarCropModal';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { UserAvatar } from '../../components/UserAvatar';
-import { usePageReady } from '../../hooks/usePageReady';
 import { apiRequest, getFreshIdToken } from '../../lib/api';
 import {
   logout,
@@ -48,7 +47,6 @@ interface GiftItem extends SavedCardEntry {
 
 export const MohitAccountPage: React.FC = () => {
   const navigate = useNavigate();
-  const ready = usePageReady(180);
   const { user, loading: authLoading, error: authError } = useAuth();
   const [history, setHistory] = useState<GiftItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>([]);
@@ -177,7 +175,7 @@ export const MohitAccountPage: React.FC = () => {
   const totalOpens = history.reduce((sum, g) => sum + (g.opens || 0), 0);
   const totalSessions = history.reduce((sum, g) => sum + (g.visits || 0), 0);
 
-  if (!ready) return <PageSkeleton variant="account" />;
+  if (authLoading) return <PageSkeleton variant="account" />;
 
   return (
     <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh' }}>

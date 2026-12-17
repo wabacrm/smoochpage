@@ -4067,3 +4067,25 @@ textarea {
     scroll-behavior: auto !important;
   }
 }
+
+/* Feedback survives unavailable vibration and respects existing transforms. */
+:where(button, a[href], [role="button"], [role="tab"]) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(200,56,90,.14);
+}
+:where(button, a[href], [role="button"], [role="tab"]):not(:disabled, [aria-disabled="true"]):active {
+  filter: brightness(.92);
+}
+:where(button, a[href], [role="button"], [role="tab"], input, textarea, select):focus-visible {
+  outline: 3px solid #c8385a;
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, [role="button"], [role="tab"]):not(:disabled, [aria-disabled="true"]):active { scale: .975; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .m-skeleton, .skeleton-block, .m-route-progress, .m-btn-spinner, .adm2-skeleton { animation: none !important; }
+}
+.phone-preview-shell:has(.sp-device) {max-width:min(96vw,1160px);height:94dvh}
+.phone-preview-shell .sp-device {flex:1}
+.phone-preview-shell .sp-viewport iframe {height:100%;width:100%}

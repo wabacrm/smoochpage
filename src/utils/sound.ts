@@ -118,12 +118,12 @@ class SoundEngine {
     });
   }
 
-  public startAmbient() {
+  public startAmbient(track: 'midnight-chime' | 'party-sparkle' = 'midnight-chime') {
     if (this.muted || this.musicPlaying) return;
     const ctx = this.getContext();
     if (!ctx) return;
     this.musicPlaying = true;
-    const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
+    const melody = track === 'party-sparkle' ? [392,493.88,587.33,783.99,659.25,587.33,880,783.99] : [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.0, 698.46];
     const playNext = () => {
       if (!this.musicPlaying || this.muted) return;
       const c = this.getContext();
@@ -142,7 +142,7 @@ class SoundEngine {
       osc.stop(c.currentTime + 0.7);
     };
     playNext();
-    this.musicTimer = window.setInterval(playNext, 750);
+    this.musicTimer = window.setInterval(playNext, track === 'party-sparkle' ? 500 : 750);
   }
 
   public stopAmbient() {

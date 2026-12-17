@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -219,7 +220,7 @@ export const OpenWhenBuilder: React.FC<TemplateBuilderProps> = ({
           margin: '0 auto',
           padding: '20px 16px 40px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: 24,
           alignItems: 'start',
         }}
@@ -398,18 +399,7 @@ export const OpenWhenBuilder: React.FC<TemplateBuilderProps> = ({
             </button>
           </div>
 
-          <div
-            style={{
-              width: '100%',
-              maxWidth: previewDevice === 'phone' ? 390 : '100%',
-              margin: '0 auto',
-              borderRadius: previewDevice === 'phone' ? 34 : 20,
-              border: previewDevice === 'phone' ? '8px solid #1D223B' : '2px solid rgba(29,34,59,0.16)',
-              overflow: 'hidden',
-              maxHeight: 700,
-              overflowY: 'auto',
-            }}
-          >
+          <DevicePreview device={previewDevice}>
             <OpenWhenExperience
               key={previewKey}
               manifest={manifest}
@@ -424,7 +414,7 @@ export const OpenWhenBuilder: React.FC<TemplateBuilderProps> = ({
                 letters: draft.letters,
               }}
             />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

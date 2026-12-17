@@ -1,3 +1,4 @@
+import { installTouchFeedback } from './creative/haptics';
 import React, { Component, Suspense, lazy, useEffect, type ErrorInfo, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { legacyMohitToRoot } from './routes';
@@ -187,14 +188,26 @@ const LegacyMohitRedirect: React.FC = () => {
   return <Navigate to={`${target}${search}${hash}`} replace />;
 };
 
+function RouteSkeleton() {
+  const { pathname } = useLocation();
+  const [, section, slug] = pathname.split('/');
+  const variant = section === 'templates' ? (slug ? 'product' : 'catalog')
+    : section === 'auth' || section === 'start' ? 'auth'
+    : section === 'account' || section === 'create' || section === 'demo' ? section
+    : section ? 'generic' : 'home';
+  return <PageSkeleton variant={variant} />;
+}
+
 export const App: React.FC = () => {
   useEffect(() => {
     initAuthListener();
+    const removeFeedback = installTouchFeedback();
     const onPreloadError = () => {
       tryAutoReloadOnStaleChunk();
     };
     window.addEventListener('vite:preloadError', onPreloadError);
     return () => {
+      removeFeedback();
       window.removeEventListener('vite:preloadError', onPreloadError);
     };
   }, []);
@@ -205,7 +218,7 @@ export const App: React.FC = () => {
       <TrackingGate />
       <RouteHead />
       <RouteErrorBoundary>
-        <Suspense fallback={<PageSkeleton />}>
+        <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           {/* Storefront (primary experience) at the domain root */}
           <Route path="/" element={<MohitHomePage />} />

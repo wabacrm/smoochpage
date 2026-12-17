@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Check, Copy } from 'lucide-react';
@@ -152,6 +153,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
             </div>
           </section>
         ) : (
+          <DevicePreview fill>
           <PackageFrame
             entry={pkg.entry}
             templateId={templateId}
@@ -162,8 +164,9 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
             onUpload={onUpload}
             onDeleteMedia={onDeleteMedia}
             onPublish={publish}
-            style={{ width: '100%', maxWidth: 520, height: '100%', borderRadius: 20, overflow: 'hidden', boxShadow: '0 10px 40px rgba(26,10,15,0.12)' }}
+            style={{width:'100%',height:'100%'}}
           />
+          </DevicePreview>
         )}
       </main>
 

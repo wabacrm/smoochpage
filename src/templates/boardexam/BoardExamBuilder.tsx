@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -686,7 +687,7 @@ export const BoardExamBuilder: React.FC<TemplateBuilderProps> = ({
             </button>
           </div>
 
-          <div className={previewDevice === 'phone' ? 'be-phone-frame' : 'be-desktop-frame'}>
+          <DevicePreview device={previewDevice}>
             <BoardExamExperience
               key={previewKey}
               manifest={manifest}
@@ -712,7 +713,7 @@ export const BoardExamBuilder: React.FC<TemplateBuilderProps> = ({
                 hugTokenReward: draft.hugTokenReward,
               }}
             />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

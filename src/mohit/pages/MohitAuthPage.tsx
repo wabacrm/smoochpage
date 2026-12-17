@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
-import { usePageReady } from '../../hooks/usePageReady';
 import { loginWithGoogle, useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../components/MohitAuthModal';
 import { safeInternalPath } from '../../utils/url';
@@ -16,7 +15,6 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
   const backUrl = safeInternalPath(params.get('back'), ROUTES.home);
 
   const { user, loading: authLoading } = useAuth();
-  const ready = usePageReady(160, mode);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
@@ -39,7 +37,7 @@ export const MohitAuthPage: React.FC<{ mode?: 'auth' | 'start' }> = ({ mode = 'a
     );
   }
 
-  if (!ready) return <PageSkeleton variant="auth" />;
+  if (authLoading) return <PageSkeleton variant="auth" />;
 
   const handleGoogleStart = async () => {
     setErrMsg(null);

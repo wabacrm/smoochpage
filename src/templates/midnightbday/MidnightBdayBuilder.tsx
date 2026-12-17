@@ -1,3 +1,4 @@
+import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -31,6 +32,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   const [searchParams] = useSearchParams();
   const entitlements = useEntitlements();
   const [draft, setDraft, clearDraft] = useTemplateDraft<MidnightBdayData>(manifest.id, MIDNIGHTBDAY_DEFAULT_DATA);
+  const [editPending, setEditPending] = useState(searchParams.has('edit'));
   const [openStep, setOpenStep] = useState<number>(1);
   const [previewDevice, setPreviewDevice] = useState<'phone' | 'desktop'>('phone');
   const [previewKey, setPreviewKey] = useState(0);
@@ -49,15 +51,18 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   useEffect(() => {
     if (!editCardId) return;
     let cancelled = false;
-    apiRequest<{ ok?: boolean; card?: CardPayload }>(`/api/card.php?id=${encodeURIComponent(editCardId)}`, {
+    apiRequest<CardPayload & { card?: CardPayload }>(`/api/card.php?id=${encodeURIComponent(editCardId)}`, {
       auth: true,
     })
       .then((res) => {
-        if (cancelled || !res.card?.midnightbday) return;
-        const mb = res.card.midnightbday;
+        if (cancelled) return;
+        const card = res.card ?? res;
+        if (!card.midnightbday) throw new Error('Missing card');
+        setEditPending(false);
+        const mb = card.midnightbday;
         setDraft({
-          recipientName: res.card.t || 'Riya',
-          senderName: res.card.f || 'Aarav',
+          recipientName: card.t || 'Riya',
+          senderName: card.f || 'Aarav',
           age: mb.age || '22',
           theme: mb.theme || 'midnight',
           alarmSubtitle: mb.alarmSubtitle || MIDNIGHTBDAY_DEFAULT_DATA.alarmSubtitle,
@@ -72,7 +77,9 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           musicTrack: mb.musicTrack || 'midnight-chime',
         });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setStepError('Could not open the original card. Reload to retry before publishing.');
+      });
     return () => {
       cancelled = true;
     };
@@ -183,7 +190,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   };
 
   return (
-    <div style={{ minHeight: '100dvh', background: '#FAF7F5', color: '#1D223B' }}>
+    <div className="mbd-builder" style={{ minHeight: '100dvh', background: '#FAF7F5', color: '#1D223B' }}>
       <header
         style={{
           position: 'sticky',
@@ -209,7 +216,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         <button
           type="button"
           onClick={finalizePublish}
-          disabled={publishing}
+          disabled={publishing || uploadingIdx !== null || editPending}
           style={{
             background: '#F43F5E',
             color: '#fff',
@@ -231,7 +238,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           margin: '0 auto',
           padding: '20px 16px 48px',
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
           gap: 24,
           alignItems: 'start',
         }}
@@ -257,8 +264,10 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
               <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    void navigator.clipboard.writeText(publishedUrl);
+                  onClick={async () => {
+                    try { await navigator.clipboard.writeText(publishedUrl); }
+                    catch { setPublishError('Could not copy automatically. Select and copy the link above.'); return; }
+                    setPublishError(null);
                     setCopied(true);
                     window.setTimeout(() => setCopied(false), 1800);
                   }}
@@ -320,6 +329,14 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                   />
                 </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <label htmlFor="song">Soundtrack</label>
+                  <select id="song" value={draft.musicTrack} onChange={e=>setDraft({...draft,musicTrack:e.target.value as MidnightBdayData['musicTrack']})}>
+                    <option value="midnight-chime">Midnight chime</option>
+                    <option value="party-sparkle">Party sparkle</option>
+                    <option value="silent">Silent</option>
+                  </select>
+                </div>
+                <div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
                   {(Object.keys(MIDNIGHTBDAY_THEMES) as MidnightBdayTheme[]).map((k) => {
                     const t = MIDNIGHTBDAY_THEMES[k];
                     return (
@@ -359,10 +376,13 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             </button>
             {openStep === 2 && (
               <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
+                <label htmlFor="wish-first">What little thing do they do that makes you smile?</label>
                 {draft.wishes.map((w, idx) => (
                   <input
                     key={idx}
                     type="text"
+                    id={idx===0?'wish-first':undefined}
+                    aria-label={'Wish '+(idx+1)}
                     value={w}
                     maxLength={140}
                     placeholder={`Balloon wish #${idx + 1}`}
@@ -406,6 +426,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             </button>
             {openStep === 3 && (
               <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
+                <label>What happened just after each photo?</label>
                 {draft.memories.map((mem, idx) => (
                   <div key={mem.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}>
                     <input
@@ -432,6 +453,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                   </div>
                 ))}
 
+                <label>What would you love to do together this year?</label>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   {draft.prizes.map((p, idx) => (
                     <input
@@ -450,6 +472,8 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                   ))}
                 </div>
 
+                <label htmlFor="birthday-ending">A parting thought</label>
+                <textarea id="birthday-ending" value={draft.finaleNote} maxLength={240} onChange={e=>setDraft({...draft, finaleNote:e.target.value})}/>
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
                   <Lock size={14} /> Optional 4-digit PIN
                   <input
@@ -478,7 +502,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         </div>
 
         {/* Live Preview */}
-        <div style={{ position: 'sticky', top: 76 }}>
+        <div className="mbd-live" style={{ position: 'sticky', top: 76 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
             <span style={{ fontSize: 12.5, fontWeight: 700, color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
               <Sparkles size={14} color="#F43F5E" /> Live Interactive Preview
@@ -501,26 +525,14 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             </div>
           </div>
 
-          <div
-            style={{
-              width: previewDevice === 'phone' ? 375 : '100%',
-              maxWidth: '100%',
-              height: 640,
-              margin: '0 auto',
-              borderRadius: 24,
-              overflowY: 'auto',
-              overflowX: 'hidden',
-              border: '8px solid #1E1B4B',
-              boxShadow: '0 24px 50px rgba(30, 27, 75, 0.2)',
-            }}
-          >
+          <DevicePreview device={previewDevice}>
             <MidnightBdayExperience
               key={previewKey}
               manifest={manifest}
               data={draft as unknown as Record<string, unknown>}
               mode="preview"
             />
-          </div>
+          </DevicePreview>
         </div>
       </div>
 

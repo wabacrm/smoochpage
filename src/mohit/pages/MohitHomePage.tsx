@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Star } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
-import { usePageReady } from '../../hooks/usePageReady';
 import { BouquetHomeHero } from '../components/BouquetHomeHero';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
@@ -66,8 +65,8 @@ const FAQS = [
 ];
 
 export const MohitHomePage: React.FC = () => {
-  const ready = usePageReady(220);
-  const { products, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
+  const { products, loading: catalogLoading, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
+  const ready = !catalogLoading || catalogSource !== 'fallback';
   const [slide, setSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 

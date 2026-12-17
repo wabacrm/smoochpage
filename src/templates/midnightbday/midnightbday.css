@@ -10,7 +10,7 @@
   justify-content: space-between;
   padding: 16px 18px 28px;
   box-sizing: border-box;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: 'DM Sans', 'Poppins', sans-serif;
   transition: background 0.8s ease;
 }
 
@@ -90,7 +90,7 @@
   text-align: center;
   padding: 12px 4px;
   box-sizing: border-box;
-  animation: mbdFadeIn 0.55s ease both;
+
 }
 
 @keyframes mbdFadeIn {
@@ -99,7 +99,7 @@
 }
 
 .mbd-serif-hero {
-  font-family: 'Georgia', serif;
+  font-family: inherit;
   font-size: clamp(28px, 4.5vw, 48px);
   font-weight: 800;
   line-height: 1.12;
@@ -121,7 +121,7 @@
 .mbd-coral-cta {
   border: none;
   border-radius: 999px;
-  background: linear-gradient(90deg, #FF5E62 0%, #FF9966 100%);
+  background: linear-gradient(110deg,#ac2347,#c8385a);
   color: #FFFFFF;
   font-size: 14px;
   font-weight: 800;
@@ -154,8 +154,8 @@
 }
 
 .mbd-balloon-btn {
-  width: 72px;
-  height: 88px;
+  width: 57px;
+  height: 72px;
   border-radius: 50% 50% 46% 46%;
   border: none;
   cursor: pointer;
@@ -194,8 +194,8 @@
 
 .mbd-polaroid img {
   width: 100%;
-  height: 260px;
-  object-fit: cover;
+  height: min(230px, 32dvh);
+  object-fit: contain;
   border-radius: 3px;
   display: block;
 }
@@ -225,7 +225,7 @@
   padding: 24px 22px 28px;
   text-align: left;
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.48);
-  font-family: 'Georgia', serif;
+  font-family: inherit;
   line-height: 28px;
   font-size: 15px;
   position: relative;
@@ -234,8 +234,8 @@
 
 .mbd-doors-wrap {
   position: relative;
-  width: 280px;
-  height: 360px;
+  width: min(100%,280px);
+  height: min(400px, 55dvh);
   perspective: 1000px;
   margin: 10px auto 16px;
   border-radius: 16px;
@@ -281,4 +281,100 @@
   height: auto;
   filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.55));
   animation: mbdFloat 2.8s ease-in-out infinite;
+}
+
+.mbd-root, .mbd-builder { overflow-wrap:anywhere; font-family:'DM Sans','Poppins',sans-serif; }
+.mbd-root *, .mbd-builder * { box-sizing:border-box; min-width:0; }
+.mbd-root button, .mbd-builder :is(button,input,textarea,select) { font-family:inherit; }
+.mbd-root .mbd-stage:focus { outline:none; }
+.mbd-stage > * { max-width:100%; }
+.mbd-stage p { max-width:min(100%,44ch); line-height:1.55; }
+.mbd-topbar > div { flex-shrink:0; }
+.mbd-pill-btn { min-height:40px; }
+.mbd-intro-bg {
+  background:radial-gradient(ellipse at 50% 36%, #ffc5d4, transparent 54%),linear-gradient(145deg,#fff4ec,#ffebed 52%,#ffdfc8);
+}
+.mbd-intro-bg::before {
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(circle,#fffb 1px,transparent 2px) 0 0/71px 63px,
+    radial-gradient(circle,#e888603d 2px,transparent 4px) 40px 30px/113px 89px;
+}
+.mbd-night-bg[data-theme="midnight"] {background:radial-gradient(ellipse at 50% 35%,#512143,#23183d 58%,#100e23)}
+.mbd-night-bg[data-theme="noir"] {background:radial-gradient(ellipse at top,#434058,#11131c 75%)}
+.mbd-night-bg[data-theme="cream"] {background:radial-gradient(ellipse at top,#fffdf8,#ffe6c8);color:#66223c}
+.mbd-night-bg[data-theme="cream"] :is(.mbd-pill-btn,.mbd-wish) {border-color:#9c536866}
+.mbd-root[data-theme="cream"] .mbd-kicker {color:#973554}
+.mbd-clock {font-size:clamp(40px,10vw,82px);font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums;animation:mbdFadeIn .26s both}
+.mbd-kicker {letter-spacing:.18em;text-transform:uppercase;font-size:11px;font-weight:800;color:#ffcd99}
+.mbd-intro-bg .mbd-kicker {color:#962d4b}
+.mbd-tree {width:min(100%, 410px, 44dvh);filter:drop-shadow(0 7px 9px #b6325326)}
+.mbd-tree use, .mbd-tree text {transform-box:fill-box;transform-origin:center;animation:mbdBloom .48s cubic-bezier(.15,.9,.4,1.4) both}
+.mbd-tree circle,.mbd-tree text {animation:mbdFadeIn .5s 1.5s both}
+@keyframes mbdBloom {from{transform:translateY(15px) scale(0);opacity:0}to{transform:scale(1);opacity:1}}
+.mbd-balloons-grid {width:min(100%,460px);gap:12px;margin:10px 0}
+.mbd-balloon-wrap {height:104px;width:57px;align-items:center;justify-content:center}
+.mbd-token {width:44px;height:44px;border:2px solid #fff9;border-radius:50%;font-size:18px;font-weight:800;color:#271632;cursor:pointer;animation:mbdBloom .38s both}
+.mbd-token[aria-pressed=true] {box-shadow:0 0 0 4px #ffb67f77,0 0 26px #ffb67f88}
+.mbd-wish,.mbd-receipt {display:grid;place-items:center;padding:16px 20px;background:#fff1;border:1px solid #f6c69688;border-radius:18px;margin:0 auto 20px}
+.mbd-wish {width:min(100%,420px);min-height:116px;font-size:16px;line-height:1.45}
+.mbd-wish > div,.mbd-polaroid img {animation:mbdFadeIn .4s both}
+.mbd-polaroid {touch-action:pan-y;position:relative}
+.mbd-polaroid::before {content:'';position:absolute;top:-12px;left:39%;width:22%;height:22px;background:#ffd5b5d9;transform:rotate(-6deg)}
+.mbd-env-shell {position:relative;background:linear-gradient(32deg,#eabb89 35%,transparent 35.3%),linear-gradient(-32deg,#efc997 35%,transparent 35.3%),linear-gradient(#ffefd9,#f4cd9b)}
+.mbd-env-shell > div:nth-child(3) {background:radial-gradient(circle at 34% 24%,#e86b71,#a81332 68%) !important;outline:1px solid #ffd5a3;outline-offset:-6px}
+.mbd-letter-paper {animation:mbdUnfold .65s ease both;transform-origin:bottom}
+@keyframes mbdUnfold {from{opacity:0;transform:perspective(800px) translateY(70px) rotateX(-65deg)}to{opacity:1;transform:none}}
+.mbd-wheel-box {position:relative;width:min(88%,310px,40dvh);aspect-ratio:1;margin:12px auto}
+.mbd-wheel-box::before {content:'';position:absolute;top:-12px;left:calc(50% - 12px);border:12px solid transparent;border-top:30px solid #fff5e1;z-index:1;filter:drop-shadow(0 3px 3px #4e193599)}
+.mbd-wheel {position:absolute;inset:0;border-radius:50%;border:7px double #ffc27d;box-shadow:0 0 36px #ff968449;transition:transform 2.35s cubic-bezier(.18,.72,.12,1);display:grid;place-items:center}
+.mbd-wheel b {position:absolute;inset:0;padding-top:9%;font-size:20px}
+.mbd-wheel span {display:grid;place-items:center;width:25%;aspect-ratio:1;border-radius:50%;background:#fff3da;color:#bb2041;font-size:28px;z-index:1;box-shadow:0 4px 14px #61263455}
+.mbd-promise {font-size:19px;font-weight:700}
+.mbd-handle {position:absolute;inset:0;margin:auto;z-index:4;background:#ffdaa2;color:#a61743;border-radius:50%;width:56px;height:56px;border:3px double #9c5623;font-size:24px;cursor:pointer}
+.mbd-door-panel.open {pointer-events:none}
+.mbd-door-panel {color:#ffc87d;box-shadow:inset 0 0 0 12px #380e31,inset 0 0 0 13px #ebbe7755}
+.mbd-builder header {flex-wrap:wrap}
+.mbd-builder input,.mbd-builder textarea {width:100%}
+.mbd-builder label {font-size:14px;font-weight:600}
+.mbd-builder select {padding:10px;border:1px solid #e6c7cd;border-radius:10px;background:white;color:inherit}
+.mbd-builder .mbd-root, [data-testid="live-preview-midnightbday"] .mbd-root {min-height:100%}
+@media(max-width:700px){
+ .mbd-builder header > div {order:3;width:100%;text-align:center}
+ .mbd-builder :is(input,select,textarea){font-size:16px!important}
+ .mbd-builder .mbd-live {position:static!important}
+}
+@media(prefers-reduced-motion:reduce){
+ .mbd-root,.mbd-root * {animation:none!important;transition:none!important}
+}
+.mbd-balloon-wrap {animation-iteration-count:1}
+.mbd-builder textarea {border-radius:10px;padding:10px;border:1px solid #cbd5e1}
+.mbd-builder .mbd-live > div:first-child {flex-wrap:wrap;gap:8px}
+.mbd-stage .mbd-polaroid button {min-width:48px}
+
+.mbd-root {container-type:inline-size}
+.mbd-wheel {overflow:hidden}
+.mbd-wheel-box {overflow:clip;overflow-clip-margin:14px}
+@container (max-width:380px) {
+  .mbd-stage .mbd-serif-hero {font-size:26px}
+  .mbd-wheel-box {width:min(74%,270px)}
+  .mbd-stage .mbd-polaroid img {height:min(195px,30dvh)}
+  .mbd-stage .mbd-balloons-grid {gap:8px}
+}
+@media(max-height:680px) {
+  .mbd-root {padding:8px 10px}
+  .mbd-stage {padding:6px 0}
+  .mbd-stage .mbd-serif-hero {font-size:22px;margin:4px 0}
+  .mbd-stage .mbd-balloon-wrap {height:62px;width:48px}
+  .mbd-stage .mbd-balloon-wrap svg {height:6px}
+  .mbd-balloon-btn {width:44px;height:54px}
+  .mbd-balloon-btn::after {width:9px;height:14px;left:10px;top:8px}
+  .mbd-stage .mbd-wish {font-size:14px;min-height:75px;padding:8px;margin-bottom:10px}
+  .mbd-kicker {margin:6px 0}
+  .mbd-stage .mbd-polaroid {margin:0 0 8px;padding:8px}
+  .mbd-stage .mbd-polaroid img {height:24dvh}
+  .mbd-bow-area,.mbd-bow-area svg {height:96px}
+  .mbd-tree {width:34dvh}
+  .mbd-stage .mbd-doors-wrap {height:45dvh}
+  .mbd-stage .mbd-wheel-box {width:32dvh}
+  .mbd-cat-mascot {width:24dvh}
 }
