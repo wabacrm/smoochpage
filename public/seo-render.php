@@ -47,7 +47,7 @@ if ($status === 503) {
 } else {
     $etag = '"' . sha1($cleanPath . '|v' . ($catalog['cache_version'] ?? 1) . '|' . ($catalog['cache_updated_at'] ?? 0) . '|' . (string)$payload['title']) . '"';
     header('ETag: ' . $etag);
-    header('Cache-Control: public, max-age=' . SEO_CACHE_MAX_AGE_SECONDS . ', must-revalidate');
+    header('Cache-Control: no-cache, must-revalidate');
     if (isset($_SERVER['HTTP_IF_NONE_MATCH']) && trim((string)$_SERVER['HTTP_IF_NONE_MATCH']) === $etag) {
         http_response_code(304);
         exit;

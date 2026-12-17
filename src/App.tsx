@@ -28,11 +28,12 @@ function isChunkLoadError(err: unknown): boolean {
 
 function tryAutoReloadOnStaleChunk(): boolean {
   try {
-    const last = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || '0');
+    const pathKey = `${CHUNK_RELOAD_KEY}:${window.location.pathname}`;
+    const last = Number(sessionStorage.getItem(pathKey) || '0');
     const now = Date.now();
-    // Allow at most one automatic reload per 15 seconds to avoid loops
-    if (now - last > 15_000) {
-      sessionStorage.setItem(CHUNK_RELOAD_KEY, String(now));
+    // Allow one automatic reload per 5 seconds per path to recover from stale chunks or mobile bfcache
+    if (now - last > 5_000) {
+      sessionStorage.setItem(pathKey, String(now));
       window.location.reload();
       return true;
     }
@@ -49,24 +50,38 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   return lazy(async () => {
     try {
       return await importer();
-    } catch (err) {
-      if (isChunkLoadError(err) && tryAutoReloadOnStaleChunk()) {
-        // Keep Suspense pending while browser reloads fresh index.html
-        return new Promise<{ default: T }>(() => {});
+    } catch (firstErr) {
+      // Retry once after a brief pause for transient mobile network / fast back-forward aborts
+      if (isChunkLoadError(firstErr)) {
+        await new Promise((r) => setTimeout(r, 250));
+        try {
+          return await importer();
+        } catch (err) {
+          if (isChunkLoadError(err) && tryAutoReloadOnStaleChunk()) {
+            return new Promise<{ default: T }>(() => {});
+          }
+          throw err;
+        }
       }
-      throw err;
+      throw firstErr;
     }
   });
 }
 
 class RouteErrorBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; resetKey?: string },
   { hasError: boolean; isChunkError: boolean }
 > {
   state = { hasError: false, isChunkError: false };
 
   static getDerivedStateFromError(error: unknown) {
     return { hasError: true, isChunkError: isChunkLoadError(error) };
+  }
+
+  componentDidUpdate(prevProps: { resetKey?: string }) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, isChunkError: false });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -167,11 +182,17 @@ function RouteSkeleton() {
   return <PageSkeleton variant={variant} />;
 }
 
+const RoutedBoundary: React.FC<{ children: ReactNode }> = ({ children }) => {
+  const { pathname, search } = useLocation();
+  return <RouteErrorBoundary resetKey={`${pathname}${search}`}>{children}</RouteErrorBoundary>;
+};
+
 export const App: React.FC = () => {
   useEffect(() => {
     initAuthListener();
     const removeFeedback = installTouchFeedback();
-    const onPreloadError = () => {
+    const onPreloadError = (e: Event) => {
+      e.preventDefault();
       tryAutoReloadOnStaleChunk();
     };
     window.addEventListener('vite:preloadError', onPreloadError);
@@ -186,7 +207,7 @@ export const App: React.FC = () => {
       <RouteProgressBar />
       <TrackingGate />
       <RouteHead />
-      <RouteErrorBoundary>
+      <RoutedBoundary>
         <Suspense fallback={<RouteSkeleton />}>
         <Routes>
           {/* Storefront (primary experience) at the domain root */}
@@ -236,7 +257,7 @@ export const App: React.FC = () => {
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
         </Suspense>
-      </RouteErrorBoundary>
+      </RoutedBoundary>
     </BrowserRouter>
   );
 };
