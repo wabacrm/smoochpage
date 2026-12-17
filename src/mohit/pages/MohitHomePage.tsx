@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Star } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { usePageReady } from '../../hooks/usePageReady';
+import { BouquetHomeHero } from '../components/BouquetHomeHero';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { useCatalog } from '../data/catalog';
@@ -165,53 +166,8 @@ export const MohitHomePage: React.FC = () => {
           </Link>
         </div>
 
-        {/* 2b. Independent 3D Bouquet Studio Entry */}
-        <Link
-          to={ROUTES.bouquet}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 16,
-            padding: '18px 22px',
-            borderRadius: 22,
-            background: 'linear-gradient(135deg, #1D223B 0%, #2E355B 100%)',
-            color: '#FFFFFF',
-            textDecoration: 'none',
-            marginBottom: 32,
-            boxShadow: '0 14px 32px rgba(29, 34, 59, 0.16)',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ minWidth: 0, flex: '1 1 240px' }}>
-            <span style={{ display: 'inline-block', fontSize: 10.5, fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#E4A5B5', marginBottom: 4 }}>
-              NEW · 3D BOUQUET STUDIO
-            </span>
-            <h3 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800, color: '#FFFFFF' }}>
-              Build a Custom 3D Flower Bouquet
-            </h3>
-            <p style={{ margin: 0, fontSize: 13, color: 'rgba(255,255,255,0.78)' }}>
-              Pick every bloom, wrap &amp; secret flower note — ₹1 per piece.
-            </p>
-          </div>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: '#E4A5B5',
-              color: '#1D223B',
-              fontSize: 13,
-              fontWeight: 800,
-              padding: '10px 18px',
-              borderRadius: 9999,
-              flexShrink: 0,
-            }}
-          >
-            <span>Make a Bouquet</span>
-            <ChevronRight size={15} />
-          </span>
-        </Link>
+        {/* 2b. 3D Bouquet studio entry */}
+        <BouquetHomeHero />
 
         {/* 3. Pick a Template */}
         <div className="m-sec-head">
