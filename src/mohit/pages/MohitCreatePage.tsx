@@ -1,6 +1,10 @@
+import { DraftOwner } from '../../templates/runtime';
+import { MohitAuthModal } from '../components/MohitAuthModal';
+import { stage } from '../../utils/funnel';
+import { useStage } from '../../utils/useStage';
 import { DevicePreview } from '../../components/DevicePreview';
-import React, { Suspense, useRef, useState, useMemo } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import React, { Suspense, useRef, useState } from 'react';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   ArrowLeft,
@@ -31,7 +35,6 @@ import type {
   SenderPersona,
 } from '../../types/card';
 import {
-  buildShareUrl,
   compressImageToDataUrl,
   generateShortId,
   saveCardAndBuildShareUrl,
@@ -41,7 +44,7 @@ import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { getMohitProduct, useCatalog } from '../data/catalog';
 import '../mohit.css';
 import { requestNotificationsRefresh } from '../../lib/notifications';
-import { templatePath, createPath, authPath } from '../../routes';
+import { templatePath } from '../../routes';
 
 const HISTORY_KEY = 'ptrexx_card_history_v1';
 
@@ -57,10 +60,42 @@ const HEARD_FROM = [
 
 export const MohitCreatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
+  const { search } = useLocation();
+  const edit = new URLSearchParams(search).get('edit');
+  const { initialized, user } = useAuth();
+  // Keep the same tree through popup, credential errors and guest sign-in.
+  // A logout or account switch must discard the previous owner's editor.
+  const owner = user?.id ?? null;
+  const [session, setSession] = useState({ owner, revision: 0 });
+  if (session.owner !== owner) {
+    setSession({ owner, revision: session.revision + (session.owner === null ? 0 : 1) });
+  }
+  if (!initialized) return <PageSkeleton variant="create" />;
+  if (edit && !user) {
+    return <div className="mohit-root">
+      <MohitAuthModal open onClose={() => window.location.assign(slug ? templatePath(slug) : '/templates')} />
+    </div>;
+  }
+  return <DraftOwner.Provider value={owner === null ? null : String(owner)}>
+    <CreatorSession key={JSON.stringify([slug, edit, session.revision])} />
+  </DraftOwner.Provider>;
+};
+
+const CreatorSession: React.FC = () => {
+  const { slug } = useParams<{ slug: string }>();
   const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
   const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
+  React.useEffect(() => {
+    if (!ready || slug !== product.slug || product.pkg) return;
+    const changed = (e: Event) => {
+      if (!(e.target instanceof HTMLElement) || e.target.closest('[role="dialog"],.sp-viewport')) return;
+      stage('personalization_started');
+      document.removeEventListener('input', changed);
+    };
+    document.addEventListener('input', changed);
+    return () => document.removeEventListener('input', changed);
+  }, [ready, slug, product.slug, product.pkg]);
   const tpl = getTemplateByKey(product.templateKey);
   const [draftIframeLoaded, setDraftIframeLoaded] = useState(false);
 
@@ -100,13 +135,17 @@ export const MohitCreatePage: React.FC = () => {
 
   const fileRef = useRef<HTMLInputElement | null>(null);
 
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
+  const [initialSender] = useState(user?.name);
+  const [loginOpen, setLoginOpen] = useState(false);
+  useStage('create_started', ready && product.slug === slug, slug);
+  useStage('preview_started', step === 2, slug);
 
   const buildPayload = (): CardPayload => ({
     k: product.templateKey,
     oc: product.categoryLabel,
     t: toName.trim() || 'Aditi',
-    f: fromName.trim() || user?.name || 'Rohan',
+    f: fromName.trim() || initialSender || 'A friend',
     m: message.trim() || tpl.presets[lang][0],
     s: persona,
     i: generateShortId(),
@@ -116,17 +155,6 @@ export const MohitCreatePage: React.FC = () => {
     ...(photoDataUrl ? { p: photoDataUrl } : {}),
     ...(passcode.trim() ? { pc: passcode.trim() } : {}),
   });
-
-  const livePreviewUrl = useMemo(() => buildShareUrl(buildPayload()), [
-    toName,
-    fromName,
-    message,
-    persona,
-    lang,
-    photoDataUrl,
-    passcode,
-    product.templateKey,
-  ]);
 
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -159,6 +187,7 @@ export const MohitCreatePage: React.FC = () => {
   };
 
   const finalizePublish = async () => {
+    if (!user) { setLoginOpen(true); return; }
     if (publishingRef.current) return;
     publishingRef.current = true;
     setPublishing(true);
@@ -218,6 +247,7 @@ export const MohitCreatePage: React.FC = () => {
     entitlements.credits_remaining > 0;
 
   const handleSharePublish = () => {
+    if (!user) { setLoginOpen(true); return; }
     if (!hasPublishEntitlement) {
       setCheckoutOpen(true);
       return;
@@ -253,34 +283,9 @@ export const MohitCreatePage: React.FC = () => {
     }
   };
 
-  if (!ready || authLoading) return <PageSkeleton variant="create" />;
+  if (!ready) return <PageSkeleton variant="create" />;
 
-  if (!user) {
-    return (
-      <div className="mohit-root" style={{ background: '#FAF7F5', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div className="m-auth-card" style={{ maxWidth: 420, padding: 28, textAlign: 'center', background: '#fff' }}>
-          <h1 className="m-editorial-h2">Sign in to personalise {product.title}</h1>
-          <p className="m-panel-lead">Takes a few seconds with Google or Email.</p>
-          <button
-            type="button"
-            className="m-auth-cta"
-            onClick={() => {
-              triggerNavigationPulse();
-              navigate(authPath({ mode: 'start', next: createPath(product.slug), back: templatePath(product.slug) }));
-            }}
-          >
-            Continue to Sign in →
-          </button>
-          <Link
-            to={templatePath(product.slug)}
-            style={{ display: 'inline-block', marginTop: 14, fontSize: 13, color: 'var(--m-mute)', textDecoration: 'underline' }}
-          >
-            ← Back to {product.title}
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  if (slug !== product.slug) return <p>Template unavailable. <Link to="/templates">Browse templates</Link></p>;
 
   if (product.pkg) {
     return <PackageCreate product={product} />;
@@ -468,15 +473,15 @@ export const MohitCreatePage: React.FC = () => {
         {step === 2 && (
           <div style={{ textAlign: 'center' }}>
             <div className="m-draft-pill">
-              🎁 Draft Preview · Link ready · Share to publish live
+              🎁 Free preview · Publish to get your link
             </div>
             <DevicePreview>
               {!draftIframeLoaded && (
                 <div className="m-skeleton" style={{ position: 'absolute', inset: 0, borderRadius: 0 }} />
               )}
               <iframe
-                key={livePreviewUrl}
-                src={livePreviewUrl}
+                ref={frame => { if (frame) Object.assign(frame, { giftPreview: buildPayload() }); }}
+                src={`/${product.templateKey}/#preview`}
                 title="Draft Gift Preview"
                 onLoad={() => setDraftIframeLoaded(true)}
                 style={{ width: '100%', height: '100%', border: 'none' }}
@@ -510,6 +515,7 @@ export const MohitCreatePage: React.FC = () => {
                     if (!navigator.clipboard?.writeText) return;
                     try {
                       await navigator.clipboard.writeText(publishedUrl);
+                      stage('link_copied');
                       setCopied(true);
                       window.setTimeout(() => setCopied(false), 1800);
                     } catch {
@@ -585,7 +591,7 @@ export const MohitCreatePage: React.FC = () => {
                       apiRequest('/api/account.php?action=feedback', {
                         method: 'POST',
                         auth: true,
-                        body: { email: user.email, heard_from: src },
+                        body: { email: user?.email, heard_from: src },
                       }).catch(() => {});
                     }}
                   >
@@ -642,7 +648,7 @@ export const MohitCreatePage: React.FC = () => {
                 </>
               ) : (
                 <>
-                  <span>Save &amp; preview</span>
+                  <span>Preview free</span>
                   <ArrowRight size={15} />
                 </>
               )}
@@ -749,7 +755,7 @@ export const MohitCreatePage: React.FC = () => {
                   apiRequest('/api/account.php?action=feedback', {
                     method: 'POST',
                     auth: true,
-                    body: { email: user.email, score: feedbackScore },
+                    body: { email: user?.email, score: feedbackScore },
                   }).catch(() => {});
                   window.setTimeout(() => setFeedbackOpen(false), 750);
                 }}
@@ -768,6 +774,7 @@ export const MohitCreatePage: React.FC = () => {
         </div>
       )}
 
+      <MohitAuthModal open={loginOpen} onClose={() => setLoginOpen(false)} />
       <ProUpgradeModal
         open={checkoutOpen}
         templateSlug={product.slug}

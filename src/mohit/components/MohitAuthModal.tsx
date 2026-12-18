@@ -1,3 +1,5 @@
+import { stage } from '../../utils/funnel';
+import { useStage } from '../../utils/useStage';
 import React, { useState } from 'react';
 import { Eye, EyeOff, KeyRound, X } from 'lucide-react';
 import {
@@ -33,6 +35,8 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
+  const creating = /^\/(create\/|old(?:\/|$))/.test(window.location.pathname);
+  useStage('login_prompt', open && creating);
   if (!open) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -59,6 +63,9 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
       }
       setStatusMsg(tab === 'signup' ? '🎉 Account created!' : '✨ Welcome back!');
       window.setTimeout(() => {
+        if (creating) stage('login_completed');
+        setPassword('');
+        setStatusMsg(null);
         onSuccess?.(syncedUser);
         onClose();
       }, 350);
@@ -78,6 +85,9 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
       trackEvent('Lead', { method: 'google' });
       setStatusMsg('✨ Signed in with Google!');
       window.setTimeout(() => {
+        if (creating) stage('login_completed');
+        setPassword('');
+        setStatusMsg(null);
         onSuccess?.(syncedUser);
         onClose();
       }, 250);
@@ -89,8 +99,8 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
   };
 
   return (
-    <div className="m-auth-backdrop" onClick={onClose}>
-      <div className="m-auth-card" onClick={(e) => e.stopPropagation()}>
+    <div className="mohit-root m-auth-backdrop" style={{zIndex: 10000, minHeight: 0}} onClick={onClose}>
+      <div className="m-auth-card" role="dialog" aria-modal="true" aria-label="Sign in" style={{maxHeight:"94dvh",overflowY:"auto"}} onClick={(e) => e.stopPropagation()}>
         <div className="m-auth-head">
           <button type="button" className="m-auth-close" aria-label="Close" onClick={onClose}>
             <X size={16} />
@@ -100,7 +110,7 @@ export const MohitAuthModal: React.FC<MohitAuthModalProps> = ({
           </span>
           <h2>SmoochPage ✦</h2>
           <p>
-            {tab === 'signup'
+            {creating && tab !== 'reset' ? 'Sign in to publish. Your draft stays here while you sign in.' : tab === 'signup'
               ? 'Make someone feel truly special'
               : tab === 'reset'
               ? 'We will send you a quick reset link'

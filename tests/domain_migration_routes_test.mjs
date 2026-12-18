@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // Domain migration regression suite: storefront at "/", classic studio at "/old/",
 // legacy /mohit/* compatibility, route precedence, recipient links, server rewrites and SEO files.
 import assert from 'node:assert/strict';
@@ -104,7 +105,7 @@ test('Route helpers build root paths and encode parameters', () => {
 });
 
 test('No stale /mohit public paths remain in application source', () => {
-  const allowed = new Set(['src/routes.ts', 'src/App.tsx', 'src/utils/analytics.ts']);
+  const allowed = new Set(['src/routes.ts', 'src/App.tsx', 'src/utils/analytics.ts', 'src/seo/policy.ts']);
   const walk = (dir) =>
     fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((e) =>
       e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]
@@ -122,7 +123,7 @@ test('No stale /mohit public paths remain in application source', () => {
     offenders.push(`${file}: ${hits.join(', ')}`);
   }
   assert.deepEqual(offenders, []);
-  for (const f of ['public/api/lib/mailer.php', 'public/api/admin.php', 'public/sitemap.xml']) {
+  for (const f of ['public/api/lib/mailer.php', 'public/api/admin.php', 'public/seo-sitemap.php']) {
     assert.equal(/smoochpage\.store\/mohit/.test(read(f)), false, f);
   }
   const mailer = read('public/api/lib/mailer.php');
@@ -130,9 +131,10 @@ test('No stale /mohit public paths remain in application source', () => {
   assert.match(mailer, /https:\/\/smoochpage\.store\/account\?tab=payments/);
 });
 
-test('Classic studio sends sign-in back to /old and links to root account pages', () => {
+test('Classic studio keeps sign-in inside /old and links to root account pages', () => {
   const creator = read('src/pages/CreatorPage.tsx');
-  assert.match(creator, /authPath\(\{ next: window\.location\.pathname \+ window\.location\.search, back: window\.location\.pathname \}\)/);
+  assert.match(creator, /<MohitAuthModal open/);
+  assert.doesNotMatch(creator, /authPath\(/);
   assert.match(creator, /to=\{ROUTES\.account\}/);
   assert.match(read('src/components/ProUpgradeModal.tsx'), /authPath\(\{ next: window\.location\.pathname \+ window\.location\.search \}\)/);
 });
@@ -162,7 +164,7 @@ test('.htaccess: legacy 301s before SPA fallback, deploy-state file denied, API 
   const idx = (s) => ht.indexOf(s);
   assert.ok(idx('RewriteRule ^mohit/?$ / [R=301,L]') > 0);
   assert.ok(idx('RewriteRule ^mohit/(.*)$ /$1 [R=301,L]') > 0);
-  assert.ok(idx('RewriteRule ^mohit/(.*)$ /$1 [R=301,L]') < idx('RewriteRule ^ /index.html [L]'));
+  assert.ok(idx('RewriteRule ^mohit/(.*)$ /$1 [R=301,L]') < idx('RewriteRule ^ /seo-render.php [L]'));
   assert.ok(idx('RewriteRule ^mohit/?$ / [R=301,L]') > idx('RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]'));
   assert.match(ht, /<Files "\.ftp-deploy-sync-state\.json">[\s\S]*?Require all denied[\s\S]*?<\/Files>/);
   assert.match(ht, /RewriteRule \^\\\.ftp-deploy-sync-state\\\.json\$ - \[F,L\]/);
@@ -194,7 +196,11 @@ test('robots.txt and sitemap.xml use root URLs and keep private routes out', () 
     assert.match(robots, new RegExp(`^Disallow: ${r.replace('/', '\\/')}$`, 'm'), r);
   }
   assert.equal(/^Disallow: \/templates/m.test(robots), false);
-  const sitemap = read('public/sitemap.xml');
+  assert.ok(read('public/.htaccess').includes('RewriteRule ^sitemap\\.xml$ /seo-sitemap.php [L]'));
+  const sitemap = execFileSync('php', ['-r', `
+    require "public/api/lib/seo.php";
+    echo seoBuildSitemapXml(seoLoadManifest("dist"), [["slug"=>"loveflix"]]);
+  `], { cwd: ROOT, encoding:'utf8' });
   assert.match(sitemap, /<loc>https:\/\/smoochpage\.store\/<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/smoochpage\.store\/templates<\/loc>/);
   assert.match(sitemap, /<loc>https:\/\/smoochpage\.store\/templates\/loveflix<\/loc>/);

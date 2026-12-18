@@ -17,7 +17,7 @@ import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { getFreshIdToken } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
-import { authPath, templatePath } from '../../routes';
+import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
 import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
@@ -288,9 +288,7 @@ export const StarlightBuilder: React.FC<TemplateBuilderProps> = ({
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           {!user && (
-            <Link to={authPath({ next: `/create/${productSlug}` })} style={{ fontSize: 12, fontWeight: 600, color: '#8e2f43' }}>
-              Sign in to Publish
-            </Link>
+            <span style={{ fontSize: 12 }}>Free preview</span>
           )}
         </div>
       </header>

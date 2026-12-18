@@ -1,3 +1,4 @@
+import { stage } from './funnel';
 import { useEffect, useState } from 'react';
 import { apiRequest, ApiError } from '../lib/api';
 import { subscribeAuth } from '../lib/auth';
@@ -341,11 +342,13 @@ export async function startRazorpayCheckout({
     return;
   }
   checkoutInFlight = true;
+  if (templateSlug) stage('begin_checkout');
 
   try {
     const sdkLoaded = await loadRazorpayScript();
     if (!sdkLoaded) {
       checkoutInFlight = false;
+      if (templateSlug) stage('checkout_error');
       onError('Could not load Razorpay Checkout. Please check your internet connection.');
       return;
     }
@@ -371,6 +374,7 @@ export async function startRazorpayCheckout({
       });
     } catch (err) {
       checkoutInFlight = false;
+      if (templateSlug) stage('checkout_error');
       if (err instanceof ApiError && err.status === 401) {
         onError('Please sign in to your account before purchasing.');
       } else {
@@ -381,6 +385,7 @@ export async function startRazorpayCheckout({
 
     if (!orderData.order_id || !orderData.key_id) {
       checkoutInFlight = false;
+      if (templateSlug) stage('checkout_error');
       onError('Server returned an incomplete payment order.');
       return;
     }
@@ -422,6 +427,7 @@ export async function startRazorpayCheckout({
       modal: {
         ondismiss: () => {
           checkoutInFlight = false;
+          if (templateSlug) stage('checkout_closed');
           onCancel?.();
         },
       },
@@ -445,6 +451,7 @@ export async function startRazorpayCheckout({
           });
 
           if (!verifyData.verified) {
+            if (templateSlug) stage('verification_error');
             checkoutInFlight = false;
             onError('Payment verification failed.');
             return;
@@ -474,6 +481,7 @@ export async function startRazorpayCheckout({
           onSuccess(license, latestEntitlements);
         } catch (err) {
           checkoutInFlight = false;
+          if (templateSlug) stage('verification_error');
           onError(
             err instanceof Error
               ? err.message
@@ -486,14 +494,17 @@ export async function startRazorpayCheckout({
     if (typeof rzp.on === 'function') {
       rzp.on('payment.failed', (resp) => {
         checkoutInFlight = false;
+        if (templateSlug) stage('payment_failed');
         const reason = resp?.error?.description?.trim();
         onError(reason || 'Payment failed. No entitlement was granted — please try again.');
       });
     }
 
     rzp.open();
+    if (templateSlug) stage('payment_opened');
   } catch (err) {
     checkoutInFlight = false;
+    if (templateSlug) stage('checkout_error');
     onError(err instanceof Error ? err.message : 'Unable to start checkout.');
   }
 }

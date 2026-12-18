@@ -1,3 +1,4 @@
+import { stage } from '../utils/funnel';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Monitor, Smartphone } from 'lucide-react';
 import './device-preview.css';
@@ -10,6 +11,12 @@ export function DevicePreview({children, device, fill = false}: {
   device?: Device;
   fill?: boolean;
 }) {
+  const interacted = useRef(false);
+  const preview = () => {
+    if (interacted.current || !location.pathname.startsWith('/create/')) return;
+    interacted.current = true;
+    stage('preview_started');
+  };
   const [choice, setChoice] = useState<Device>('phone');
   const desktop = (device ?? choice) === 'desktop';
   const area = useRef<HTMLDivElement>(null);
@@ -39,7 +46,7 @@ export function DevicePreview({children, device, fill = false}: {
     <div ref={area} className="sp-device-area">
       <div className={desktop?'sp-laptop':'sp-phone'}>
         <div className="sp-glass" style={{width:width*scale,height:height*scale}}>
-          <div className="sp-viewport" style={{width,height,transform:'scale('+scale+')'}}>
+          <div className="sp-viewport" onPointerDownCapture={preview} onKeyDownCapture={preview} style={{width,height,transform:'scale('+scale+')'}}>
             {children}
           </div>
         </div>

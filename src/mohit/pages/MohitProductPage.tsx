@@ -22,14 +22,14 @@ import {
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
-import { useAuth } from '../../lib/auth';
+import { useStage } from '../../utils/useStage';
 import { trackEvent } from '../../utils/analytics';
 import { computeSubscriptionDiscountPreview, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
 import '../mohit.css';
-import { ROUTES, templatePath, demoPath, createPath, authPath } from '../../routes';
+import { ROUTES, templatePath, demoPath, createPath } from '../../routes';
 import { PackageDemo, PackageDetails, PackageHeroMedia, PackageScreens } from '../../templates/packages/PackageProductSections';
 import { TemplateLivePreview } from '../components/TemplateLivePreview';
 
@@ -179,20 +179,15 @@ export const MohitProductPage: React.FC = () => {
   }, [ready, product.slug]);
 
   const related = products.filter((p) => p.slug !== product.slug).slice(0, 4);
-  const { user } = useAuth();
+  useStage("view_item", ready && slug === product.slug, product.slug);
 
   const screenshotSlides = product.screenshots ?? templateShots(product.templateKey, product.title);
 
   const handleUseTemplate = () => {
     setCreatingNav(true);
     triggerNavigationPulse();
-    const backPath = templatePath(product.slug);
     const target = createPath(product.slug);
-    if (!user) {
-      navigate(authPath({ mode: 'start', next: target, back: backPath }));
-    } else {
-      navigate(target);
-    }
+    navigate(target);
   };
 
   const handleShare = async () => {
@@ -292,7 +287,7 @@ export const MohitProductPage: React.FC = () => {
             <div ref={heroCtaRef} className="m-loveflix-actions">
               <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
                 {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-                <span>Create</span>
+                <span>Start free</span>
                 <ArrowRight size={15} />
               </button>
               <a
@@ -355,7 +350,7 @@ export const MohitProductPage: React.FC = () => {
           </div>
           <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
             {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-            <span>Create</span>
+            <span>Start free</span>
             <ArrowRight size={15} />
           </button>
         </div>
@@ -506,6 +501,9 @@ export const MohitProductPage: React.FC = () => {
               </div>
             )}
 
+            <p style={{ fontSize: 13, color: 'var(--m-mute)' }}>
+              Personalize and preview for free. Sign in when you’re ready to publish.
+            </p>
             <div ref={heroCtaRef} className="m-prod-cta-row">
               <button
                 type="button"
@@ -514,7 +512,7 @@ export const MohitProductPage: React.FC = () => {
                 onClick={handleUseTemplate}
               >
                 {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-                <span>Create</span>
+                <span>Start free</span>
                 <ArrowRight size={16} />
               </button>
               <Link
@@ -860,7 +858,7 @@ export const MohitProductPage: React.FC = () => {
               onClick={handleUseTemplate}
             >
               {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-              <span>Create</span>
+              <span>Start free</span>
               <ArrowRight size={16} />
             </button>
             {product.price > 0 && !ownsProduct && (
@@ -950,7 +948,7 @@ export const MohitProductPage: React.FC = () => {
             onClick={handleUseTemplate}
           >
             {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-            <span>Create</span>
+            <span>Start free</span>
             <ArrowRight size={15} />
           </button>
         </div>
@@ -989,7 +987,7 @@ export const MohitProductPage: React.FC = () => {
                   handleUseTemplate();
                 }}
               >
-                <span>Create</span>
+                <span>Start free</span>
                 <ArrowRight size={15} />
               </button>
             </div>

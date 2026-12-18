@@ -1,3 +1,7 @@
+import { GuestMedia } from './guestMedia';
+import { useAuth } from '../../lib/auth';
+import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
+import { stage } from '../../utils/funnel';
 import { DevicePreview } from '../../components/DevicePreview';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -16,9 +20,14 @@ type Draft = Record<string, unknown>;
  * SmoochPage owns the server draft, photo uploads, checkout, ownership and publishing.
  */
 export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) => {
+  const { user } = useAuth();
+  const [guest] = useState(() => user ? null : new GuestMedia());
+  const [login, setLogin] = useState(false);
+  const touched = useRef(false);
+  const previousDraft = useRef<string | null>(null);
   const pkg = product.pkg!;
   const templateId = pkg.template_id;
-  const [draft, setDraft] = useState<Draft | null | undefined>(undefined);
+  const [draft, setDraft] = useState<Draft | null | undefined>(guest ? null : undefined);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -26,6 +35,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
   const pendingPublish = useRef<Draft | null>(null);
 
   useEffect(() => {
+    if (guest) return;
     let cancelled = false;
     apiRequest<{ draft?: { payload?: Draft } | null }>(`/api/template-drafts.php?template_id=${encodeURIComponent(templateId)}`, { auth: true })
       .then((res) => !cancelled && setDraft(res.draft?.payload ?? null))
@@ -33,10 +43,19 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
     return () => {
       cancelled = true;
     };
-  }, [templateId]);
+  }, [templateId, guest]);
 
   const onDraft = useCallback(
     async (payload: Draft) => {
+      // Some packages send an initial autosave before the visitor types.
+      const snapshot = JSON.stringify(payload);
+      if (!touched.current && previousDraft.current !== null && previousDraft.current !== snapshot) {
+        touched.current = true;
+        stage('personalization_started');
+      }
+      previousDraft.current = snapshot;
+      // A guest session stays tab-local after sign-in. Never replace a pre-existing cloud draft.
+      if (guest) return true;
       try {
         await apiRequest('/api/template-drafts.php?action=save', { method: 'POST', auth: true, body: { template_id: templateId, payload } });
         return true;
@@ -44,7 +63,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         return false;
       }
     },
-    [templateId]
+    [templateId, guest]
   );
 
   const onUpload = useCallback(
@@ -69,23 +88,31 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
   );
 
   const onDeleteMedia = useCallback(async (url: string) => {
+    if (guest) return;
     await apiRequest('/api/template-media.php?action=delete', { method: 'POST', auth: true, body: { url } }).catch(() => undefined);
-  }, []);
+  }, [guest]);
 
   const publish = useCallback(
     async (payload: Draft): Promise<PublishResult> => {
+      if (!user) {
+        setLogin(true);
+        return { ok: false, code: 'login_required', error: 'After signing in, press continue again to publish.' };
+      }
+      setNotice(null);
       try {
+        const resolved = guest ? await guest.resolve(payload, onUpload) : payload;
         const res = await apiRequest<{ ok?: boolean; id?: string }>('/api/card.php', {
           method: 'POST',
           auth: true,
-          body: { k: product.templateKey, d: payload },
+          body: { k: product.templateKey, d: resolved },
         });
         if (!res.ok || !res.id) return { ok: false, error: 'Could not publish. Please try again.' };
         const url = `${window.location.origin}/${product.templateKey}/#c=${res.id}`;
+        stage('published');
         setPublishedUrl(url);
         pendingPublish.current = null;
         void refreshUserEntitlements();
-        void apiRequest('/api/template-drafts.php?action=delete', { method: 'POST', auth: true, body: { template_id: templateId } }).catch(() => undefined);
+        if (!guest) void apiRequest('/api/template-drafts.php?action=delete', { method: 'POST', auth: true, body: { template_id: templateId } }).catch(() => undefined);
         return { ok: true, url };
       } catch (err) {
         if (err instanceof ApiError && (err.status === 402 || err.code === 'template_purchase_required' || err.code === 'no_credits')) {
@@ -98,13 +125,14 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         return { ok: false, code: err instanceof ApiError ? err.code : 'error', error: message };
       }
     },
-    [product.templateKey, templateId]
+    [product.templateKey, templateId, user, guest, onUpload]
   );
 
   const copy = async () => {
     if (!publishedUrl) return;
     try {
       await navigator.clipboard.writeText(publishedUrl);
+      stage('link_copied');
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -120,7 +148,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
           <span>Back</span>
         </Link>
         <h1 style={{ fontSize: 14, margin: 0, fontWeight: 600 }}>{product.title}</h1>
-        <span style={{ fontSize: 12, color: 'var(--m-mute)' }}>Saves automatically</span>
+        <span style={{ fontSize: 12, color: 'var(--m-mute)' }}>{guest ? 'Draft in this tab' : 'Saves automatically'}</span>
       </header>
 
       {notice && (
@@ -161,7 +189,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
             title={`Create ${product.title}`}
             payload={draft}
             onDraft={onDraft}
-            onUpload={onUpload}
+            onUpload={guest ? (file, field) => guest.add(file, field) : onUpload}
             onDeleteMedia={onDeleteMedia}
             onPublish={publish}
             style={{width:'100%',height:'100%'}}
@@ -170,6 +198,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         )}
       </main>
 
+      <MohitAuthModal open={login} onClose={() => setLogin(false)} />
       <ProUpgradeModal
         open={checkoutOpen}
         templateSlug={product.slug}

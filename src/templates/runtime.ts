@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useContext, useCallback, useEffect, useState } from 'react';
+
+export const DraftOwner = createContext<string | null>(null);
 
 /**
  * Shared local draft persistence hook for code-driven templates.
@@ -8,12 +10,18 @@ export function useTemplateDraft<T extends Record<string, unknown>>(
   templateId: string,
   initialValue: T
 ): [T, (updater: T | ((prev: T) => T)) => void, () => void] {
-  const storageKey = `smooch_tpl_draft_${templateId}`;
+  const user = useContext(DraftOwner);
+  const guestKey = `smooch_guest_${templateId}`;
+  const storageKey = user ? `smooch_tpl_draft_${user}:${templateId}` : guestKey;
 
+  // A draft begun as a guest stays in this tab, even after login. This
+  // prevents an in-progress guest edit from overwriting a saved account draft.
+  const [startedAsGuest] = useState(!user);
   const [draft, setDraftState] = useState<T>(() => {
     if (typeof window === 'undefined') return initialValue;
     try {
-      const raw = window.localStorage.getItem(storageKey);
+      const raw = window.sessionStorage.getItem(storageKey)
+        ?? (user ? window.localStorage.getItem(storageKey) : null);
       if (!raw) return initialValue;
       const parsed = JSON.parse(raw) as Partial<T>;
       if (parsed && typeof parsed === 'object') {
@@ -25,14 +33,24 @@ export function useTemplateDraft<T extends Record<string, unknown>>(
     return initialValue;
   });
 
+  const [tabOnly] = useState(() => {
+    try { return startedAsGuest || window.sessionStorage.getItem(storageKey) !== null; }
+    catch { return true; }
+  });
+
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify(draft));
+      (tabOnly ? window.sessionStorage : window.localStorage).setItem(storageKey, JSON.stringify(draft, (key, value) =>
+        /^(passcode|pin|password)$/i.test(key) ? undefined : value));
     } catch {
-      // Ignore storage quota errors
+      // Still available in the mounted editor if the browser denied storage.
+    } finally {
+      if (user) {
+        try { window.sessionStorage.removeItem(guestKey); } catch { /* storage disabled */ }
+      }
     }
-  }, [storageKey, draft]);
+  }, [storageKey, draft, user, guestKey, tabOnly]);
 
   const setDraft = useCallback((updater: T | ((prev: T) => T)) => {
     setDraftState((prev) => (typeof updater === 'function' ? updater(prev) : updater));
@@ -42,12 +60,12 @@ export function useTemplateDraft<T extends Record<string, unknown>>(
     setDraftState(initialValue);
     if (typeof window !== 'undefined') {
       try {
-        window.localStorage.removeItem(storageKey);
+        (tabOnly ? window.sessionStorage : window.localStorage).removeItem(storageKey);
       } catch {
         // Ignore
       }
     }
-  }, [storageKey, initialValue]);
+  }, [storageKey, initialValue, tabOnly]);
 
   return [draft, setDraft, clearDraft];
 }

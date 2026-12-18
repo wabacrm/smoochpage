@@ -1,3 +1,4 @@
+import { resolveClientSeoMeta, RECIPIENT_KEY_PREFIXES } from '../src/seo/policy.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-test('Wave 2: mobile viewport allows zoom and robots.txt protects all 11 recipient + private routes', () => {
+test('Wave 2: mobile viewport allows zoom and private robots rules and recipient noindex protect all templates', () => {
   const html = read('index.html');
   assert.equal(html.includes('user-scalable=no'), false);
   assert.equal(html.includes('maximum-scale=1.0'), false);
@@ -20,19 +21,14 @@ test('Wave 2: mobile viewport allows zoom and robots.txt protects all 11 recipie
     '/create',
     '/auth',
     '/start',
-    '/sorry',
-    '/miss',
-    '/thanks',
-    '/bday',
-    '/love',
-    '/cheer',
-    '/loveos',
-    '/bestie',
-    '/membook',
-    '/diwali',
-    '/dinner',
   ]) {
     assert.equal(robots.includes(`Disallow: ${r}`), true, `robots.txt missing ${r}`);
+  }
+  // Crawlers need to read the recipient noindex directive.
+  for (const key of RECIPIENT_KEY_PREFIXES) {
+    const meta = resolveClientSeoMeta('/' + key + '/', []);
+    assert.equal(meta.robots, 'noindex, nofollow', key);
+    assert.equal(meta.canonical, null, key);
   }
 });
 

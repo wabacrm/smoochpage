@@ -1,3 +1,4 @@
+import { ConversionSummary } from '../admin/components/ConversionSummary';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -841,14 +842,17 @@ export const AdminPage: React.FC = () => {
           )}
 
           {activeSection === 'overview' && (
-            <OverviewSection
-              data={dashboard}
-              loading={loadingDashboard}
-              range={range}
-              onRangeChange={setRange}
-              onInspectOrder={(id) => void openOrderModal(id)}
-              onNavigateSection={(sec) => setActiveSection(sec)}
-            />
+            <>
+              <OverviewSection
+                data={dashboard}
+                loading={loadingDashboard}
+                range={range}
+                onRangeChange={setRange}
+                onInspectOrder={(id) => void openOrderModal(id)}
+                onNavigateSection={(sec) => setActiveSection(sec)}
+              />
+              {!loadingDashboard && <ConversionSummary />}
+            </>
           )}
 
           {activeSection === 'customers' && (

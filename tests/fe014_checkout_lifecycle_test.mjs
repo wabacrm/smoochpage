@@ -79,6 +79,9 @@ registerHooks({
         format: 'module',
         shortCircuit: true,
         source: `
+          export function trackConfirmedPurchase({ transactionId, value, currency }) {
+            trackEvent('Purchase', { transaction_id: transactionId, value, currency });
+          }
           export function trackEvent(name, params) {
             globalThis.__fe014Events.push({ name, params });
           }
@@ -190,7 +193,7 @@ test('FE-014: server-verified checkout returns actual payment_id and updates ent
     assert.equal(successLicense?.orderId, 'order_TEST001');
     assert.equal(useEntitlements().owned_templates?.length, 1);
     assert.equal(
-      globalThis.__fe014Events.some((e) => e.name === 'Purchase' && e.params.transaction_id === 'pay_ACTUAL123'),
+      globalThis.__fe014Events.some((e) => e.name === 'Purchase' && e.params.transaction_id === 'order_TEST001' && e.params.value === 49),
       true
     );
 

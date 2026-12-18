@@ -2,7 +2,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'reac
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Volume2, VolumeX, Download } from 'lucide-react';
 import { PageSkeleton } from '../components/PageSkeleton';
-import { getRegisteredTemplate } from '../templates/registry';
+import { getRegisteredTemplate, listRegisteredTemplates } from '../templates/registry';
 import { ConfettiBurst, PersonaAvatar } from '../components/Illustrations';
 import { CoupleKeepsakeHub } from '../components/CoupleKeepsakeHub';
 import { FloatingDoodlesLayer } from '../components/Doodles';
@@ -45,7 +45,8 @@ interface RecipientPageProps {
 
 const VALID_TEMPLATE_KEYS = new Set<string>([
   'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-  'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday',
+  'loveos', 'bestie', 'membook', 'diwali', 'dinner',
+  ...listRegisteredTemplates().map(({ manifest }) => manifest.templateKey),
 ]);
 
 /**
@@ -105,7 +106,14 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
   }, [serverId, fallbackKey]);
 
   const payload = useMemo(
-    () => serverPayload ?? decodePayload(location.hash, fallbackKey),
+    () => {
+      // Only the embedding same-origin editor has this property. The URL carries no draft.
+      if (location.hash === '#preview') {
+        const frame = window.frameElement as (Element & { giftPreview?: CardPayload }) | null;
+        if (frame?.giftPreview?.k === fallbackKey) return frame.giftPreview;
+      }
+      return serverPayload ?? decodePayload(location.hash, fallbackKey);
+    },
     [serverPayload, location.hash, fallbackKey]
   );
 
@@ -257,6 +265,10 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
 
   const registeredTemplate =
     !serverPayload?.locked ? getRegisteredTemplate(payload.k) : null;
+  if (registeredTemplate && payload.k !== 'starlight' && !Object.hasOwn(payload, payload.k)) {
+    if (loadingServer || (serverId && !serverPayload)) return <PageSkeleton />;
+    return <main className="recipient-card">This gift is unavailable. Please check the link with the sender.</main>;
+  }
   if (registeredTemplate) {
     if (payload.k === 'myhero' && payload.myhero) {
       const mh = payload.myhero;

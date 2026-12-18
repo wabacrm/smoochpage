@@ -1,3 +1,7 @@
+import { useAuth } from '../lib/auth';
+import { MohitAuthModal } from '../mohit/components/MohitAuthModal';
+import { stage } from '../utils/funnel';
+import '../mohit/mohit.css';
 import { DevicePreview } from '../components/DevicePreview';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -49,7 +53,7 @@ import { extractPaletteFromImage } from '../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../utils/payment';
 import { sound } from '../utils/sound';
 import { safeInternalPath } from '../utils/url';
-import { ROUTES, authPath } from '../routes';
+import { ROUTES } from '../routes';
 
 const HISTORY_STORAGE_KEY = 'ptrexx_card_history_v1';
 
@@ -108,6 +112,7 @@ export const CreatorPage: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
+  const [privatePreview, setPrivatePreview] = useState<CardPayload | null>(null);
   const [previewTargetUrl, setPreviewTargetUrl] = useState<string | null>(null);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [showProModal, setShowProModal] = useState(false);
@@ -189,7 +194,9 @@ export const CreatorPage: React.FC = () => {
     }
   };
 
-  const handleGenerate = async () => {
+  const { user } = useAuth();
+  const [loginOpen,setLoginOpen] = useState(false);
+  const handleGenerate = async (preview = false) => {
     sound.playTap();
     setValidationError(null);
     setGenerating(true);
@@ -241,6 +248,16 @@ export const CreatorPage: React.FC = () => {
       ...(partnerPrompt.trim() ? { pp: partnerPrompt.trim() } : {}),
     };
 
+    if (preview || !user) {
+      setGenerating(false);
+      if (preview) {
+        stage('preview_started');
+        setPrivatePreview(payload);
+        setPreviewTargetUrl(`/${payload.k}/#preview`);
+        setShowPreviewModal(true);
+      } else setLoginOpen(true);
+      return;
+    }
     const res = await saveCardAndBuildShareUrl(payload);
     setGenerating(false);
 
@@ -284,6 +301,7 @@ export const CreatorPage: React.FC = () => {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
+      if (text === generatedUrl) stage('link_copied');
       sound.playFlip();
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
@@ -439,7 +457,7 @@ export const CreatorPage: React.FC = () => {
                   <button
                     type="button"
                     className="icon-pill-btn"
-                    onClick={() => setShowProModal(true)}
+                    onClick={() => user ? setShowProModal(true) : setLoginOpen(true)}
                     title={`Buy ${activeProduct.title} (₹${activeProduct.price})`}
                   >
                     <Sparkles size={14} />
@@ -886,18 +904,18 @@ export const CreatorPage: React.FC = () => {
               <div className="pin-err-msg" role="alert">
                 {validationError}{' '}
                 {/sign in/i.test(validationError) && (
-                  <Link
-                    to={authPath({ next: window.location.pathname + window.location.search, back: window.location.pathname })}
+                  <button type="button" onClick={() => setLoginOpen(true)}
                     style={{ color: 'inherit', fontWeight: 700, textDecoration: 'underline' }}
                   >
                     Sign in →
-                  </Link>
+                  </button>
                 )}
               </div>
             )}
 
-            {/* Primary CTA */}
-            <button type="button" className="btn primary full big-cta" onClick={handleGenerate} disabled={generating}>
+            <button type="button" className="btn full" disabled={photoLoading || generating} onClick={() => void handleGenerate(true)}>Preview free</button>
+            {loginOpen && <div className="mohit-root" style={{minHeight:0}}><MohitAuthModal open onClose={() => setLoginOpen(false)} /></div>}
+            <button type="button" className="btn primary full big-cta" onClick={() => void handleGenerate()} disabled={generating}>
               {generating
                 ? lang === 'hinglish'
                   ? 'Short link ban raha hai... ✨'
@@ -1058,6 +1076,7 @@ export const CreatorPage: React.FC = () => {
             </div>
             <DevicePreview fill>
             <iframe
+              ref={frame => { if (frame && previewTargetUrl?.endsWith('#preview')) Object.assign(frame, { giftPreview: privatePreview }); }}
               src={previewTargetUrl || generatedUrl || ''}
               title="Card Live Preview"
               className="phone-preview-iframe"

@@ -5,9 +5,9 @@ import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { triggerNavigationPulse } from '../../components/RouteProgressBar';
 import { getMohitProduct, useCatalog } from '../data/catalog';
-import { useAuth } from '../../lib/auth';
+import { useStage } from '../../utils/useStage';
 import '../mohit.css';
-import { templatePath, demoPath, createPath, authPath } from '../../routes';
+import { templatePath, createPath } from '../../routes';
 import { PackageFrame } from '../../templates/packages/PackageFrame';
 import { TemplateLivePreview } from '../components/TemplateLivePreview';
 
@@ -17,18 +17,14 @@ export const MohitDemoPage: React.FC = () => {
   const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
   const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
-  const { user } = useAuth();
+  useStage("demo_started", ready && slug === product.slug, product.slug);
   const [creatingNav, setCreatingNav] = useState(false);
 
   const handleMakeYours = () => {
     setCreatingNav(true);
     triggerNavigationPulse();
     const target = createPath(product.slug);
-    if (!user) {
-      navigate(authPath({ mode: 'start', next: target, back: demoPath(product.slug) }));
-    } else {
-      navigate(target);
-    }
+    navigate(target);
   };
 
   if (!ready) return <PageSkeleton variant="demo" />;
@@ -52,7 +48,7 @@ export const MohitDemoPage: React.FC = () => {
           onClick={handleMakeYours}
         >
           {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-          <span>Create ({product.price === 0 ? 'Free' : `₹${product.price}`})</span>
+          <span>Try free</span>
           <ArrowRight size={14} />
         </button>
       </div>
@@ -100,7 +96,7 @@ export const MohitDemoPage: React.FC = () => {
           onClick={handleMakeYours}
         >
           {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-          <span>Create Now</span>
+          <span>Create &amp; preview free</span>
           <ArrowRight size={15} />
         </button>
       </div>

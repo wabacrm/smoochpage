@@ -1,3 +1,4 @@
+import { stage } from './funnel';
 import LZString from 'lz-string';
 import { ApiError, apiRequest } from '../lib/api';
 import type {
@@ -207,10 +208,16 @@ export function extractCardIdFromHash(hash: string): string | null {
 
 // Only restore the structured fields returned by card.php after server validation.
 // Legacy URL payloads continue through the narrower hash sanitizer.
-function serverCard(raw: CardPayload, fallback: TemplateKey): CardPayload {
+function serverCard(raw: CardPayload, fallback: TemplateKey, locked = false): CardPayload {
   const clean = sanitizePayload(raw, fallback);
-  if (raw.k === 'midnightbday' && fallback === 'midnightbday' && raw.midnightbday) {
-    clean.midnightbday = raw.midnightbday;
+  delete clean.pc;
+  // Only the server-validated block matching the current native route is eligible.
+  // Do not restore arbitrary extra properties or extend legacy hash decoding.
+  if (!locked && raw.k === fallback && Object.hasOwn(raw, fallback)) {
+    const block = (raw as unknown as Record<string, unknown>)[fallback];
+    if (block && typeof block === 'object' && !Array.isArray(block)) {
+      Object.assign(clean, { [fallback]: block });
+    }
   }
   return clean;
 }
@@ -227,7 +234,7 @@ export async function fetchCardFromServer(
     const raw = (await res.json()) as CardPayload | { locked?: boolean; card?: CardPayload };
     if (raw && 'card' in raw && raw.card && raw.card.k) {
       return {
-        ...serverCard(raw.card, fallbackTemplate),
+        ...serverCard(raw.card, fallbackTemplate, Boolean(raw.locked)),
         locked: Boolean(raw.locked),
       };
     }
@@ -296,6 +303,7 @@ export async function saveCardAndBuildShareUrl(
       body: payload,
     });
     if (data.ok && data.id) {
+      stage('published');
       return {
         ok: true,
         url: `${origin}/${payload.k}/#c=${data.id}`,
