@@ -451,6 +451,21 @@
   background: var(--m-pink);
 }
 
+/* Intent-led homepage discovery */
+.m-discovery-panel { margin: 0 0 38px; padding: 34px; border: 1px solid rgba(200,56,90,.14); border-radius: 28px; background: linear-gradient(135deg,#fff9f7 0%,#fff1f5 52%,#f7f1ff 100%); box-shadow: 0 16px 38px rgba(91,38,67,.08); }
+.m-discovery-title { margin: 5px 0 9px; font-family: var(--m-font-serif); font-size: clamp(30px,5vw,46px); line-height: 1.04; letter-spacing: -.035em; }
+.m-discovery-lead { max-width: 500px; margin: 0 0 22px; color: var(--m-mute); font-size: 15px; line-height: 1.6; }
+.m-discovery-search { display: flex; align-items: center; gap: 10px; max-width: 620px; min-height: 48px; padding: 0 14px; margin-bottom: 18px; border: 1px solid rgba(26,10,15,.12); border-radius: 14px; background: rgba(255,255,255,.82); color: var(--m-mute); font-size: 13px; }
+.m-discovery-search a { display: inline-flex; margin-left: auto; color: var(--m-accent); }
+.m-discovery-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.m-discovery-choice { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 15px; border: 1px solid rgba(26,10,15,.08); border-radius: 16px; color: var(--m-ink); text-decoration: none; background: rgba(255,255,255,.72); transition: transform .2s ease,box-shadow .2s ease,background .2s ease; }
+.m-discovery-choice:hover { transform: translateY(-2px); background: #fff; box-shadow: 0 10px 22px rgba(91,38,67,.1); }
+.m-discovery-choice span:not(.m-discovery-icon) { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.m-discovery-choice strong { font-size: 14px; }.m-discovery-choice small { margin-top: 3px; color: var(--m-mute); font-size: 11.5px; }.m-discovery-icon { font-size: 24px; line-height: 1; }
+.m-discovery-choice.is-pink { background: #fff0f5; }.m-discovery-choice.is-lavender { background: #f7f0ff; }.m-discovery-choice.is-blue { background: #eef6ff; }.m-discovery-choice.is-warm { background: #fff7e9; }
+.m-discovery-all { display: inline-flex; align-items: center; gap: 4px; margin-top: 18px; color: var(--m-accent); font-size: 13px; font-weight: 700; text-decoration: none; }
+@media (max-width:600px) { .m-discovery-panel { padding: 24px 16px; border-radius: 22px; }.m-discovery-title { font-size: 31px; }.m-discovery-grid { grid-template-columns: 1fr; }.m-discovery-search { font-size: 11.5px; } }
+
 /* Section Headers */
 .m-sec-head {
   display: flex;

@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Star } from 'lucide-react';
+import { ChevronDown, ChevronRight, Heart, Search, Sparkles, Star, Users } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { BouquetHomeHero } from '../components/BouquetHomeHero';
 import { MohitFooter } from '../components/MohitFooter';
@@ -8,42 +8,6 @@ import { MohitNavbar } from '../components/MohitNavbar';
 import { useCatalog } from '../data/catalog';
 import '../mohit.css';
 import { ROUTES, templatesCategoryPath, templatePath } from '../../routes';
-
-const HERO_SLIDES = [
-  {
-    eyebrow: 'MAKE THEIR DAY',
-    title: 'Birthday ',
-    italic: 'Surprises',
-    sub: 'Create a beautiful, personalized digital gift in minutes.',
-    to: templatesCategoryPath('birthday'),
-    bg: 'linear-gradient(135deg, #E84A7F 0%, #C8385A 100%)',
-    bgImage: '/hero-birthday.jpg',
-    color: '#FFFFFF',
-    emoji: '🎂',
-  },
-  {
-    eyebrow: 'ELEGANT & TIMELESS',
-    title: 'Festive & ',
-    italic: 'Celebrations',
-    sub: 'Craft interactive Diwali diyas, bestie boxes & cards for your special day.',
-    to: templatesCategoryPath('festive'),
-    bg: 'linear-gradient(135deg, #4B2C5E 0%, #2D1B3D 100%)',
-    bgImage: '/hero-festive.jpg',
-    color: '#FFFFFF',
-    emoji: '🪔',
-  },
-  {
-    eyebrow: 'PURE ROMANCE & LOVE',
-    title: 'Your Story, ',
-    italic: 'Your Surprise',
-    sub: 'Turn your cherished memories and photos into a digital forever.',
-    to: templatesCategoryPath('romance'),
-    bg: 'linear-gradient(135deg, #2D0B16 0%, #6A1B33 100%)',
-    bgImage: '/hero-romance.jpg',
-    color: '#FFFFFF',
-    emoji: '💌',
-  },
-];
 
 const FAQS = [
   {
@@ -67,17 +31,7 @@ const FAQS = [
 export const MohitHomePage: React.FC = () => {
   const { products, loading: catalogLoading, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
   const ready = !catalogLoading || catalogSource !== 'fallback';
-  const [slide, setSlide] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setSlide((s) => (s + 1) % HERO_SLIDES.length);
-    }, 4800);
-    return () => {
-      window.clearInterval(timer);
-    };
-  }, []);
 
   if (!ready) return <PageSkeleton variant="home" />;
 
@@ -86,56 +40,23 @@ export const MohitHomePage: React.FC = () => {
       <div className="mohit-container">
         <MohitNavbar />
 
-        {/* 1. Hero Carousel */}
-        <div className="m-hero-carousel">
-          <div className="m-hero-track" style={{ transform: `translateX(-${slide * 100}%)` }}>
-            {HERO_SLIDES.map((s, idx) => (
-              <div
-                key={idx}
-                className="m-hero-slide"
-                style={{ background: s.bg, color: s.color }}
-              >
-                {s.bgImage && (
-                  <>
-                    <img
-                      src={s.bgImage}
-                      alt=""
-                      className="m-hero-bg-img"
-                      loading={idx === 0 ? 'eager' : 'lazy'}
-                      decoding="async"
-                    />
-                    <div className="m-hero-scrim" aria-hidden="true" />
-                  </>
-                )}
-                <div className="m-hero-content">
-                  <div className="m-hero-eyebrow">{s.eyebrow}</div>
-                  <h1 className="m-hero-title">
-                    {s.title}
-                    <em>{s.italic}</em>
-                  </h1>
-                  <p className="m-hero-sub">{s.sub}</p>
-                  <Link to={s.to} className="m-white-cta">
-                    <span>Create Now</span>
-                    <ChevronRight size={15} />
-                  </Link>
-                </div>
-                {!s.bgImage && <div className="m-hero-visual">{s.emoji}</div>}
-              </div>
-            ))}
+        {/* 1. Intent-led discovery */}
+        <section className="m-discovery-panel" aria-labelledby="discovery-title">
+          <div className="m-hero-eyebrow">MAKE IT PERSONAL</div>
+          <h1 id="discovery-title" className="m-discovery-title">What do you want to make them feel?</h1>
+          <p className="m-discovery-lead">Choose a moment and we’ll show you the right interactive surprise. Personalize and preview it free.</p>
+          <div className="m-discovery-search" role="search">
+            <Search size={17} aria-hidden="true" /><span>Find a birthday, love or friendship surprise</span>
+            <Link to={ROUTES.templates} aria-label="Browse all templates"><ChevronRight size={17} /></Link>
           </div>
-        </div>
-
-        <div className="m-dots" role="tablist" aria-label="Hero slides">
-          {HERO_SLIDES.map((_, idx) => (
-            <button
-              key={idx}
-              type="button"
-              className={`m-dot ${slide === idx ? 'active' : ''}`}
-              aria-label={`Slide ${idx + 1}`}
-              onClick={() => setSlide(idx)}
-            />
-          ))}
-        </div>
+          <div className="m-discovery-grid">
+            <Link to={templatesCategoryPath('birthday')} className="m-discovery-choice is-pink"><span className="m-discovery-icon">🎂</span><span><strong>Celebrate a birthday</strong><small>Make their day unforgettable</small></span><ChevronRight size={16} /></Link>
+            <Link to={templatesCategoryPath('romance')} className="m-discovery-choice is-lavender"><Heart size={20} /><span><strong>Say I love you</strong><small>Turn memories into a keepsake</small></span><ChevronRight size={16} /></Link>
+            <Link to={templatesCategoryPath('friendship')} className="m-discovery-choice is-blue"><Users size={20} /><span><strong>Make a friend smile</strong><small>Bestie boxes and surprises</small></span><ChevronRight size={16} /></Link>
+            <Link to={templatesCategoryPath('apology')} className="m-discovery-choice is-warm"><Sparkles size={20} /><span><strong>Send a little love</strong><small>Sorry, thank you and just because</small></span><ChevronRight size={16} /></Link>
+          </div>
+          <Link to={ROUTES.templates} className="m-discovery-all">I’m exploring — show me all templates <ChevronRight size={15} /></Link>
+        </section>
 
         {/* 2. Explore Bento */}
         <div className="m-sec-head">
