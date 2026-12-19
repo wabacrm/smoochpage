@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 210" fill="none">
+ <defs>
+  <radialGradient id="s" cx=".33" cy=".24" r=".76"><stop stop-color="#ffacb6"/><stop offset=".37" stop-color="#ff537a"/><stop offset=".77" stop-color="#df154e"/><stop offset=".93" stop-color="#a60642"/><stop offset="1" stop-color="#ff6071"/></radialGradient>
+  <linearGradient id="f" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#ffcbbc"/></linearGradient>
+  <linearGradient id="g" x2=".4" y2="1"><stop stop-color="#ffdb7c"/><stop offset=".22" stop-color="#fffbd1"/><stop offset=".48" stop-color="#c77431"/><stop offset=".76" stop-color="#ffe6a2"/><stop offset="1" stop-color="#c46728"/></linearGradient>
+  <g id="wing" fill="url(#f)" stroke="#db8354" stroke-width="1.7" stroke-linejoin="round">
+   <path d="M87 82Q44 81 7 42Q-1 73 30 91Q23 91 17 88Q22 110 48 115L37 116Q56 145 100 129Z"/>
+   <path d="M27 89Q50 103 75 102M45 114L78 119" fill="none" stroke="#e8a589"/>
+   <path d="M14 57Q32 79 65 87" stroke="#fff" stroke-width="5"/>
+  </g>
+  <path id="gem" d="M160 183C149 172 71 125 71 75C71 22 129 5 160 43C191 5 249 22 249 75C249 125 171 172 160 183Z"/>
+  <path id="star" d="M0 -14Q1 -1 11 0Q1 1 0 14Q-1 1 -11 0Q-1 -1 0 -14" fill="#fff9d7"/>
+ </defs>
+ <use href="#wing"/><use href="#wing" transform="translate(320) scale(-1 1)"/>
+ <use href="#gem" transform="translate(0 3)" stroke="#ac4539" stroke-width="10"/>
+ <use href="#gem" fill="url(#s)" stroke="url(#g)" stroke-width="10"/>
+ <use href="#gem" stroke="#fff6c7" stroke-width="1.6"/>
+ <path d="M90 75Q93 40 123 41" stroke="#fff" stroke-width="10" stroke-linecap="round" opacity=".83"/>
+ <path d="M210 39Q236 50 233 75" stroke="#ffbbc7" stroke-width="6" stroke-linecap="round"/>
+ <path d="M108 121Q130 146 159 165L183 145" stroke="#ff8fa0" stroke-width="3" stroke-linecap="round"/>
+ <use href="#star" transform="translate(88 87)"/><use href="#star" transform="translate(223 112) scale(.74)"/>
+ <use href="#star" transform="translate(160 98) scale(1.8)" opacity=".95"/>
+ <circle cx="145" cy="82" r="3" fill="white"/><circle cx="176" cy="113" r="2" fill="white"/>
+ <path d="M160 181L167 192L160 203L153 192Z" fill="#ff5577" stroke="url(#g)" stroke-width="3"/>
+</svg>

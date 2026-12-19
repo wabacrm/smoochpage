@@ -1,3 +1,4 @@
+import { TemplateIcon } from '../components/TemplateIcon';
 import { DraftOwner } from '../../templates/runtime';
 import { MohitAuthModal } from '../components/MohitAuthModal';
 import { stage } from '../../utils/funnel';
@@ -345,7 +346,7 @@ const CreatorSession: React.FC = () => {
         </div>
 
         <span className="m-create-title-tag">
-          {product.title} {product.emoji}
+          {product.title} <TemplateIcon product={product} compact/>
         </span>
       </header>
 
@@ -354,7 +355,7 @@ const CreatorSession: React.FC = () => {
         {step === 1 && (
           <>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.1em', color: 'var(--m-mute)', textTransform: 'uppercase' }}>
-              {product.title} {product.emoji}
+              {product.title} <TemplateIcon product={product} compact/>
             </div>
             <h1 className="m-editorial-h1" style={{ fontSize: 30, margin: '4px 0 18px' }}>
               Personalise your gift

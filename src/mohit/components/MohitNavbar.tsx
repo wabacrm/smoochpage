@@ -1,3 +1,4 @@
+import { TemplateIcon } from './TemplateIcon';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -403,7 +404,7 @@ export const MohitNavbar: React.FC = () => {
                         flexShrink: 0,
                       }}
                     >
-                      {item.emoji}
+                      <TemplateIcon product={item} compact/>
                     </div>
                     <div style={{ flex: 1 }}>
                       <div style={{ fontWeight: 700, fontSize: 13.5 }}>{item.title}</div>

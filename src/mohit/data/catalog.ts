@@ -559,7 +559,7 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     category: 'birthday',
     categoryLabel: 'Birthday · Interactive Party',
     tagline:
-      '11:59:57 midnight alarm clock, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
+      'A winged heart, blooming birthday tree, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
     price: 49,
     mrp: 499,
     discountPct: 90,
@@ -583,7 +583,7 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
       {
         src: '/screenshots/midnight-birthday-bash/scene-1.webp',
         step: '01', title: 'Bow & arrow', label: 'Bow & arrow',
-        caption: 'Send the heart flying', sub: 'Send the heart flying',
+        caption: 'Aim for the heart', sub: 'Aim for the heart',
       },
       {
         src: '/screenshots/midnight-birthday-bash/scene-2.webp',
@@ -1205,7 +1205,14 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
   };
 }
 
-let cachedCatalogProducts: MohitProduct[] = MOHIT_PRODUCTS;
+// Preserve the server's order for all other items and never reinsert an inactive item.
+function storefrontOrder(products: MohitProduct[]): MohitProduct[] {
+  const index = products.findIndex(p => p.templateKey === 'midnightbday' && !p.comingSoon);
+  if (index <= 0) return products;
+  return [products[index], ...products.slice(0, index), ...products.slice(index + 1)];
+}
+
+let cachedCatalogProducts: MohitProduct[] = storefrontOrder(MOHIT_PRODUCTS);
 let cachedCatalogSource: CatalogSource = 'fallback';
 let cachedCatalogError: string | null = null;
 let catalogFetchInFlight: Promise<void> | null = null;
@@ -1228,7 +1235,7 @@ export async function refreshCatalog(force = false): Promise<void> {
         { auth: false }
       );
       if (Array.isArray(res.templates) && res.templates.length > 0) {
-        cachedCatalogProducts = res.templates.map(normalizeServerTemplate);
+        cachedCatalogProducts = storefrontOrder(res.templates.map(normalizeServerTemplate));
         cachedCatalogSource = 'live';
         cachedCatalogError = null;
       } else {

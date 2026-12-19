@@ -106,17 +106,7 @@
   margin: 6px 0 18px;
 }
 
-.mbd-bow-area {
-  position: relative;
-  width: 260px;
-  height: 145px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  touch-action: none;
-  user-select: none;
-  cursor: grab;
-}
+
 
 .mbd-coral-cta {
   border: none;
@@ -185,8 +175,8 @@
   padding: 14px 14px 24px;
   border-radius: 6px;
   box-shadow: 0 24px 55px rgba(0, 0, 0, 0.55);
-  max-width: 310px;
-  width: 100%;
+  max-width: min(100%, 340px);
+  width: fit-content;
   color: #2B102F;
   margin: 12px 0 20px;
   transition: transform 0.25s ease;
@@ -215,11 +205,7 @@
 .mbd-letter-paper {
   width: 100%;
   max-width: 440px;
-  background: repeating-linear-gradient(
-    #FFF8EC 0px,
-    #FFF8EC 27px,
-    rgba(180, 120, 70, 0.16) 28px
-  );
+  background:linear-gradient(135deg,#fffaf0,#ffedcf);
   color: #6B3B1E;
   border-radius: 10px;
   padding: 24px 22px 28px;
@@ -234,8 +220,8 @@
 
 .mbd-doors-wrap {
   position: relative;
-  width: min(100%,280px);
-  height: min(400px, 55dvh);
+  width: min(100%, 35dvh, 330px);
+  aspect-ratio:480/854;
   perspective: 1000px;
   margin: 10px auto 16px;
   border-radius: 16px;
@@ -277,28 +263,10 @@
 }
 
 .mbd-cat-mascot {
-  width: min(100%, 480px);
+  width: min(100%, 500px, 56dvh);
   height: auto;
   filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.55));
   animation: mbdFloat 2.8s ease-in-out infinite;
-}
-
-.mbd-bow-game { width: min(100%, 420px); display: grid; justify-items: center; }
-.mbd-bow-instruction { margin: 0; font-size: 14px; }
-.mbd-bow-board { width: 100%; height: auto; max-height: 43dvh; overflow: visible; touch-action: none; user-select: none; }
-.mbd-bow-grip { cursor: grab; }
-.mbd-bow-board.flight .mbd-game-arrow, .mbd-bow-board.impact .mbd-game-arrow { animation: mbdArrowFlight .52s cubic-bezier(.18,.55,.35,1) forwards; }
-@keyframes mbdArrowFlight { to { transform: translate(138px,-105px); } }
-.mbd-bow-board.impact .mbd-target-heart { animation: mbdHeartBurst .4s ease-out forwards; transform-origin: 255px 83px; }
-@keyframes mbdHeartBurst { 45% { transform: scale(1.2); opacity: 1; } to { transform: scale(.3); opacity: 0; } }
-.mbd-impact-particles { opacity: 0; }
-.mbd-bow-board.impact .mbd-impact-particles { opacity: 1; }
-.mbd-bow-board.impact .mbd-impact-particles circle { animation: mbdBurst .75s ease-out forwards; }
-@keyframes mbdBurst { from { transform: scale(0); opacity: 1; } to { transform: translate(var(--dx),var(--dy)); opacity: 0; } }
-.mbd-birthday-flash { font-size: clamp(30px, 7vw, 62px); color: #b91c52; padding: 24px 8px; animation: mbdFlash .85s ease-out both; }
-@keyframes mbdFlash { from { opacity: 0; transform: scale(.8); filter: brightness(2); } to { opacity: 1; transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) {
-  .mbd-bow-board *, .mbd-birthday-flash { animation-duration: .01ms !important; }
 }
 
 .mbd-root, .mbd-builder { overflow-wrap:anywhere; font-family:'DM Sans','Poppins',sans-serif; }
@@ -327,7 +295,7 @@
 .mbd-intro-bg .mbd-kicker {color:#962d4b}
 .mbd-tree {width:min(100%, 410px, 44dvh);filter:drop-shadow(0 7px 9px #b6325326)}
 .mbd-tree use, .mbd-tree text {transform-box:fill-box;transform-origin:center;animation:mbdBloom .48s cubic-bezier(.15,.9,.4,1.4) both}
-.mbd-tree circle,.mbd-tree text {animation:mbdFadeIn .5s 1.5s both}
+.mbd-tree circle,.mbd-tree text {animation:mbdFadeIn .5s 2.4s both}
 @keyframes mbdBloom {from{transform:translateY(15px) scale(0);opacity:0}to{transform:scale(1);opacity:1}}
 .mbd-balloons-grid {width:min(100%,460px);gap:12px;margin:10px 0}
 .mbd-balloon-wrap {height:104px;width:57px;align-items:center;justify-content:center}
@@ -376,23 +344,116 @@
   .mbd-stage .mbd-serif-hero {font-size:26px}
   .mbd-wheel-box {width:min(74%,270px)}
   .mbd-stage .mbd-polaroid img {height:min(195px,30dvh)}
-  .mbd-stage .mbd-balloons-grid {gap:8px}
+  .mbd-stage .mbd-balloons-grid {gap:10px;max-width:242px}
 }
 @media(max-height:680px) {
   .mbd-root {padding:8px 10px}
   .mbd-stage {padding:6px 0}
   .mbd-stage .mbd-serif-hero {font-size:22px;margin:4px 0}
   .mbd-stage .mbd-balloon-wrap {height:62px;width:48px}
-  .mbd-stage .mbd-balloon-wrap svg {height:6px}
+  .mbd-stage .mbd-balloon-wrap > svg {height:6px}
   .mbd-balloon-btn {width:44px;height:54px}
   .mbd-balloon-btn::after {width:9px;height:14px;left:10px;top:8px}
   .mbd-stage .mbd-wish {font-size:14px;min-height:75px;padding:8px;margin-bottom:10px}
   .mbd-kicker {margin:6px 0}
   .mbd-stage .mbd-polaroid {margin:0 0 8px;padding:8px}
   .mbd-stage .mbd-polaroid img {height:24dvh}
-  .mbd-bow-area,.mbd-bow-area svg {height:96px}
+
   .mbd-tree {width:34dvh}
-  .mbd-stage .mbd-doors-wrap {height:45dvh}
+
   .mbd-stage .mbd-wheel-box {width:32dvh}
-  .mbd-cat-mascot {width:24dvh}
+
+}
+
+/* Keep the experience sized against the simulated device inside a scaled preview. */
+.mbd-root {--scene-height:100dvh;isolation:isolate}
+.sp-viewport .mbd-root {--scene-height:100cqh}
+.mbd-topbar {gap:6px}
+.mbd-brand,.mbd-pill-btn,.mbd-coral-cta,.mbd-help,.mbd-aim-guide {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px
+}
+.mbd-brand {font-size:13px;font-weight:800;letter-spacing:-.02em}
+.mbd-brand svg,.mbd-topbar button svg {flex:none}
+.mbd-topbar button {padding:7px 10px;font-size:12px}
+.mbd-root button:focus-visible {outline:3px solid #ed9e36;outline-offset:4px}
+.mbd-root button:active {scale:.96}
+.mbd-help {font-weight:700;font-size:13px;background:none;color:inherit;border:0;padding:12px;cursor:pointer}
+.mbd-intro-bg {
+  background:radial-gradient(ellipse at 64% 36%,#fffce9 0%,transparent 43%),
+    linear-gradient(165deg,#f9c6de,#ffdad7 48%,#ffb59e 80%,#ffdda5)
+}
+.mbd-sky {position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.mbd-sky svg {position:absolute;color:white;fill:#fff8e1;animation:mbdGlimmer 3.3s ease-in-out infinite}
+@keyframes mbdGlimmer {50% {opacity:.25;scale:.6;rotate:18deg}}
+.mbd-sky::before,.mbd-sky::after {
+  content:"";position:absolute;inset:auto -6% -5%;height:36%;
+  background:
+    radial-gradient(ellipse 18% 55% at 8% 66%,#fff9ed 95%,transparent 96%),
+    radial-gradient(ellipse 20% 46% at 29% 87%,#fff9ed 95%,transparent 96%),
+    radial-gradient(ellipse 26% 40% at 55% 99%,#fff9ed 95%,transparent 96%),
+    radial-gradient(ellipse 24% 51% at 77% 82%,#fff9ed 95%,transparent 96%),
+    radial-gradient(ellipse 18% 67% at 99% 65%,#fff9ed 95%,transparent 96%);
+  filter:drop-shadow(0 -6px 18px #ff896e33)
+}
+.mbd-sky::before {bottom:1%;opacity:.52;transform:scaleX(-1)}
+.mbd-bow-game {width:100%;display:grid;justify-items:center;grid-template-columns:100%}
+.mbd-name {margin:0;line-height:1.07;font-size:clamp(34px,14cqi,62px);letter-spacing:-.05em;color:#ac2049;max-width:100%;text-shadow:0 3px #fff3d5}
+.mbd-bow-board {width:100%;height:min(calc(var(--scene-height)*.54), 112cqi, 530px);overflow:visible;user-select:none;touch-action:none}
+.mbd-bow-grip {cursor:grab}
+.mbd-bow-grip:active {cursor:grabbing}
+.mbd-target-heart {filter:drop-shadow(0 14px 12px #dc205d4a);animation:mbdPulse 2s ease-in-out infinite}
+@keyframes mbdPulse {50%{transform:scale(1.055)}}
+.mbd-aim-guide {border-radius:28px;background:#fff6f0dd;box-shadow:0 5px 18px #b9344e1c;padding:12px 16px;font-size:14px;font-weight:700}
+.mbd-bow-board.flight .mbd-game-arrow {transition:transform .32s cubic-bezier(.18,.65,.4,1)}
+.mbd-bow-board.impact .mbd-game-arrow {opacity:0}
+.mbd-bow-board.impact .mbd-target-heart {animation:mbdImpact .35s ease-out forwards}
+@keyframes mbdImpact {38%{transform:scale(1.23)}to{transform:scale(.15);opacity:0}}
+.mbd-spark {animation:mbdScatter .61s ease-out forwards}
+@keyframes mbdScatter {to{transform:translate(var(--x),var(--y)) rotate(150deg);opacity:0}}
+.mbd-birthday-flash {font-size:clamp(36px,11cqi,72px);line-height:1.02;letter-spacing:-.04em;color:#ac174d}
+.mbd-root[data-scene="1"]:after {content:'';position:absolute;inset:0;background:#fff6d9;pointer-events:none;z-index:9;animation:mbdGlow .6s both}
+@keyframes mbdGlow {to{opacity:0}}
+.mbd-trunk {transform-origin:170px 280px;animation:mbdGrow .86s ease-out both}
+@keyframes mbdGrow {from {transform:scaleY(0)}}
+.mbd-branch {stroke-dasharray:1;animation:mbdBranch .7s .45s both}
+@keyframes mbdBranch {from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.mbd-tree {width:min(100%,calc(var(--scene-height)*.6),515px);overflow:visible}
+.mbd-cake {width:min(100%,calc(var(--scene-height)*.65),530px);cursor:pointer;touch-action:none;margin-bottom:16px;
+  background:radial-gradient(ellipse closest-side,#ffae6270,transparent)}
+.mbd-cake canvas {pointer-events:none}
+.mbd-stage .mbd-balloon-btn {color:white;display:grid;place-items:center}
+.mbd-stage .mbd-balloon-btn:after {width:13%;height:21%;left:21%;top:11%}
+.mbd-token {position:relative;display:grid;place-items:center}
+.mbd-pop {position:absolute;left:50%;top:50%;width:6px;height:9px;background:#fee177;
+ box-shadow:27px 9px #ff5c89,21px -22px #ffbb58,-19px -22px #bc8dff,-28px 8px #ffb38a,4px 29px #f68;
+ animation:mbdPop .55s ease-out forwards;pointer-events:none}
+@keyframes mbdPop {from{scale:.1}to{scale:2;rotate:100deg;opacity:0}}
+.mbd-stage .mbd-polaroid {max-width:min(100%,340px)}
+.mbd-stage .mbd-polaroid img {width:auto;max-width:100%;margin:auto;height:auto;max-height:calc(var(--scene-height)*.36)}
+.mbd-letter-paper {max-height:calc(var(--scene-height)*.59);overflow:auto}
+.mbd-stage .mbd-letter-paper p {line-height:28px}
+.mbd-stage .mbd-doors-wrap {width:min(100%,calc(var(--scene-height)*.34),340px);display:grid;place-items:center}
+.mbd-doors-wrap video {width:100%;height:100%;display:block}
+.mbd-handle {display:grid;place-items:center}
+.mbd-stage .mbd-cat-mascot {width:min(100%,calc(var(--scene-height)*.54),520px)}
+@container (min-width:700px) {
+  .mbd-bow-game {width:min(100%,800px);grid-template-columns:42% 58%;grid-template-rows:1fr auto auto 1fr;align-items:center}
+  .mbd-bow-board {grid-column:2;grid-row:1/5;height:min(66dvh,500px)}
+  .mbd-bow-game .mbd-kicker {align-self:end}
+  .mbd-bow-game .mbd-help {align-self:start}
+  .mbd-name {margin:0 0 24px}
+  .mbd-stage:has(.mbd-tree) {display:grid;grid-template-columns:46% 54%;justify-items:center;align-content:center}
+  .mbd-tree {grid-row:1/5;grid-column:2}
+  .mbd-stage:has(.mbd-tree) > div:first-of-type {align-self:end}
+  .mbd-stage:has(.mbd-tree) button {align-self:start}
+}
+@container (min-width:381px) and (max-width:420px) {
+  .mbd-stage .mbd-balloons-grid {max-width:250px}
+}
+@container (max-width:360px) {
+  .mbd-topbar .mbd-brand {font-size:11px}
+  .mbd-topbar button {padding:6px 8px}
+}
+@media(prefers-reduced-motion:reduce) {
+  .mbd-root[data-scene="1"]:after,.mbd-pop,.mbd-spark {display:none}
 }

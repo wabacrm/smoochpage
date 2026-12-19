@@ -322,7 +322,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                   <input
                     type="text"
                     value={draft.alarmSubtitle}
-                    placeholder="Midnight alarm line"
+                    placeholder="Midnight reveal line"
                     maxLength={120}
                     onChange={(e) => setDraft((p) => ({ ...p, alarmSubtitle: e.target.value }))}
                     style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
@@ -331,6 +331,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <label htmlFor="song">Soundtrack</label>
                   <select id="song" value={draft.musicTrack} onChange={e=>setDraft({...draft,musicTrack:e.target.value as MidnightBdayData['musicTrack']})}>
+                    <option value="blue">blue — yung kai</option>
                     <option value="midnight-chime">Midnight chime</option>
                     <option value="party-sparkle">Party sparkle</option>
                     <option value="silent">Silent</option>

@@ -1,3 +1,4 @@
+import { TemplateIcon } from '../components/TemplateIcon';
 import React, { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Star } from 'lucide-react';
@@ -142,7 +143,7 @@ export const MohitTemplatesPage: React.FC = () => {
                   style={{ background: p.gradient }}
                 >
                   {p.badge && <span className="m-card-badge">{p.badge}</span>}
-                  <span className="m-card-emoji">{p.emoji}</span>
+                  <TemplateIcon product={p}/>
                 </div>
                 <div className="m-card-cat" style={{ marginTop: 8 }}>{p.categoryLabel}</div>
                 <h3 className="m-card-title">{p.title}</h3>

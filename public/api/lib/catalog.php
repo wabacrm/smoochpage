@@ -480,7 +480,7 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'title' => 'Midnight Birthday Bash',
             'category' => 'birthday',
             'category_label' => 'Birthday · Interactive Party',
-            'tagline' => '11:59:57 midnight alarm clock, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
+            'tagline' => 'A winged heart, blooming birthday tree, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
             'price_inr' => 49,
             'mrp_inr' => 499,
             'discount_pct' => 90,
@@ -494,7 +494,7 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'accent' => '#F43F5E',
             'emoji' => '🎂',
             'highlights' => [
-                '11:59:57 midnight alarm clock countdown into birthday celebration',
+                'Aim a birthday arrow to grow a tree of hearts',
                 'Interactive wish balloons, candle cake, & 3 developable Polaroids',
                 'Customizable 6-prize birthday wheel & tap-the-sky fireworks finale',
             ],

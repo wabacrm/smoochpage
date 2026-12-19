@@ -1,3 +1,4 @@
+import { TemplateIcon } from '../components/TemplateIcon';
 import { templateShots } from '../data/templateShots';
 import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useRef, useState } from 'react';
@@ -390,11 +391,13 @@ export const MohitProductPage: React.FC = () => {
               <div style={{ width: '100%', padding: '18px 14px' }}>
                 <PackageHeroMedia pkg={product.pkg} />
               </div>
+            ) : product.templateKey === 'midnightbday' ? (
+              <TemplateIcon product={product}/>
             ) : (
             <div className="m-stage-mockup">
               <div className="m-mockup-back" />
               <div className="m-mockup-front">
-                <div className="m-stage-emoji-badge" aria-hidden="true">{product.emoji}</div>
+                <div className="m-stage-emoji-badge" aria-hidden="true"><TemplateIcon product={product} compact/></div>
                 <span className="m-mockup-kicker">{product.categoryLabel}</span>
                 <div className="m-mockup-title">{product.title}</div>
                 <div className="m-mockup-rule" />
@@ -908,7 +911,7 @@ export const MohitProductPage: React.FC = () => {
                 }}
               >
                 <div className="m-card-thumb" style={{ background: p.gradient }}>
-                  <span className="m-card-emoji">{p.emoji}</span>
+                  <TemplateIcon product={p}/>
                 </div>
                 <div className="m-card-cat">{p.categoryLabel}</div>
                 <h3 className="m-card-title">{p.title}</h3>

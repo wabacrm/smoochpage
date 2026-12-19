@@ -202,7 +202,7 @@ export interface CardPayload {
     memories: { id: string; caption: string; photoUrl: string }[];
     prizes: string[];
     finaleNote: string;
-    musicTrack: 'midnight-chime' | 'party-sparkle' | 'silent';
+    musicTrack: 'blue' | 'midnight-chime' | 'party-sparkle' | 'silent';
   };
   /** TPL-015 Birthday Countdown structured payload */
   bdaycountdown?: {

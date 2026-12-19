@@ -64,6 +64,13 @@ checkMb(
     'sanitizeCardPayloadWithCallback accepts valid midnightbday payload'
 );
 
+foreach (['blue', 'silent', 'party-sparkle', 'midnight-chime', 'https://example.org/music.mp3'] as $track) {
+    $candidate = $validPayload;
+    $candidate['midnightbday']['musicTrack'] = $track;
+    $saved = sanitizeCardPayloadWithCallback($candidate, $throwErr);
+    checkMb($saved['midnightbday']['musicTrack'] === (str_starts_with($track, 'https:') ? 'midnight-chime' : $track), 'Track allowlist: ' . $track);
+}
+
 $rejectedWishes = false;
 try {
     sanitizeCardPayloadWithCallback([

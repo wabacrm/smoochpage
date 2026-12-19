@@ -23,7 +23,7 @@ export interface MidnightBdayData {
   prizes: string[];
   finaleNote: string;
   passcode: string;
-  musicTrack: 'midnight-chime' | 'party-sparkle' | 'silent';
+  musicTrack: 'blue' | 'midnight-chime' | 'party-sparkle' | 'silent';
 }
 
 export const MIDNIGHTBDAY_THEMES: Record<
@@ -36,30 +36,44 @@ export const MIDNIGHTBDAY_THEMES: Record<
   cream: { label: 'Champagne', bg: '#FFFDF8', isDark: false, accent: '#E11D48' },
 };
 
-const DEFAULT_MEMORY_SVG_1 =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#312E81"/><stop offset="100%" stop-color="#F43F5E"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="200" cy="170" r="64" fill="#FDE68A" opacity="0.9"/><path d="M90 310 Q200 230 310 310 Z" fill="#1E1B4B" opacity="0.55"/></svg>'
-  );
-
-const DEFAULT_MEMORY_SVG_2 =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0F172A"/><stop offset="100%" stop-color="#0EA5E9"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><circle cx="290" cy="110" r="46" fill="#FEF08A"/><rect x="40" y="260" width="320" height="100" rx="18" fill="#38BDF8" opacity="0.35"/></svg>'
-  );
-
-const DEFAULT_MEMORY_SVG_3 =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4C1D95"/><stop offset="100%" stop-color="#EC4899"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><text x="200" y="218" text-anchor="middle" font-size="96">✨</text></svg>'
-  );
+// Original sample postcards use the same data-URL format as existing saved cards.
+function postcard(sky:string, horizon:string, scene:string) {
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+    <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="${sky}"/><stop offset="1" stop-color="${horizon}"/></linearGradient></defs>
+    <rect width="400" height="400" fill="url(#sky)"/>
+    <path d="M50 84h16m-8-8v16M315 95h22m-11-11v22M258 42h10m-5-5v10M97 168h10m-5-5v10" stroke="#fff1c8" stroke-width="3" stroke-linecap="round"/>
+    ${scene}</svg>`);
+}
+const DEFAULT_MEMORY_SVG_1 = postcard('#ac4161','#ffb789',`
+  <path fill="#793850" d="M0 265H400V400H0Z"/>
+  <path id="steam" d="M110 173q-12-22 3-40t-2-35" stroke="#ffe5ca" opacity=".75" fill="none" stroke-width="6" stroke-linecap="round"/>
+  <use href="#steam" x="173" y="26"/>
+  <g id="mug"><ellipse cx="116" cy="302" rx="91" ry="18" fill="#502038"/>
+  <circle cx="48" cy="243" r="28" fill="none" stroke="#ffe1ab" stroke-width="15"/>
+  <path d="M48 203H184Q184 304 116 304T48 203" fill="#ffe1ab"/>
+  <ellipse cx="116" cy="203" rx="68" ry="21" fill="#fff6e0"/>
+  <ellipse cx="116" cy="205" rx="58" ry="15" fill="#9e5239"/>
+  <path d="M116 265C63 226 114 222 116 240C124 221 166 232 116 265" fill="#d94065"/></g>
+  <use href="#mug" transform="translate(400 26) scale(-1 1)"/>`);
+const DEFAULT_MEMORY_SVG_2 = postcard('#77436f','#ffac77',`
+  <circle cx="200" cy="215" r="77" fill="#ffe2a3"/>
+  <path fill="#614477" d="M0 228Q80 211 200 228T400 223V400H0Z"/>
+  <path d="M130 242h127m-103 14h66m-25 15h35m-62 15h61m-43 14h29" stroke="#ffc686" stroke-width="7" stroke-linecap="round"/>
+  <path d="M0 301Q70 276 157 340T400 328V400H0Z" fill="#39294e"/>
+  <path d="M81 109q18-4 23 9q9-15 26-10M223 81q15-3 21 8q7-14 22-8" fill="none" stroke="#39294e" stroke-width="6"/>`);
+const DEFAULT_MEMORY_SVG_3 = postcard('#271f55','#a46587',`
+  <path d="M273 57A64 64 0 1 0 322 147Q244 157 273 57" fill="#ffe2a3"/>
+  <path d="M0 253H52V200H134V300H174V260H224V318H278V236H375V275H400V400H0Z" fill="#271e47"/>
+  <path d="M79 223v17m26-17v17m-26 24v17m121 4v17m105-43v17m27 19v17m-27 13v17M24 277v17" stroke="#ffcc87" stroke-width="14"/>
+  <path d="M0 42Q115 135 203 101" fill="none" stroke="#ffe6bc" stroke-width="3"/>
+  <g fill="#ffe6bc"><circle cx="40" cy="70" r="8"/><circle cx="83" cy="92" r="8"/><circle cx="130" cy="106" r="8"/><circle cx="180" cy="108" r="8"/></g>`);
 
 export const MIDNIGHTBDAY_DEFAULT_DATA: MidnightBdayData = {
   recipientName: 'Riya',
   senderName: 'Aarav',
   age: '22',
   theme: 'midnight',
-  alarmSubtitle: "Don't fall asleep yet... just 3 seconds to go!",
+  alarmSubtitle: "A little magic for your midnight.",
   wishes: [
     'May every 11:11 wish you make come true twice over.',
     'More spontaneous late-night drives and zero Monday blues.',
@@ -87,7 +101,7 @@ export const MIDNIGHTBDAY_DEFAULT_DATA: MidnightBdayData = {
   ],
   finaleNote: 'Happy Birthday! Tap anywhere in the sky to light up your midnight fireworks.',
   passcode: '',
-  musicTrack: 'midnight-chime',
+  musicTrack: 'blue',
 };
 
 export function validateMidnightBdayStep(step: number, data: MidnightBdayData): string | null {
@@ -117,7 +131,7 @@ export const MIDNIGHTBDAY_MANIFEST: TemplateManifest = {
   templateKey: 'midnightbday',
   name: 'Midnight Birthday Bash',
   description:
-    '11:59:57 midnight alarm clock, popping wish balloons, interactive candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
+    'A winged heart, blooming birthday tree, popping wish balloons, interactive candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
   category: 'birthday',
   version: '1.0.0',
   steps: [
@@ -153,12 +167,16 @@ export const MIDNIGHTBDAY_MANIFEST: TemplateManifest = {
     },
   ],
   scenes: [
-    { id: 'alarm', order: 1, title: 'Midnight Alarm Clock' },
-    { id: 'balloons', order: 2, title: 'Popping Wish Balloons' },
-    { id: 'cake', order: 3, title: 'Interactive Candle Cake' },
-    { id: 'memories', order: 4, title: 'Polaroid Memories & Letter' },
-    { id: 'wheel', order: 5, title: 'Birthday Prize Wheel' },
-    { id: 'finale', order: 6, title: 'Tap-the-Sky Fireworks' },
+    { id: 'bow', order: 1, title: 'Birthday Bow' },
+    { id: 'flash', order: 2, title: 'Midnight Reveal' },
+    { id: 'tree', order: 3, title: 'Blooming Heart Tree' },
+    { id: 'cake', order: 4, title: 'Interactive Candle Cake' },
+    { id: 'balloons', order: 5, title: 'Popping Wish Balloons' },
+    { id: 'memories', order: 6, title: 'Polaroid Memories' },
+    { id: 'letter', order: 7, title: 'Birthday Letter' },
+    { id: 'wheel', order: 8, title: 'Birthday Prize Wheel' },
+    { id: 'party', order: 9, title: 'Kitten Party' },
+    { id: 'finale', order: 10, title: 'Tap-the-Sky Fireworks' },
   ],
   mediaRequirements: {
     maxCustomerPhotos: 3,

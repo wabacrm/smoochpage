@@ -1,4 +1,8 @@
 import React, { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight, CakeSlice, ChevronLeft, ChevronRight, Gift, Heart, KeyRound,
+  MoonStar, RotateCcw, Share2, Sparkles, Stars, Volume2, VolumeX, Wind,
+} from 'lucide-react';
 import gsap from 'gsap';
 import {
   CreativeStageBoundary,
@@ -22,7 +26,7 @@ interface Props {
   onShare?: () => void;
 }
 
-import { BirthdayTree, PromiseWheel, WishBalloons } from './BirthdayMoments';
+import { BirthdayLetter, BirthdayTree, PromiseWheel, WishBalloons } from './BirthdayMoments';
 import { BirthdayBow } from './BirthdayBow';
 
 
@@ -168,10 +172,27 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
   const swipe = useRef<{x:number; y:number} | null>(null);
   useEffect(() => {
     if (scene !== 1) return;
-    const timer = window.setTimeout(() => setScene(2), caps.reducedMotion ? 0 : 1200);
+    const timer = window.setTimeout(() => setScene(2), 1500);
     return () => window.clearTimeout(timer);
-  }, [scene, caps.reducedMotion]);
-  const openParty = () => { triggerHaptic('celebrate'); setDoorsOpen(true); sound.playFlip(); };
+  }, [scene]);
+  const movie = useRef<HTMLVideoElement>(null);
+  const music = useRef<HTMLAudioElement>(null);
+  const [moviePlaying, setMoviePlaying] = useState(false);
+  const [videoError, setVideoError] = useState(false);
+  const cakeDrag = useRef<number | null>(null);
+  function celebrateCake() {
+    if (cakeSliced) return;
+    triggerHaptic('celebrate');
+    sound.playCelebration();
+    if (candlesLit) setCandlesLit(false);
+    else setCakeSliced(true);
+  }
+  const openParty = () => {
+    if (!caps.reducedMotion) void movie.current?.play().catch(() => {});
+    triggerHaptic('celebrate');
+    setDoorsOpen(true);
+    sound.playFlip();
+  };
 
   const [memIdx, setMemIdx] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: -1.5 });
@@ -181,14 +202,37 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const element = music.current;
+    return () => element?.pause();
+  }, [merged.musicTrack]);
+
+  const playSong = () => {
+    const audio = music.current;
+    if (!audio || !audio.paused || document.hidden) return;
+    void audio.play().catch(error => {
+      if (error.name !== 'AbortError' && audio.isConnected) setMuted(true);
+    });
+  };
+
+  useEffect(() => {
     sound.setMuted(muted);
+    const audio = music.current;
     const visibility = () => {
-      if (document.hidden) sound.stopAmbient();
-      else if (!muted && merged.musicTrack !== 'silent' && scene > 0) sound.startAmbient(merged.musicTrack);
+      if (scene === 0 && audio) audio.currentTime = 0;
+      if (document.hidden || muted || scene === 0 || (scene === 8 && moviePlaying)) {
+        audio?.pause();
+        sound.stopAmbient();
+      } else if (merged.musicTrack === 'blue') {
+        sound.stopAmbient();
+        playSong();
+      } else if (merged.musicTrack !== 'silent') {
+        sound.startAmbient(merged.musicTrack);
+      } else sound.stopAmbient();
     };
+    visibility();
     document.addEventListener('visibilitychange',visibility);
     return () => document.removeEventListener('visibilitychange',visibility);
-  }, [muted, merged.musicTrack, scene]);
+  }, [muted, merged.musicTrack, scene, moviePlaying]);
   useEffect(()=>()=>{sound.stopAmbient(); sound.setMuted(false);},[]);
 
   useEffect(() => {
@@ -212,13 +256,6 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
     return () => ctx.revert();
   }, [scene, caps.reducedMotion, mode]);
 
-  const ensureAudioStarted = () => {
-    if (!muted && merged.musicTrack !== 'silent' && !sound.isAmbientPlaying()) {
-      sound.startAmbient(merged.musicTrack);
-    }
-  };
-
-
   const prizes = (merged.prizes || []).filter(p=>p.trim());
   const moveMemory = (step:number) => {
     triggerHaptic('tap');
@@ -232,14 +269,18 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
       className={`mbd-root ${isLightIntro ? 'mbd-intro-bg' : 'mbd-night-bg'}`}
       data-testid="midnightbday-experience" data-scene={scene} data-theme={merged.theme} data-haptics="custom"
     >
+      {merged.musicTrack === 'blue' && (
+        <audio ref={music} loop preload="none" src="/assets/midnightbday/blue.mp3" />
+      )}
+      {isLightIntro && <div className="mbd-sky" aria-hidden="true">
+        {Array.from({length:22},(_,i)=><Stars key={i} size={10+i%4*5} style={{left:(i*41%97)+'%',top:(3+i*29%94)+'%',animationDelay:-i*.27+'s'}}/>)}
+      </div>}
       {!isLightIntro && (
         <StarfieldFireworksCanvas fireworks={scene === 9} reducedMotion={caps.reducedMotion} />
       )}
 
       <div className="mbd-topbar">
-        <span style={{ fontSize: 12.5, fontWeight: 700, opacity: 0.85 }}>
-          {mode === 'preview' ? 'Sample · Midnight Birthday Bash' : `For ${merged.recipientName}`}
-        </span>
+        <span className="mbd-brand"><MoonStar size={19}/>{mode === 'preview' ? 'Midnight Bash · Preview' : 'Midnight Bash'}</span>
         <div style={{ display: 'flex', gap: 6 }}>
           <button
             type="button"
@@ -249,10 +290,10 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               const next = !muted;
               sound.setMuted(next);
               setMuted(next);
-              if (!next && merged.musicTrack !== 'silent') sound.startAmbient(merged.musicTrack);
+              if (!next && scene > 0 && !(scene === 8 && moviePlaying)) playSong();
             }}
           >
-            {muted ? '🔇 Muted' : '🔊 Music'}
+            {muted ? <VolumeX size={18}/> : <Volume2 size={18}/>} {muted ? 'Muted' : 'Sound'}
           </button>
           {onShare && (
             <button
@@ -261,7 +302,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               style={{ borderColor: isLightIntro ? 'rgba(122,35,66,0.25)' : undefined }}
               onClick={onShare}
             >
-              Share
+              <Share2 size={17}/> Share
             </button>
           )}
         </div>
@@ -284,13 +325,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         ))}
       </div>
 
-      {/* SCENE 0: 3D Heart + Interactive Elastic Bow */}
+      {/* SCENE 0: Wish arrow */}
       {scene === 0 && <div ref={stageRef} className="mbd-stage">
-        <BirthdayBow reduced={caps.reducedMotion} launch={ensureAudioStarted} hit={() => {
-          triggerHaptic('heart');
-          sound.playCelebration();
-          setScene(1);
-        }} />
+        <BirthdayBow reduced={caps.reducedMotion} name={merged.recipientName}
+          launch={() => {
+            // Start within the user gesture. The track has a 940ms lead-in for flight + burst.
+            if (!muted) playSong();
+          }} hit={() => setScene(1)} />
       </div>}
 
 
@@ -308,19 +349,19 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             Happy Birthday, {merged.recipientName}
           </h1>
           <div style={{ fontSize: 13.5, opacity: 0.78, marginBottom: 18 }}>
+            {merged.alarmSubtitle && merged.alarmSubtitle !== "Don't fall asleep yet... just 3 seconds to go!" && <div>{merged.alarmSubtitle}</div>}
             Crafted with love by <strong>{merged.senderName}</strong>
           </div>
           <button
             type="button"
             className="mbd-coral-cta"
             onClick={() => {
-              ensureAudioStarted();
               triggerHaptic('tap');
               setScene(3);
               sound.playTap();
             }}
           >
-            Enter the Midnight Bash
+            <Gift size={19}/> Enter the Midnight Bash
           </button>
         </div>
       )}
@@ -336,35 +377,24 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               ? merged.cakeWishPrompt
               : cakeSliced
                 ? 'Slice served — make your wish come true!'
-                : 'Candles out! Now cut a celebratory slice'}
+                : 'Swipe down the cake to cut a slice'}
           </p>
-          <CreativeStageBoundary fallback={<Cake2DFallback candlesLit={candlesLit} />}>
-            {caps.reducedMotion ? <Cake2DFallback candlesLit={candlesLit}/> : <Cake3DStage candlesLit={candlesLit} sliced={cakeSliced} dpr={caps.dpr} />}
-          </CreativeStageBoundary>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap', marginTop: 10 }}>
-            {candlesLit ? (
-              <button
-                type="button"
-                className="mbd-coral-cta"
-                onClick={() => {
-                  triggerHaptic('celebrate');
-                  setCandlesLit(false);
-                  sound.playCelebration();
-                }}
-              >
-                Blow the candles
-              </button>
-            ) : !cakeSliced ? (
-              <button
-                type="button"
-                className="mbd-coral-cta"
-                onClick={() => {
-                  triggerHaptic('celebrate');
-                  setCakeSliced(true);
-                  sound.playCelebration();
-                }}
-              >
-                Cut a slice
+          <div className="mbd-cake" onPointerDown={e=>{
+            if (cakeSliced || !e.isPrimary) return;
+            cakeDrag.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }} onPointerCancel={()=>{cakeDrag.current=null;}} onPointerUp={e=>{
+            if (e.isPrimary && cakeDrag.current!==null && (candlesLit || e.clientY-cakeDrag.current>38)) celebrateCake();
+            cakeDrag.current=null;
+          }}>
+            <CreativeStageBoundary fallback={<Cake2DFallback candlesLit={candlesLit} />}>
+              {caps.reducedMotion ? <Cake2DFallback candlesLit={candlesLit}/> : <Cake3DStage candlesLit={candlesLit} sliced={cakeSliced} dpr={caps.dpr} />}
+            </CreativeStageBoundary>
+          </div>
+          <div>
+            {!cakeSliced ? (
+              <button type="button" className="mbd-coral-cta" onClick={celebrateCake}>
+                {candlesLit ? <><Wind size={19}/> Blow the candles</> : <><CakeSlice size={19}/> Cut a slice</>}
               </button>
             ) : (
               <button
@@ -376,7 +406,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                   sound.playTap();
                 }}
               >
-                Pop the balloons
+                Pop the balloons <ArrowRight size={17}/>
               </button>
             )}
           </div>
@@ -442,7 +472,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                     moveMemory(-1);
                   }}
                 >
-                  Prev
+                  <ChevronLeft size={17}/> Prev
                 </button>
                 <span style={{ fontSize: 12, alignSelf: 'center', fontWeight: 700 }}>
                   {memIdx + 1} / {merged.memories.length}
@@ -455,7 +485,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                     moveMemory(+1);
                   }}
                 >
-                  Next
+                  Next <ChevronRight size={17}/>
                 </button>
               </div>
             )}
@@ -469,7 +499,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               sound.playTap();
             }}
           >
-            Keep going
+            Open my letter <ArrowRight size={17}/>
           </button>
         </div>
       )}
@@ -503,22 +533,13 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                   boxShadow: '0 8px 20px rgba(190, 18, 60, 0.45)',
                 }}
               >
-                ♥
+                <Heart fill="currentColor" size={24}/>
               </div>
               <div style={{ marginTop: 16, fontSize: 13, fontWeight: 700 }}>Tap to break wax seal</div>
             </button>
           ) : (
             <>
-              <div className="mbd-letter-paper" style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
-                <div style={{ fontWeight: 800, fontSize: 17, marginBottom: 6 }}>
-                  Dear {merged.recipientName},
-                </div>
-                <p style={{ margin: '0 0 14px', whiteSpace: 'pre-wrap' }}>{merged.letterBody}</p>
-                <div style={{ textAlign: 'right', fontStyle: 'italic', fontWeight: 700 }}>
-                  With all my love,
-                  <br />— {merged.senderName}
-                </div>
-              </div>
+              <BirthdayLetter data={merged} reduced={caps.reducedMotion}/>
               <button
                 type="button"
                 className="mbd-coral-cta"
@@ -528,7 +549,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                   sound.playFlip();
                 }}
               >
-                Continue
+                Continue <ArrowRight size={17}/>
               </button>
             </>
           )}
@@ -543,14 +564,15 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
         <div ref={stageRef} className="mbd-stage">
           <p className="mbd-kicker">Someone stayed up for you</p>
           <div className="mbd-doors-wrap">
-            {doorsOpen ? (
-              <video src="/assets/midnightbday/kittens-party.mp4" autoPlay={!caps.reducedMotion}
-                controls playsInline muted={muted} preload="none"
-                aria-label="A kitten birthday party" style={{ width:'100%',height:'100%',objectFit:'contain' }}/>
-            ) : null}
+            {videoError && doorsOpen ? <p>The party clip couldn’t load. Your finale is ready!</p> :
+              <video ref={movie} src="/assets/midnightbday/kittens-party.mp4"
+                controls={doorsOpen} playsInline muted={muted} preload="auto" tabIndex={doorsOpen?0:-1}
+                onPlay={()=>setMoviePlaying(true)} onPause={()=>setMoviePlaying(false)}
+                onEnded={()=>setMoviePlaying(false)}
+                onError={()=>{setMoviePlaying(false);setVideoError(true);}} aria-label="A kitten birthday party" />}
             {['left','right'].map(side=><div key={side} aria-hidden="true"
-              className={`mbd-door-panel mbd-door-${side} ${doorsOpen?'open':''}`}>✦</div>)}
-            {!doorsOpen && <button type="button" aria-label="Reveal the party" className="mbd-handle" onClick={openParty}>♥</button>}
+              className={`mbd-door-panel mbd-door-${side} ${doorsOpen?'open':''}`}><Stars size={30}/></div>)}
+            {!doorsOpen && <button type="button" aria-label="Reveal the party" className="mbd-handle" onClick={openParty}><KeyRound size={24}/></button>}
           </div>
           {!doorsOpen ? (
             <button className="mbd-coral-cta" type="button" onClick={openParty}>Open the door</button>
@@ -560,7 +582,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
               setScene(9);
               sound.playCelebration();
             }}>
-              Grand Finale →
+              Grand Finale <Sparkles size={18}/>
             </button>
           )}
         </div>
@@ -574,11 +596,11 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
             <br />
             BIRTHDAY
           </h1>
-          <div style={{ fontSize: 'clamp(28px, 4.5vw, 40px)', fontWeight: 900, fontStyle: 'italic', color: '#F59E0B', margin: '4px 0 12px' }}>
+          <div style={{ fontSize: 'clamp(28px, 4.5vw, 40px)', fontWeight: 900, fontStyle: 'italic', color: merged.theme === 'cream' ? '#aa244a' : '#ffc885', margin: '4px 0 12px' }}>
             {merged.recipientName}!
           </div>
           <img
-            src="/assets/midnightbday/hero-cat.png"
+            src="/assets/midnightbday/birthday-kitten.svg"
             alt="Birthday cat with flowers"
             className="mbd-cat-mascot"
           />
@@ -589,7 +611,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
             {onShare && (
               <button type="button" className="mbd-coral-cta" onClick={onShare}>
-                Share this gift
+                <Share2 size={17}/> Share this gift
               </button>
             )}
             <button
@@ -605,9 +627,11 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
                 setMemIdx(0);
                 setEnvelopeOpen(false);
                 setDoorsOpen(false);
+                setVideoError(false);
+                setMoviePlaying(false);
               }}
             >
-              Replay Surprise
+              <RotateCcw size={17}/> Replay Surprise
             </button>
           </div>
         </div>

@@ -1,6 +1,5 @@
 import React, { useMemo, useRef } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 
 const HeartMesh: React.FC<{ hit: boolean }> = ({ hit }) => {
@@ -69,6 +68,13 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
   const topTier = useRef<THREE.Group>(null);
   const candles = useRef<THREE.Group>(null);
   const sliceRef = useRef<THREE.Group>(null);
+  const wedge = useMemo(() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(0,0);
+    shape.absarc(0,0,.55,-Math.PI/2-.56,-Math.PI/2+.56,false);
+    shape.closePath();
+    return shape;
+  }, []);
 
   useFrame(({ clock }, delta) => {
     const t = clock.getElapsedTime();
@@ -85,8 +91,8 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
       cakeRef.current.rotation.y = Math.sin(t * 0.38) * 0.36;
     }
     if (sliceRef.current) {
-      const tz = sliced ? 1.12 : 0;
-      const ty = sliced ? 0.12 : 0;
+      const tz = sliced ? .48 : 0;
+      const ty = sliced ? .08 : 0;
       sliceRef.current.position.z += (tz - sliceRef.current.position.z) * Math.min(1, delta * 5);
       sliceRef.current.position.y += (ty - sliceRef.current.position.y) * Math.min(1, delta * 5);
     }
@@ -108,7 +114,7 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
   ];
 
   return (
-    <group ref={cakeRef} position={[0, -0.42, 0]}>
+    <group ref={cakeRef} position={[0, -0.61, 0]}>
       {/* Porcelain Pedestal */}
       <mesh position={[0, -0.2, 0]}>
         <cylinderGeometry args={[0.42, 0.62, 0.32, 28]} />
@@ -148,6 +154,10 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
 
       </group>
       <group ref={candles}>
+      {frostingPearls.map(([x,,z], i) => <mesh key={i} position={[x*.6,1.31,z*.6]}>
+        <sphereGeometry args={[.087,12,12]}/>
+        <meshStandardMaterial color={i%2 ? '#dc1148' : '#ffe6b5'} roughness={.24}/>
+      </mesh>)}
       {candlePositions.map(([cx, cz], i) => (
         <group key={i} position={[cx, 1.46, cz]}>
           <mesh>
@@ -155,7 +165,7 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
             <meshStandardMaterial color={i % 2 === 0 ? '#FEF3C7' : '#FBCFE8'} />
           </mesh>
           {candlesLit && (
-            <mesh position={[0, 0.25, 0]}>
+            <mesh position={[0, 0.29, 0]} scale={[1,1.8,1]}>
               <sphereGeometry args={[0.068, 12, 12]} />
               <meshStandardMaterial color="#FACC15" emissive="#F97316" emissiveIntensity={2.1} />
             </mesh>
@@ -166,10 +176,18 @@ const CakeModel: React.FC<{ candlesLit: boolean; sliced: boolean }> = ({ candles
       </group>
       {/* Interactive Cut Slice */}
       <group ref={sliceRef} visible={sliced}>
-        <mesh position={[0, 0.45, 0.65]} rotation={[0, Math.PI / 2, 0]}>
-          <cylinderGeometry args={[0.42, 0.42, 0.56, 3]} />
-          <meshStandardMaterial color="#FFF8F4" roughness={0.38} />
-        </mesh>
+        <group position={[.23,.1,.58]} rotation={[0,-.5,0]}>
+          {['#cc326a','#fff1ce','#d72d6c','#fff5df'].map((color,i)=>(
+            <mesh key={color} position={[0,i*.17,0]} rotation={[-Math.PI/2,0,0]}>
+              <extrudeGeometry args={[wedge,{depth:.17,bevelEnabled:false}]}/>
+              <meshStandardMaterial color={color}/>
+            </mesh>
+          ))}
+          <mesh position={[0,.75,.39]}>
+            <sphereGeometry args={[.095,16,16]}/>
+            <meshStandardMaterial color="#d80e4a"/>
+          </mesh>
+        </group>
       </group>
     </group>
   );
@@ -180,8 +198,8 @@ export const Cake3DStage: React.FC<{
   sliced: boolean;
   dpr?: [number, number];
 }> = ({ candlesLit, sliced, dpr = [1, 1.5] }) => (
-  <div style={{ width: '100%', height: "min(270px, 38dvh, 78vw)", maxWidth: 460, margin: '0 auto' }}>
-    <Canvas dpr={dpr} camera={{ position: [0, 1.95, 4.55], fov: 44 }}>
+  <div style={{ width: '100%', aspectRatio: "1.18", margin: '0 auto' }}>
+    <Canvas dpr={dpr} camera={{ position: [0, 1.95, 4.55], fov: 34 }}>
       <ambientLight intensity={0.85} />
       <directionalLight position={[4, 6, 4]} intensity={1.25} color="#FFF8F4" />
       <pointLight
@@ -190,7 +208,6 @@ export const Cake3DStage: React.FC<{
         color="#FDE047"
       />
       <CakeModel candlesLit={candlesLit} sliced={sliced} />
-      <OrbitControls enablePan={false} enableZoom={false} maxPolarAngle={Math.PI / 2} />
     </Canvas>
   </div>
 );

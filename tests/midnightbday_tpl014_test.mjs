@@ -11,7 +11,8 @@ import {
 test('TPL-014 manifest, defaults, and step validation work', () => {
   assert.equal(MIDNIGHTBDAY_MANIFEST.templateKey, 'midnightbday');
   assert.equal(MIDNIGHTBDAY_MANIFEST.slug, 'midnight-birthday-bash');
-  assert.equal(MIDNIGHTBDAY_MANIFEST.scenes.length, 6);
+  assert.deepEqual(MIDNIGHTBDAY_MANIFEST.scenes.map(scene => scene.id),
+    ['bow','flash','tree','cake','balloons','memories','letter','wheel','party','finale']);
 
   assert.equal(validateMidnightBdayStep(1, MIDNIGHTBDAY_DEFAULT_DATA), null);
   assert.equal(validateMidnightBdayStep(2, MIDNIGHTBDAY_DEFAULT_DATA), null);

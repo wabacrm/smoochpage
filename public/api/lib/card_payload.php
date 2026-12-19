@@ -669,7 +669,7 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             $onError(400, 'Midnight Birthday Bash requires at least 4 wheel prizes', 'invalid_midnightbday_prizes');
         }
         $finaleNote = sanitizeStringInput($rawMb['finaleNote'] ?? 'Happy Birthday! Tap anywhere in the sky to light up your midnight fireworks.', 240);
-        $allowedTracks = ['midnight-chime', 'party-sparkle', 'silent'];
+        $allowedTracks = ['blue', 'midnight-chime', 'party-sparkle', 'silent'];
         $musicTrack = (string)($rawMb['musicTrack'] ?? 'midnight-chime');
         if (!in_array($musicTrack, $allowedTracks, true)) {
             $musicTrack = 'midnight-chime';
