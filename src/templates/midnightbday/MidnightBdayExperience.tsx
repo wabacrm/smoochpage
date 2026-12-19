@@ -10,9 +10,6 @@ import type { TemplateManifest } from '../types';
 import { MIDNIGHTBDAY_DEFAULT_DATA, type MidnightBdayData } from './manifest';
 import './midnightbday.css';
 
-const Heart3DStage = lazy(() =>
-  import('./MidnightBday3D').then((m) => ({ default: m.Heart3DStage }))
-);
 const Cake3DStage = lazy(() =>
   import('./MidnightBday3D').then((m) => ({ default: m.Cake3DStage }))
 );
@@ -25,34 +22,9 @@ interface Props {
   onShare?: () => void;
 }
 
-import { BirthdayTree, Countdown, PromiseWheel, WishBalloons } from './BirthdayMoments';
+import { BirthdayTree, PromiseWheel, WishBalloons } from './BirthdayMoments';
+import { BirthdayBow } from './BirthdayBow';
 
-const Heart2DFallback: React.FC<{ hit: boolean }> = ({ hit }) => (
-  <div style={{ height: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-    <svg
-      viewBox="0 0 100 92"
-      style={{
-        width: 112,
-        height: 112,
-        filter: 'drop-shadow(0 0 24px rgba(236, 72, 153, 0.5))',
-        transform: hit ? 'scale(1.2)' : 'scale(1)',
-        transition: 'transform 0.3s ease',
-      }}
-    >
-      <defs>
-        <radialGradient id="mbdHeart2D" cx="35%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#FF9EBB" />
-          <stop offset="55%" stopColor="#EC4899" />
-          <stop offset="100%" stopColor="#9D174D" />
-        </radialGradient>
-      </defs>
-      <path
-        d="M50 86 C20 64 4 44 4 26 C4 12 15 4 28 4 C38 4 46 10 50 18 C54 10 62 4 72 4 C85 4 96 12 96 26 C96 44 80 64 50 86 Z"
-        fill="url(#mbdHeart2D)"
-      />
-    </svg>
-  </div>
-);
 
 const Cake2DFallback: React.FC<{ candlesLit: boolean }> = ({ candlesLit }) => (
   <div style={{ height: 260, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -190,15 +162,15 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
   );
 
   const [scene, setScene] = useState(0);
-  const [pullDist, setPullDist] = useState(0);
-  const [arrowShot, setArrowShot] = useState(false);
   const [candlesLit, setCandlesLit] = useState(true);
   const [cakeSliced, setCakeSliced] = useState(false);
   const [promise, setPromise] = useState('');
   const swipe = useRef<{x:number; y:number} | null>(null);
-  const arrowTimer = useRef<number | undefined>(undefined);
-  useEffect(()=>()=>clearTimeout(arrowTimer.current),[]);
-  const finishCountdown = React.useCallback(()=>{ sound.playCelebration(); setScene(2); },[]);
+  useEffect(() => {
+    if (scene !== 1) return;
+    const timer = window.setTimeout(() => setScene(2), caps.reducedMotion ? 0 : 1200);
+    return () => window.clearTimeout(timer);
+  }, [scene, caps.reducedMotion]);
   const openParty = () => { triggerHaptic('celebrate'); setDoorsOpen(true); sound.playFlip(); };
 
   const [memIdx, setMemIdx] = useState(0);
@@ -206,7 +178,6 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
   const [envelopeOpen, setEnvelopeOpen] = useState(false);
   const [doorsOpen, setDoorsOpen] = useState(false);
   const [muted, setMuted] = useState(merged.musicTrack === 'silent');
-  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -247,18 +218,6 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
     }
   };
 
-  const shootArrow = () => {
-    if (arrowShot) return;
-    ensureAudioStarted();
-    triggerHaptic('heart');
-    setArrowShot(true);
-    setPullDist(0);
-    sound.playHeartbeat();
-    arrowTimer.current = window.setTimeout(() => {
-      setScene(caps.reducedMotion ? 2 : 1);
-      setArrowShot(false);
-    }, caps.reducedMotion ? 0 : 520);
-  };
 
   const prizes = (merged.prizes || []).filter(p=>p.trim());
   const moveMemory = (step:number) => {
@@ -326,73 +285,18 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
       </div>
 
       {/* SCENE 0: 3D Heart + Interactive Elastic Bow */}
-      {scene === 0 && (
-        <div ref={stageRef} className="mbd-stage">
-          <div style={{ fontStyle: 'italic', fontSize: 17, marginBottom: 4, opacity: 0.88 }}>
-            a little something, for you
-          </div>
-          <CreativeStageBoundary fallback={<Heart2DFallback hit={arrowShot} />}>
-            {caps.reducedMotion ? <Heart2DFallback hit={false}/> : <Heart3DStage hit={arrowShot} dpr={caps.dpr} />}
-          </CreativeStageBoundary>
+      {scene === 0 && <div ref={stageRef} className="mbd-stage">
+        <BirthdayBow reduced={caps.reducedMotion} launch={ensureAudioStarted} hit={() => {
+          triggerHaptic('heart');
+          sound.playCelebration();
+          setScene(1);
+        }} />
+      </div>}
 
-          <div
-            className="mbd-bow-area"
-            onPointerDown={(e) => {
-              e.currentTarget.setPointerCapture(e.pointerId);
-              dragStartRef.current = { x: e.clientX, y: e.clientY };
-            }}
-            onPointerMove={(e) => {
-              if (!dragStartRef.current) return;
-              const dx = e.clientX - dragStartRef.current.x;
-              const dy = e.clientY - dragStartRef.current.y;
-              setPullDist(Math.min(38, Math.hypot(dx, dy)));
-            }}
-            onPointerCancel={()=>{ dragStartRef.current=null; setPullDist(0); }}
-            onPointerUp={() => {
-              dragStartRef.current = null;
-              shootArrow();
-            }}
-            onClick={shootArrow}
-            role="button"
-            tabIndex={0}
-            aria-label="Pull and release bow"
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') shootArrow();
-            }}
-          >
-            <svg viewBox="0 0 140 120" style={{ width: 165, height: 132, overflow: 'visible' }}>
-              <path d="M28 22 Q98 16 112 92" fill="none" stroke="#6B2D18" strokeWidth="5" strokeLinecap="round" />
-              <line x1="28" y1="22" x2={64 - pullDist * 0.6} y2={56 + pullDist * 0.6} stroke="#8D493A" strokeWidth="2.2" />
-              <line x1="112" y1="92" x2={64 - pullDist * 0.6} y2={56 + pullDist * 0.6} stroke="#8D493A" strokeWidth="2.2" />
-              <g
-                style={{
-                  transform: arrowShot
-                    ? 'translate(48px, -135px)'
-                    : `translate(${-pullDist * 0.55}px, ${pullDist * 0.55}px)`,
-                  transition: arrowShot ? 'transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1)' : 'none',
-                }}
-              >
-                <line x1="48" y1="74" x2="96" y2="26" stroke="#78350F" strokeWidth="3.5" />
-                <polygon points="96,26 86,28 94,36" fill="#F43F5E" />
-                <polygon points="48,74 42,66 52,70" fill="#EC4899" />
-              </g>
-            </svg>
-          </div>
-
-          <button
-            type="button"
-            className="mbd-coral-cta"
-            onClick={shootArrow}
-            style={{ letterSpacing: '0.12em', fontSize: 12, padding: '11px 24px' }}
-          >
-            PULL &amp; RELEASE
-          </button>
-        </div>
-      )}
 
       {/* SCENE 2: Balloon-Tree Birthday Reveal */}
       {scene === 1 && <div className="mbd-stage" ref={stageRef}>
-        <Countdown line={merged.alarmSubtitle} finish={finishCountdown}/>
+        <div className="mbd-birthday-flash" role="status"><strong>Happy Birthday, {merged.recipientName}!</strong></div>
       </div>}
       {scene === 2 && (
         <div ref={stageRef} className="mbd-stage">
@@ -641,7 +545,7 @@ export const MidnightBdayExperience: React.FC<Props> = ({ data, mode, onShare })
           <div className="mbd-doors-wrap">
             {doorsOpen ? (
               <video src="/assets/midnightbday/kittens-party.mp4" autoPlay={!caps.reducedMotion}
-                controls playsInline muted={muted} poster="/assets/midnightbday/hero-cat.png"
+                controls playsInline muted={muted} preload="none"
                 aria-label="A kitten birthday party" style={{ width:'100%',height:'100%',objectFit:'contain' }}/>
             ) : null}
             {['left','right'].map(side=><div key={side} aria-hidden="true"

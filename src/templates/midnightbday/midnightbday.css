@@ -277,10 +277,28 @@
 }
 
 .mbd-cat-mascot {
-  width: clamp(190px, 28vw, 250px);
+  width: min(100%, 480px);
   height: auto;
   filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.55));
   animation: mbdFloat 2.8s ease-in-out infinite;
+}
+
+.mbd-bow-game { width: min(100%, 420px); display: grid; justify-items: center; }
+.mbd-bow-instruction { margin: 0; font-size: 14px; }
+.mbd-bow-board { width: 100%; height: auto; max-height: 43dvh; overflow: visible; touch-action: none; user-select: none; }
+.mbd-bow-grip { cursor: grab; }
+.mbd-bow-board.flight .mbd-game-arrow, .mbd-bow-board.impact .mbd-game-arrow { animation: mbdArrowFlight .52s cubic-bezier(.18,.55,.35,1) forwards; }
+@keyframes mbdArrowFlight { to { transform: translate(138px,-105px); } }
+.mbd-bow-board.impact .mbd-target-heart { animation: mbdHeartBurst .4s ease-out forwards; transform-origin: 255px 83px; }
+@keyframes mbdHeartBurst { 45% { transform: scale(1.2); opacity: 1; } to { transform: scale(.3); opacity: 0; } }
+.mbd-impact-particles { opacity: 0; }
+.mbd-bow-board.impact .mbd-impact-particles { opacity: 1; }
+.mbd-bow-board.impact .mbd-impact-particles circle { animation: mbdBurst .75s ease-out forwards; }
+@keyframes mbdBurst { from { transform: scale(0); opacity: 1; } to { transform: translate(var(--dx),var(--dy)); opacity: 0; } }
+.mbd-birthday-flash { font-size: clamp(30px, 7vw, 62px); color: #b91c52; padding: 24px 8px; animation: mbdFlash .85s ease-out both; }
+@keyframes mbdFlash { from { opacity: 0; transform: scale(.8); filter: brightness(2); } to { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) {
+  .mbd-bow-board *, .mbd-birthday-flash { animation-duration: .01ms !important; }
 }
 
 .mbd-root, .mbd-builder { overflow-wrap:anywhere; font-family:'DM Sans','Poppins',sans-serif; }
