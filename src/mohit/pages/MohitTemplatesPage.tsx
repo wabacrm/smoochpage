@@ -6,7 +6,7 @@ import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { MOHIT_CATEGORIES, useCatalog, type MohitCategory } from '../data/catalog';
 import '../mohit.css';
-import { templatePath, demoPath } from '../../routes';
+import { templatePath, demoPath, createPath } from '../../routes';
 
 export const MohitTemplatesPage: React.FC = () => {
   const { products, loading: catalogLoading, source: catalogSource, error: catalogError, reload: reloadCatalog } = useCatalog();
@@ -155,24 +155,22 @@ export const MohitTemplatesPage: React.FC = () => {
                 )}
                 <div className="m-price-row" style={{ marginTop: 4 }}>
                   <span className="m-price-now">{p.price === 0 ? 'Free' : `₹${p.price}`}</span>
-                  <span className="m-price-mrp">₹{p.mrp}</span>
-                  {p.price > 0 && <span className="m-discount-pill">-{p.discountPct}%</span>}
                 </div>
               </Link>
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 <Link
-                  to={templatePath(p.slug)}
+                  to={createPath(p.slug)}
                   className="m-crimson-btn"
                   style={{ height: 32, fontSize: 11.5 }}
                 >
-                  Use template
+                  Create now
                 </Link>
                 <Link
                   to={demoPath(p.slug)}
                   className="m-outline-pill"
                   style={{ height: 32, padding: '0 10px', fontSize: 11.5 }}
                 >
-                  Try live
+                  Preview
                 </Link>
               </div>
             </div>
