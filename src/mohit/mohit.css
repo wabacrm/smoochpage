@@ -636,7 +636,330 @@
 }
 .m-prod-stage .m-midnight-cover {position:relative; margin-top:6%}
 .m-midnight-icon {width: 1.7em; vertical-align: middle}
-.m-card-thumb:has(.m-midnight-cover) .m-card-badge {z-index:1}
+.m-card-thumb:has(.m-poster) {
+  display: block;
+  padding: 0;
+  border-color: rgba(31, 21, 24, 0.08);
+  container-type: inline-size;
+  container-name: poster;
+}
+
+.m-card-thumb.dark-special:has(.m-poster) {
+  border-color: rgba(31, 21, 24, 0.1);
+}
+
+.m-card-thumb:has(.m-midnight-cover) .m-card-badge,
+.m-card-thumb:has(.m-poster) .m-card-badge {
+  display: none;
+}
+
+.m-prod-stage:has(.m-poster) {
+  display: block;
+  padding: 0;
+  aspect-ratio: 16 / 10;
+  border-color: rgba(31, 21, 24, 0.08);
+  container-type: inline-size;
+  container-name: poster;
+}
+
+.m-prod-stage:has(.m-poster) .m-poster {
+  border-radius: inherit;
+}
+
+.m-prod-stage:has(.m-poster) .m-stage-tag {
+  display: none;
+}
+
+.m-prod-stage:has(.m-poster) .m-stage-heart {
+  z-index: 6;
+}
+
+/* Editorial split poster thumbnail — logo + copy left, two tilted phone mockups right */
+.m-poster {
+  --poster-accent: #9E1F3A;
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.98fr);
+  align-items: center;
+  gap: 2cqw;
+  padding: 4.5% 3.2% 4.5% 5%;
+  overflow: hidden;
+  text-align: left;
+  color: #1F1518;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  box-sizing: border-box;
+}
+
+.m-poster-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+  z-index: 3;
+}
+
+.m-poster-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.5cqw;
+  margin-bottom: 2.2cqw;
+}
+
+.m-poster-brand img {
+  width: 6.2cqw;
+  height: 6.2cqw;
+  min-width: 12px;
+  min-height: 12px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(158, 31, 58, 0.14));
+}
+
+.m-poster-brand span {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  font-size: 3.1cqw;
+  line-height: 1;
+  color: #24191C;
+  letter-spacing: -0.01em;
+}
+
+.m-poster-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2cqw;
+  padding: 0.9cqw 2.2cqw;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 8px rgba(31, 21, 24, 0.06);
+  font-size: 1.9cqw;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3B2D31;
+  margin-bottom: 2.4cqw;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-poster-dot {
+  width: 1.5cqw;
+  height: 1.5cqw;
+  border-radius: 9999px;
+  background: var(--poster-accent);
+  flex-shrink: 0;
+}
+
+.m-poster-title {
+  display: flex;
+  flex-direction: column;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 6.9cqw;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  color: #1F1518;
+  margin-bottom: 2cqw;
+}
+
+.m-poster-title span {
+  font-weight: 600;
+}
+
+.m-poster-title em {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--poster-accent);
+}
+
+.m-poster-desc {
+  margin: 0;
+  font-size: 2.7cqw;
+  line-height: 1.32;
+  color: #544449;
+  font-weight: 500;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.m-poster-chips {
+  display: none;
+  flex-wrap: nowrap;
+  gap: 1cqw;
+  margin-top: 2.5cqw;
+}
+
+.m-poster-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85cqw;
+  padding: 0.72cqw 1.35cqw;
+  border-radius: 1.4cqw;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(31, 21, 24, 0.08);
+  font-size: 1.7cqw;
+  font-weight: 700;
+  color: #261A1E;
+  white-space: nowrap;
+}
+
+.m-poster-chip-dot {
+  width: 1.4cqw;
+  height: 1.4cqw;
+  border-radius: 9999px;
+  border: 1.5px solid var(--poster-accent);
+  background: rgba(158, 31, 58, 0.12);
+  flex-shrink: 0;
+}
+
+.m-poster-cta-row {
+  display: none;
+  align-items: center;
+  gap: 2.4cqw;
+  margin-top: 2.8cqw;
+}
+
+.m-poster-cta {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.4cqw 3.2cqw;
+  border-radius: 9999px;
+  background: #23181B;
+  color: #FFFFFF;
+  font-size: 2.4cqw;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(35, 24, 27, 0.18);
+}
+
+.m-poster-tagline {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 2.6cqw;
+  color: var(--poster-accent);
+  opacity: 0.9;
+}
+
+/* Right-side twin tilted phone mockups */
+.m-poster-phones {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.m-poster-phone {
+  position: absolute;
+  width: 55%;
+  aspect-ratio: 9 / 18.2;
+  padding: 1.05cqw;
+  border-radius: 3.8cqw;
+  background: linear-gradient(145deg, #272025 0%, #0F0B0E 100%);
+  box-shadow:
+    0 3.2cqw 6.5cqw rgba(32, 12, 20, 0.28),
+    0 0.6cqw 1.4cqw rgba(32, 12, 20, 0.16);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
+  will-change: transform;
+}
+
+.m-poster-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 3.1cqw;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+.m-poster-screen img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.m-poster.is-cropped .m-poster-screen img {
+  object-position: center 46%;
+  transform: scale(1.26);
+}
+
+.m-poster-phone.is-left {
+  left: -4%;
+  top: 4%;
+  z-index: 1;
+  transform: rotate(-6deg);
+}
+
+.m-poster-phone.is-right {
+  right: -2%;
+  bottom: -4%;
+  z-index: 2;
+  transform: rotate(7deg);
+}
+
+.m-card:hover .m-poster-phone.is-left,
+.m-prod-stage:hover .m-poster-phone.is-left {
+  transform: translate3d(-1.5cqw, -1cqw, 0) rotate(-9deg) scale(1.03);
+}
+
+.m-card:hover .m-poster-phone.is-right,
+.m-prod-stage:hover .m-poster-phone.is-right {
+  transform: translate3d(1cqw, -1.8cqw, 0) rotate(9deg) scale(1.05);
+}
+
+/* Large posters (product hero stage) show full chips + Make one CTA just like the reference */
+@container poster (min-width: 340px) {
+  .m-poster {
+    padding: 4.5% 3.5% 4.5% 5.2%;
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
+  }
+  .m-poster-brand img { width: 5.2cqw; height: 5.2cqw; }
+  .m-poster-brand span { font-size: 2.7cqw; }
+  .m-poster-pill { font-size: 1.65cqw; padding: 0.7cqw 1.8cqw; margin-bottom: 1.9cqw; }
+  .m-poster-title { font-size: 6.2cqw; margin-bottom: 1.7cqw; }
+  .m-poster-desc { font-size: 2.25cqw; -webkit-line-clamp: 3; }
+  .m-poster-chips { display: flex; }
+  .m-poster-cta-row { display: flex; }
+  .m-poster-phone { width: 50%; }
+  .m-poster-phone.is-left { left: 4%; top: 7%; }
+  .m-poster-phone.is-right { right: 2%; bottom: -2%; }
+}
+
+.m-prod-stage .m-poster-chips { display: flex; }
+.m-prod-stage .m-poster-cta-row { display: flex; }
+.m-prod-stage .m-poster-phone { width: 49%; }
+.m-prod-stage .m-poster-phone.is-left { left: 5%; top: 8%; }
+.m-prod-stage .m-poster-phone.is-right { right: 2%; bottom: -2%; }
+
+/* Compact mobile 2-col cards: keep logo + bold serif title + twin phones crystal clear */
+@container poster (max-width: 195px) {
+  .m-poster {
+    padding: 4.5% 2.4% 4.5% 4.4%;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+  }
+  .m-poster-brand { margin-bottom: 2.2cqw; }
+  .m-poster-brand img { width: 7.4cqw; height: 7.4cqw; }
+  .m-poster-brand span { font-size: 3.9cqw; }
+  .m-poster-pill { display: none; }
+  .m-poster-title { font-size: 7.4cqw; margin-bottom: 1.8cqw; line-height: 1.04; }
+  .m-poster-desc { font-size: 3.2cqw; -webkit-line-clamp: 2; }
+  .m-poster-phone { width: 58%; border-radius: 3.6cqw; padding: 0.9cqw; }
+  .m-poster-screen { border-radius: 2.8cqw; }
+  .m-poster-phone.is-left { left: -4%; top: 6%; }
+  .m-poster-phone.is-right { right: -3%; bottom: -2%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-poster-phone { transition: none; }
+}
 
 .m-card-badge {
   position: absolute;

@@ -1,4 +1,4 @@
-import { TemplateIcon } from '../components/TemplateIcon';
+import { hasPosterCover, TemplateIcon } from '../components/TemplateIcon';
 import { templateShots } from '../data/templateShots';
 import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useRef, useState } from 'react';
@@ -408,7 +408,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
               <div style={{ width: '100%', padding: '18px 14px' }}>
                 <PackageHeroMedia pkg={product.pkg} />
               </div>
-            ) : product.templateKey === 'midnightbday' ? (
+            ) : hasPosterCover(product) ? (
               <TemplateIcon product={product}/>
             ) : (
             <div className="m-stage-mockup">

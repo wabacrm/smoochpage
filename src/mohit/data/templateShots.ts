@@ -27,7 +27,7 @@ const scenes: Record<string, string> = {
   makeyourown: 'The first page',
   nightoflights: 'Light a diya',
   oursong: 'Song dedication',
-  dilsebook: 'Love passport',
+  dilsebook: 'The Sunday paper and chai menu',
   museum3d: 'Inside the gallery',
   christmas3d: 'The Christmas tree',
   album3d: 'First album spread',
