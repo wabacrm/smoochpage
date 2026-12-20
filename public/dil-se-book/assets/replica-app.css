@@ -1,0 +1,196 @@
+/* Local replica UI layer complementing assets/dil-se-book.css */
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%}
+body{font-family:Poppins,system-ui,-apple-system,sans-serif;color:var(--dsb-navy,#1F2A44);background:var(--dsb-cream,#F6EBD2);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+
+/* Minimal top bar (smoochpage) */
+.sp-nav{position:sticky;top:0;z-index:1000;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px clamp(14px,4vw,36px);
+  background:#fffaf0;border-bottom:1.5px solid rgba(31,42,68,.12)}
+.sp-nav--dark{background:#180c12;border-bottom-color:rgba(246,235,210,.12);color:var(--dsb-cream)}
+.sp-brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none;color:inherit;font:400 22px/1 'Abril Fatface',serif;letter-spacing:.01em}
+.sp-brand em{font-style:normal;color:var(--dsb-red)}
+.sp-nav--dark .sp-brand em{color:var(--dsb-mari)}
+.sp-brand .sp-heart{font-size:15px}
+.sp-nav-links{display:flex;align-items:center;gap:14px;font:600 13px/1 Poppins,sans-serif}
+.sp-nav-links a{color:inherit;text-decoration:none;opacity:.82;transition:.15s}
+.sp-nav-links a:hover{opacity:1;color:var(--dsb-red)}
+.sp-nav--dark .sp-nav-links a:hover{color:var(--dsb-mari)}
+.sp-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:var(--dsb-mari);color:var(--dsb-navy)!important;
+  opacity:1!important;font-weight:700;box-shadow:0 3px 0 #9c6f06}
+@media (max-width:600px){.sp-nav-links .hide-sm{display:none}}
+
+/* Landing page FAQ + footer */
+.seo-about{padding:44px clamp(16px,4vw,48px) 32px;background:var(--dsb-wine);color:var(--dsb-cream)}
+.seo-about__inner{max-width:780px;margin:0 auto}
+.seo-about h2{font:400 28px/1.1 'Abril Fatface',serif;margin:0 0 10px;color:var(--dsb-mari)}
+.seo-about__lead{line-height:1.7;color:rgba(246,235,210,.86);margin:0 0 18px;font-size:15px}
+.seo-about details{border-top:1px solid rgba(246,235,210,.18);padding:14px 0}
+.seo-about details:last-child{border-bottom:1px solid rgba(246,235,210,.18)}
+.seo-about summary{cursor:pointer;font-weight:600;list-style:none;font-size:15px}
+.seo-about summary::-webkit-details-marker{display:none}
+.seo-about summary::after{content:"+";float:right;color:var(--dsb-mari);font-size:18px;line-height:1}
+.seo-about details[open] summary::after{content:"–"}
+.seo-about details p{margin:8px 0 0;line-height:1.65;color:rgba(246,235,210,.82);font-size:14.5px}
+
+.sp-foot{padding:26px clamp(16px,4vw,48px);background:#120a0e;color:rgba(246,235,210,.72);text-align:center;
+  font:500 13px/1.6 Poppins,sans-serif;border-top:1px solid rgba(246,235,210,.1)}
+.sp-foot b{color:var(--dsb-cream)}
+.sp-foot a{color:var(--dsb-mari);text-decoration:none}
+
+/* Shared form controls inside builder & checkout */
+.gift-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.gift-form-grid{grid-template-columns:1fr}}
+.gift-field{display:flex;flex-direction:column;gap:4px}
+.gift-field--full{grid-column:1 / -1}
+.gift-field label{font:600 11px/1.2 Poppins,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dsb-red)}
+.gift-field .req{color:var(--dsb-red)}
+.gift-field input,.gift-field select,.gift-field textarea{width:100%;padding:9px 11px;border:1.5px solid rgba(31,42,68,.24);border-radius:4px;
+  background:#fff;font:400 14px/1.35 'Special Elite',monospace;color:var(--dsb-navy);outline:none}
+.gift-field textarea{resize:vertical;min-height:80px;font-family:Poppins,sans-serif;font-size:13.5px}
+.gift-field input:focus,.gift-field select:focus,.gift-field textarea:focus{border-color:var(--dsb-mari);box-shadow:0 0 0 3px rgba(242,160,7,.22)}
+.gift-error{margin:8px 0 0;padding:8px 11px;border-radius:6px;background:#ffe7eb;border:1.5px solid var(--dsb-red);
+  color:#7e0b1f;font:600 12.5px/1.45 Poppins,sans-serif}
+.gift-muted{margin:10px 0 0;text-align:center;font:500 12px/1.5 Poppins,sans-serif;color:#68616e}
+.gift-muted a{color:var(--dsb-navy);text-decoration:underline}
+
+/* Price tags */
+.gift-price-was{opacity:.55;font-size:.82em;margin-right:4px}
+.gift-price-now{color:var(--dsb-red);font-weight:700}
+.dsb-dock-p .gift-price-now{color:var(--dsb-mari)}
+
+/* Music upload & custom song add-ons in sidebar */
+.gift-song-own,.gift-song-made{margin-top:8px}
+.gift-song-own__pick,.gift-song-made__pick{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:6px;
+  border:1.5px dashed rgba(31,42,68,.28);background:#fff;cursor:pointer;text-align:left;color:var(--dsb-navy);transition:.15s}
+.gift-song-own__pick:hover,.gift-song-made__pick:hover{border-color:var(--dsb-red);background:#fffaf0}
+.gift-song-own.is-on .gift-song-own__pick,.gift-song-made.is-on .gift-song-made__pick{border-style:solid;border-color:var(--dsb-red);background:#fff5f7}
+.gift-song-own__icon,.gift-song-made__disc{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  background:rgba(179,18,46,.1);color:var(--dsb-red)}
+.gift-song-own__copy,.gift-song-made__copy{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gift-song-own__copy strong,.gift-song-made__copy strong{font:700 13px/1.2 Poppins,sans-serif;color:var(--dsb-navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gift-song-own__copy small,.gift-song-made__copy small{font:500 11.5px/1.3 Poppins,sans-serif;color:#6b6470}
+.gift-song-made__disc{background:radial-gradient(circle,#fff 0 18%,#1F2A44 20% 100%)}
+.gift-song-made__tag{flex:none;padding:3px 7px;border-radius:999px;background:var(--dsb-mari);color:var(--dsb-navy);font:800 9.5px/1 Poppins,sans-serif;letter-spacing:.06em}
+.gift-song-own__actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+.gift-song-own__clear{border:1px solid rgba(179,18,46,.4);background:#fff;color:var(--dsb-red);border-radius:999px;padding:4px 10px;
+  font:700 11px/1 Poppins,sans-serif;cursor:pointer}
+.gift-song-own__rights{margin:6px 0 0;font:400 11px/1.4 Poppins,sans-serif;color:#7a7180}
+
+/* Add-on accordions in checkout modal */
+.dsb-addons{display:flex;flex-direction:column;gap:10px;margin:14px 0}
+.gift-addon{border:1.5px dashed rgba(31,42,68,.28);border-radius:6px;background:#fffaf0;padding:11px 12px}
+.gift-addon.is-on{border-style:solid;border-color:var(--dsb-red);background:#fff}
+.gift-addon__head{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.gift-addon__head input[type="checkbox"]{width:18px;height:18px;accent-color:var(--dsb-red);cursor:pointer;flex:none}
+.gift-addon__meta{flex:1;min-width:0}
+.gift-addon__meta strong{display:block;font:700 13.5px/1.2 Poppins,sans-serif;color:var(--dsb-navy)}
+.gift-addon__meta small{display:block;font:500 11.5px/1.3 Poppins,sans-serif;color:#6b6470;margin-top:2px}
+.gift-addon__price{font:400 14px/1 'Special Elite',monospace;color:var(--dsb-red);white-space:nowrap}
+.gift-addon__body{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(31,42,68,.2);display:grid;gap:9px}
+.gift-quick-row{display:flex;flex-wrap:wrap;gap:6px}
+.gift-quick{border:1px solid rgba(31,42,68,.24);background:#fff;color:var(--dsb-navy);border-radius:999px;padding:5px 10px;
+  font:600 11px/1 Poppins,sans-serif;cursor:pointer}
+.gift-quick:hover{border-color:var(--dsb-red);color:var(--dsb-red)}
+.gift-slug-row{display:flex;align-items:center;border:1.5px solid rgba(31,42,68,.24);border-radius:4px;background:#fff;overflow:hidden}
+.gift-slug-row span{padding:9px 8px;font:400 12.5px 'Courier Prime',monospace;background:#f4ece0;color:#5b5560;white-space:nowrap}
+.gift-slug-row input{border:0!important;box-shadow:none!important;flex:1;min-width:0;padding:9px 8px}
+.gift-slug-status{font:600 12px/1.3 Poppins,sans-serif;color:#217a45;margin:0}
+.gift-slug-status.is-bad{color:var(--dsb-red)}
+.gift-radios{display:flex;flex-wrap:wrap;gap:12px;font:600 12.5px Poppins,sans-serif;color:var(--dsb-navy)}
+.gift-radios label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-transform:none!important;letter-spacing:0!important;color:var(--dsb-navy)!important}
+
+/* Coupon row */
+.gift-coupon{display:flex;gap:8px;margin:12px 0 4px}
+.gift-coupon input{flex:1;min-width:0;padding:9px 11px;border:1.5px dashed rgba(31,42,68,.3);border-radius:4px;
+  font:700 13px 'Courier Prime',monospace;text-transform:uppercase;color:var(--dsb-navy);background:#fff}
+.gift-coupon button{padding:9px 14px;border-radius:4px;border:1.5px solid var(--dsb-navy);background:var(--dsb-navy);color:var(--dsb-cream);
+  font:700 12.5px Poppins,sans-serif;cursor:pointer}
+.gift-coupon-note{margin:4px 0 0;font:600 12px Poppins,sans-serif;color:#217a45}
+.gift-coupon-note.is-bad{color:var(--dsb-red)}
+
+/* Plus upsell */
+.gift-plus{margin:10px 0 12px;padding:10px 12px;border-radius:6px;background:linear-gradient(135deg,#fff6db,#ffecc0);
+  border:1.5px solid var(--dsb-mari);display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.gift-plus input{width:18px;height:18px;margin-top:2px;accent-color:var(--dsb-navy);flex:none}
+.gift-plus b{display:block;font:700 13px/1.25 Poppins,sans-serif;color:var(--dsb-navy)}
+.gift-plus small{display:block;font:500 11.5px/1.4 Poppins,sans-serif;color:#554822;margin-top:2px}
+
+/* Checkout total + CTA button */
+.dsb-total-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px 0 10px;padding-top:10px;border-top:2px dashed #999}
+.dsb-total-row span{font:700 13px 'Courier Prime',monospace;letter-spacing:.1em;text-transform:uppercase}
+.dsb-total-row b{font:400 32px/1 'Abril Fatface',serif;color:var(--dsb-red)}
+.dsb-total-row del{font:400 15px 'Special Elite',monospace;color:#888;margin-right:6px}
+.gift-btn--wide{width:100%;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 20px;border:0;border-radius:999px;
+  cursor:pointer;font:800 15px/1 Poppins,sans-serif;margin-top:12px}
+.gift-next{margin:14px 0 0;padding:12px;border-radius:6px;background:#f8f3e8;border:1px solid rgba(31,42,68,.12);display:grid;gap:6px;
+  font:500 12.5px/1.4 Poppins,sans-serif;color:#4a434f}
+.gift-next strong{font:700 12px Poppins,sans-serif;color:var(--dsb-navy);text-transform:uppercase;letter-spacing:.08em}
+
+/* Loading overlay */
+.gift-loading{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;
+  background:rgba(18,10,14,.8);color:var(--dsb-cream)}
+.gift-loading.is-active{display:flex}
+.gift-loading-box{text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px;font:600 15px Poppins,sans-serif}
+.gift-loading-pixel{width:46px;height:46px;border-radius:50%;border:4px solid rgba(242,160,7,.28);border-top-color:var(--dsb-mari);animation:spSpin .8s linear infinite}
+@keyframes spSpin{to{transform:rotate(360deg)}}
+
+/* Custom Song Modal */
+.sp-modal:not([hidden]){position:fixed;inset:0;z-index:2147482100;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(18,10,14,.74)}
+.sp-modal-in{position:relative;width:min(100%,540px);max-height:calc(100dvh - 36px);overflow-y:auto;background:#fdfcf7;border-radius:10px;
+  border:2px solid var(--dsb-navy);box-shadow:0 28px 60px rgba(0,0,0,.48);padding:24px 20px 22px}
+.sp-modal-x{position:absolute;right:14px;top:14px;width:34px;height:34px;border-radius:50%;border:0;background:var(--dsb-navy);color:var(--dsb-cream);cursor:pointer;display:grid;place-items:center}
+.sp-modal h3{margin:0 0 4px;font:400 26px/1.1 'Abril Fatface',serif;color:var(--dsb-navy)}
+.sp-modal p.sub{margin:0 0 14px;font:500 13px/1.45 Poppins,sans-serif;color:#5b5560}
+.sp-lyrics-box{margin-top:12px;padding:12px;border-radius:6px;background:#fffaf0;border:1.5px dashed rgba(31,42,68,.28);
+  white-space:pre-wrap;font:400 13.5px/1.55 'Special Elite',monospace;color:var(--dsb-navy)}
+
+/* Demo banner note */
+.sp-demo-note{margin:10px 0 0;padding:8px 11px;border-radius:6px;background:#edf5ff;border:1px solid #b8d3f6;color:#1d4273;
+  font:500 11.5px/1.45 Poppins,sans-serif;text-align:center}
+
+/* Order Success Page */
+.suc-wrap{min-height:calc(100vh - 120px);padding:clamp(24px,5vw,54px) clamp(14px,4vw,32px);
+  background:var(--dsb-rose);background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.28) 0 14px,transparent 14px 28px)}
+.suc-card{position:relative;max-width:780px;margin:0 auto;background:#fdfcf7;border-radius:10px;padding:34px clamp(18px,4vw,36px) 28px;
+  border:2px solid var(--dsb-navy);box-shadow:0 24px 50px rgba(31,42,68,.22);overflow:hidden}
+.suc-card::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:repeating-linear-gradient(90deg,var(--dsb-red) 0 28px,var(--dsb-navy) 28px 56px)}
+.suc-stamp{display:inline-block;padding:6px 14px;border:3px solid var(--dsb-red);color:var(--dsb-red);font:700 14px/1 'Special Elite',monospace;
+  transform:rotate(-3deg);letter-spacing:.08em;margin-bottom:10px;background:rgba(255,255,255,.7)}
+.suc-card h1{margin:0;font:400 clamp(30px,5vw,46px)/1.02 'Abril Fatface',serif;color:var(--dsb-navy)}
+.suc-sub{margin:8px 0 0;font:500 15px/1.55 Poppins,sans-serif;color:#554e5b}
+.suc-grid{display:grid;grid-template-columns:1fr 220px;gap:22px;margin-top:24px;padding-top:22px;border-top:2px dashed rgba(31,42,68,.25)}
+@media (max-width:680px){.suc-grid{grid-template-columns:1fr}}
+.suc-link-box{background:#fffaf0;border:1.5px solid rgba(31,42,68,.18);border-radius:8px;padding:14px;margin-bottom:14px}
+.suc-link-box label{display:block;font:700 11px/1 Poppins,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--dsb-red);margin-bottom:6px}
+.suc-url{display:flex;gap:8px;align-items:center}
+.suc-url input{flex:1;min-width:0;padding:10px 11px;border:1.5px solid rgba(31,42,68,.22);border-radius:4px;
+  font:400 13px 'Courier Prime',monospace;background:#fff;color:var(--dsb-navy)}
+.suc-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.suc-btn{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:999px;border:1.5px solid var(--dsb-navy);
+  background:#fff;color:var(--dsb-navy);font:700 13px/1 Poppins,sans-serif;text-decoration:none;cursor:pointer}
+.suc-btn--pri{background:var(--dsb-mari);border-color:var(--dsb-mari);box-shadow:0 4px 0 #9c6f06}
+.suc-btn--red{background:var(--dsb-red);border-color:var(--dsb-red);color:#fff}
+.suc-qr{background:#fff;border:1.5px dashed rgba(31,42,68,.3);border-radius:8px;padding:14px;text-align:center;align-self:start}
+.suc-qr canvas,.suc-qr svg{width:172px;height:172px;display:block;margin:0 auto 8px}
+.suc-qr small{display:block;font:600 11.5px/1.35 Poppins,sans-serif;color:#5b5560}
+.suc-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px;padding-top:16px;border-top:2px dashed rgba(31,42,68,.2)}
+.suc-chip{background:#f8f3e8;border-radius:6px;padding:10px 12px}
+.suc-chip small{display:block;font:700 10px Poppins,sans-serif;text-transform:uppercase;letter-spacing:.12em;color:var(--dsb-red)}
+.suc-chip b{display:block;margin-top:3px;font:600 13.5px/1.35 Poppins,sans-serif;color:var(--dsb-navy);word-break:break-word}
+.suc-hug{margin-top:16px;padding:12px 14px;border-radius:8px;background:#fff0f3;border:1.5px solid var(--dsb-rose);font:600 13.5px/1.45 Poppins,sans-serif;color:var(--dsb-red)}
+
+/* Recipient overlay gates */
+.rcp-gate{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;
+  background:radial-gradient(ellipse at 50% 35%,#4b2430 0%,#22121a 55%,#120a0e 100%);color:var(--dsb-cream)}
+.rcp-box{width:min(100%,420px);background:#fdfcf7;color:var(--dsb-navy);border-radius:10px;padding:30px 24px 24px;text-align:center;
+  border:2px solid var(--dsb-navy);box-shadow:0 28px 60px rgba(0,0,0,.5);position:relative;overflow:hidden}
+.rcp-box::before{content:"";position:absolute;left:0;right:0;top:0;height:8px;background:repeating-linear-gradient(90deg,var(--dsb-red) 0 22px,var(--dsb-navy) 22px 44px)}
+.rcp-box h2{margin:6px 0 6px;font:400 30px/1.05 'Abril Fatface',serif;color:var(--dsb-navy)}
+.rcp-box p{margin:0 0 14px;font:500 14px/1.5 Poppins,sans-serif;color:#5b5560}
+.rcp-count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+.rcp-count div{background:#fffaf0;border:1.5px solid rgba(31,42,68,.16);border-radius:6px;padding:10px 4px}
+.rcp-count b{display:block;font:400 26px/1 'Abril Fatface',serif;color:var(--dsb-red)}
+.rcp-count span{font:600 10px Poppins,sans-serif;text-transform:uppercase;letter-spacing:.1em;color:#6b6470}
+.rcp-shake{animation:rcpShake .35s}
+@keyframes rcpShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}

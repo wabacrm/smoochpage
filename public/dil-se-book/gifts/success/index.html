@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en" class="dsb-skin">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order Confirmed · smoochpage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/dil-se-book.css">
+<link rel="stylesheet" href="../../assets/replica-app.css">
+<link rel="stylesheet" href="../../assets/smoochpage-theme.css">
+</head>
+<body>
+<nav class="sp-nav">
+  <a class="sp-brand" href="/"><img src="/logo.png" alt="SmoochPage" width="28" height="28"><span>smooch<em>page</em></span></a>
+  <div class="sp-nav-links">
+    <a href="../../magazine/">All magazines</a>
+    <a class="sp-pill" id="navOpenGift" href="#">Open gift</a>
+  </div>
+</nav>
+
+<main class="suc-wrap">
+  <div class="suc-card" id="sucCard">
+    <span class="suc-stamp">PAID · DEMO ORDER</span>
+    <h1>Your book is ready to share!</h1>
+    <p class="suc-sub" id="sucSub">Send the private link or QR code below. You can still edit any word or photo later without changing the link.</p>
+
+    <div id="missingOrder" class="gift-error" hidden style="margin-top:18px">
+      No saved order found for this token in this browser's localStorage. Start a quick order from
+      <a href="../../magazine/" style="color:#7e0b1f;font-weight:700">the magazine shelf</a>.
+    </div>
+
+    <div id="orderBody" hidden>
+      <div class="suc-grid">
+        <div>
+          <div class="suc-link-box">
+            <label for="shareUrl">Private recipient link</label>
+            <div class="suc-url">
+              <input type="text" id="shareUrl" readonly>
+              <button type="button" class="suc-btn" id="copyShare"><i class="bi bi-copy"></i> Copy</button>
+            </div>
+            <p id="customSlugLine" hidden style="margin:8px 0 0;font:600 12.5px Poppins,sans-serif;color:#217a45"></p>
+            <div class="suc-acts">
+              <a class="suc-btn suc-btn--pri" id="openRecipient" href="#"><i class="bi bi-book"></i> Open Recipient View</a>
+              <a class="suc-btn suc-btn--red" id="shareWa" target="_blank" rel="noopener" href="#"><i class="bi bi-whatsapp"></i> WhatsApp</a>
+            </div>
+          </div>
+
+          <div class="suc-link-box">
+            <label for="editUrl">Separate edit link (keep private)</label>
+            <div class="suc-url">
+              <input type="text" id="editUrl" readonly>
+              <button type="button" class="suc-btn" id="copyEdit"><i class="bi bi-copy"></i> Copy</button>
+            </div>
+            <div class="suc-acts">
+              <a class="suc-btn" id="openEdit" href="#"><i class="bi bi-pencil-square"></i> Edit book anytime</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="suc-qr">
+          <div id="qrBox"></div>
+          <small>Private QR code preview<br><span id="qrLabel">Scan to open gift</span></small>
+        </div>
+      </div>
+
+      <div class="suc-meta" id="orderMeta"></div>
+      <div class="suc-hug" id="replyBox" hidden></div>
+
+      <div class="dsb-receipt-foot" style="margin-top:22px">
+        <span>Made with smoochpage ❤️</span>
+        <i class="dsb-barcode"></i>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script src="../../assets/replica-store.js"></script>
+<script>
+(function () {
+  'use strict';
+  var sp = new URLSearchParams(location.search);
+  var token = sp.get('token') || '';
+  var order = window.SPStore.getOrder(token);
+  var missing = document.getElementById('missingOrder');
+  var body = document.getElementById('orderBody');
+
+  if (!order) {
+    missing.hidden = false;
+    document.getElementById('navOpenGift').hidden = true;
+    return;
+  }
+
+  body.hidden = false;
+  var shareRel = '../../g/?token=' + encodeURIComponent(order.token);
+  var shareAbs = new URL(shareRel, location.href).href;
+  var volDir = order.vol === 2 ? 'vol-2' : 'vol-1';
+  var editRel = '../../magazine/' + volDir + '/?editToken=' + encodeURIComponent(order.token);
+  var editAbs = new URL(editRel, location.href).href;
+
+  document.getElementById('sucSub').textContent =
+    'For ' + order.to + ' from ' + order.from + ' · ' + order.title + ' · Order ' + (order.orderId || order.token) + '.';
+  document.getElementById('shareUrl').value = shareAbs;
+  document.getElementById('editUrl').value = editAbs;
+  document.getElementById('openRecipient').href = shareRel;
+  document.getElementById('navOpenGift').href = shareRel;
+  document.getElementById('openEdit').href = editRel;
+  document.getElementById('shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('I made a little magazine for you ❤️ ' + shareAbs);
+
+  if (order.customSlug) {
+    var sl = document.getElementById('customSlugLine');
+    sl.hidden = false;
+    sl.textContent = 'Custom name link reserved (demo): https://' + order.customSlug + '.smoochpage.local';
+  }
+
+  document.getElementById('qrBox').innerHTML = window.SPStore.renderQrSvg(shareAbs, 172);
+  document.getElementById('qrLabel').textContent = order.to + ' · ' + order.title;
+
+  function bindCopy(btnId, inputId) {
+    var btn = document.getElementById(btnId);
+    var inp = document.getElementById(inputId);
+    btn.addEventListener('click', function () {
+      var orig = btn.innerHTML;
+      (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject())
+        .catch(function () { inp.select(); document.execCommand('copy'); })
+        .finally(function () {
+          btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+          setTimeout(function () { btn.innerHTML = orig; }, 1600);
+        });
+    });
+  }
+  bindCopy('copyShare', 'shareUrl');
+  bindCopy('copyEdit', 'editUrl');
+
+  var photoCount = Object.keys(order.photos || {}).length;
+  var totalText = order.pricing ? window.SPStore.formatINR(order.pricing.grand) : '₹249';
+  var chips = [
+    ['Order ID', order.orderId || order.token],
+    ['Amount Paid (Demo)', totalText],
+    ['Photos Saved', photoCount + ' photo' + (photoCount === 1 ? '' : 's')],
+    ['Audio', order.songName ? ('Custom: ' + order.songName) : 'Default theme.m4a'],
+    ['Scheduled Reveal', (order.reveal && order.reveal.on) ? (order.reveal.date + ' ' + order.reveal.time) : 'Opens immediately'],
+    ['Secret Lock', (order.lock && order.lock.on) ? ('Enabled (hint: ' + (order.lock.hint || 'none') + ')') : 'No passcode']
+  ];
+  if (order.madeSong) chips.push(['Custom Song', order.madeSong.mood + ' · ' + order.madeSong.lang + ' (+₹99)']);
+  if (order.notify && order.notify.on) chips.push(['Auto-send', (order.notify.phone || order.notify.email || 'Enabled') + ' (' + order.notify.when + ')']);
+
+  document.getElementById('orderMeta').innerHTML = chips.map(function (c) {
+    return '<div class="suc-chip"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>';
+  }).join('');
+
+  if (order.reply) {
+    var rb = document.getElementById('replyBox');
+    rb.hidden = false;
+    rb.textContent = '❤️ ' + order.to + ' replied: "' + order.reply.text + '" (' + new Date(order.reply.at).toLocaleString() + ')';
+  }
+})();
+</script>
+</body>
+</html>

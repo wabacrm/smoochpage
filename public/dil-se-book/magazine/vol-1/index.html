@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en" class="dsb-skin dsb-own">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dil Se Book — Studio · smoochpage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/dil-se-book.css">
+<link rel="stylesheet" href="../../assets/replica-app.css">
+<link rel="stylesheet" href="../../assets/smoochpage-theme.css">
+</head>
+<body>
+<nav class="sp-nav">
+  <a class="sp-brand" href="/"><img src="/logo.png" alt="SmoochPage" width="28" height="28"><span>smooch<em>page</em></span></a>
+  <div class="sp-nav-links">
+    <a class="hide-sm" href="../../magazine/">All magazines</a>
+    <a class="hide-sm" href="./sample/" target="_blank" rel="noopener">Sample</a>
+    <button type="button" class="sp-pill" style="border:0;cursor:pointer" data-dsb-pay>Make it yours</button>
+  </div>
+</nav>
+
+<div id="editOrderBanner" hidden style="background:#1F2A44;color:#F6EBD2;padding:10px 18px;text-align:center;font:600 13px/1.4 Poppins,sans-serif">
+  Editing live gift — changes save straight to the same recipient link.
+  <a id="editOrderViewLink" href="#" style="color:#F2A007;margin-left:10px">Open recipient view →</a>
+  <a id="editOrderSuccessLink" href="#" style="color:#F4B6C2;margin-left:10px">Back to receipt</a>
+</div>
+
+<div class="dsb-page" id="giftBuilder" data-slug="dil-se-book">
+  <section class="dsb-sec dsb-sec--edit" id="stepStudio">
+    <div class="dsb-sec-head dsb-top">
+      <p class="dsb-crumbs">
+        <a href="../../magazine/"><i class="bi bi-arrow-left"></i> All magazines</a>
+        <span>Dil Se Book · Vol. 1</span>
+        <a href="./sample/" target="_blank" rel="noopener"><i class="bi bi-book"></i> Read the sample</a>
+      </p>
+      <h1>Make the book yours</h1>
+      <p>The book is the editor: tap a photo spot to add yours, tap any line to rewrite it. When you are done, make it yours.</p>
+    </div>
+
+    <div class="dsb-desk">
+      <aside class="dsb-side">
+        <section class="dsb-card dsb-names">
+          <h3 class="dsb-h"><span>Who is it for?</span></h3>
+          <p class="dsb-note">Their name goes on the cover and through the book. Yours signs the letters.</p>
+          <div class="gift-form-grid">
+            <div class="gift-field">
+              <label for="giftTo">Their name</label>
+              <input type="text" id="giftTo" maxlength="24" placeholder="e.g. Aanya" autocomplete="off">
+            </div>
+            <div class="gift-field">
+              <label for="giftFrom">Your name</label>
+              <input type="text" id="giftFrom" maxlength="24" placeholder="e.g. Kabir" autocomplete="off">
+            </div>
+          </div>
+          <p class="gift-error" id="customizeError" hidden></p>
+        </section>
+
+        <section class="dsb-card dsb-how">
+          <h3 class="dsb-h"><span>How to edit</span></h3>
+          <ol>
+            <li><b>Tap a photo</b> on any page to put yours in. Tap it again to zoom, drag, change or remove it.</li>
+            <li><b>Tap any line</b> and type. Lines with their name fill in by themselves.</li>
+            <li><b>Turn pages</b> with the arrows under the book, or swipe.</li>
+          </ol>
+          <p class="dsb-count" id="dsbCount"><b>0</b> of 26 photos added</p>
+        </section>
+
+        <section class="dsb-card dsb-pages">
+          <h3 class="dsb-h"><span>Jump to a page</span></h3>
+          <div class="dsb-chips" id="dsbChips">
+          <button type="button" class="dsb-chip" data-page="0">Cover</button>
+          <button type="button" class="dsb-chip" data-page="1">1. Passport of Love</button>
+          <button type="button" class="dsb-chip" data-page="2">2. Train ticket</button>
+          <button type="button" class="dsb-chip" data-page="3">3. The Dil Se Times</button>
+          <button type="button" class="dsb-chip" data-page="4">4. Dil Ki Tapri</button>
+          <button type="button" class="dsb-chip" data-page="5">5. Report card</button>
+          <button type="button" class="dsb-chip" data-page="6">6. Mixtape</button>
+          <button type="button" class="dsb-chip" data-page="7">7. Forecast</button>
+          <button type="button" class="dsb-chip" data-page="8">8. 2 AM chats</button>
+          <button type="button" class="dsb-chip" data-page="9">9. Places that hold us</button>
+          <button type="button" class="dsb-chip" data-page="10">10. Tiffin of memories</button>
+          <button type="button" class="dsb-chip" data-page="11">11. Kundli match</button>
+          <button type="button" class="dsb-chip" data-page="12">12. The bill</button>
+          <button type="button" class="dsb-chip" data-page="13">Back</button>
+          </div>
+        </section>
+
+        <section class="dsb-card dsb-music">
+          <h3 class="dsb-h"><span>Music</span></h3>
+          <p class="dsb-note">A soft track plays from their first tap, with a button to pause it. Uploading your own song replaces it.</p>
+          <div class="gift-song-own" id="giftSongOwn">
+            <label class="gift-song-own__pick">
+              <input type="file" id="giftSongOwnInput" accept="audio/*,video/mp4,.mp3,.m4a,.wav,.ogg,.webm,.mp4,.mov" hidden>
+              <span class="gift-song-own__icon" aria-hidden="true"><i class="bi bi-music-note-beamed"></i></span>
+              <span class="gift-song-own__copy">
+                <strong id="giftSongOwnTitle">Use your own audio</strong>
+                <small id="giftSongOwnSub">Add-on +₹49 · audio or MP4 · up to 25 MB</small>
+              </span>
+            </label>
+            <div class="gift-song-own__actions">
+              <button type="button" class="gift-song-own__clear" id="giftSongOwnClear" hidden>REMOVE</button>
+            </div>
+            <p class="gift-error" id="giftSongOwnError" hidden></p>
+          </div>
+          <div class="gift-song-made" id="giftSongMade">
+            <button type="button" class="gift-song-made__pick" id="giftSongMadePick">
+              <span class="gift-song-made__disc" aria-hidden="true"></span>
+              <span class="gift-song-made__copy">
+                <strong id="giftSongMadeTitle">Get a song written for them</strong>
+                <small id="giftSongMadeSub">Add-on +₹99 · their name in a real song, made only for them</small>
+              </span>
+              <span class="gift-song-made__tag" id="giftSongMadeTag">NEW</span>
+            </button>
+            <div class="gift-song-own__actions">
+              <button type="button" class="gift-song-own__clear" id="giftSongMadeClear" hidden>REMOVE</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <div class="dsb-stage">
+        <div class="dsb-frame" id="dsbFrame">
+          <iframe id="studioFrame" title="Dil Se Book editor" allow="autoplay"></iframe>
+          <button type="button" class="dsb-exit" id="dsbExit" hidden><i class="bi bi-check2"></i> Done</button>
+        </div>
+        <div class="dsb-stage-foot">
+          <button type="button" class="dsb-btn" id="dsbFull"><i class="bi bi-arrows-fullscreen"></i> Full screen</button>
+          <button type="button" class="dsb-btn dsb-btn--mari" data-dsb-pay><i class="bi bi-receipt"></i> Done, make it yours</button>
+        </div>
+        <p class="dsb-saved" id="dsbSaved" aria-live="polite">Saved as you go</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Checkout Receipt Modal (#stepBuy) -->
+  <div class="dsb-pay" id="stepBuy" hidden role="dialog" aria-modal="true" aria-labelledby="dsbPayTitle">
+    <div class="dsb-pay-in">
+      <button type="button" class="dsb-pay-x" id="dsbPayClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      <div class="dsb-pay-head">
+        <b id="dsbPayTitle">Almost there</b>
+        <span>Your book is ready. One payment, a private link, and you can still edit it later.</span>
+      </div>
+      <div class="dsb-bill">
+        <div class="dsb-bill-top">
+          <b>DIL SE STORE</b>
+          <span>Bill No. 001 · Table for Two</span>
+          <span>Date: today &amp; every day</span>
+        </div>
+        <div id="billLines"></div>
+        <div class="gift-buy-box" id="buyBox">
+          <h3 id="buyPriceTitle">Unlock share link — <del class="gift-price-was">₹399</del> <span class="gift-price-now">₹249</span></h3>
+          <p id="buyPriceNote">One-time payment · <span id="buyPhotoCount">0 of 26 photos</span> added · edit any time after paying.</p>
+
+          <div class="dsb-addons">
+            <div class="gift-addon" id="addonReveal">
+              <label class="gift-addon__head">
+                <input type="checkbox" id="giftRevealOn">
+                <span class="gift-addon__meta">
+                  <strong>Schedule the reveal</strong>
+                  <small>Show a countdown until the exact date &amp; time you pick</small>
+                </span>
+                <span class="gift-addon__price">+₹9</span>
+              </label>
+              <div class="gift-addon__body" id="bodyReveal" hidden>
+                <div class="gift-form-grid">
+                  <div class="gift-field"><label for="revealDate">Opens on</label><input type="date" id="revealDate"></div>
+                  <div class="gift-field"><label for="revealTime">At</label><input type="time" id="revealTime" value="00:00"></div>
+                </div>
+                <div class="gift-quick-row">
+                  <button type="button" class="gift-quick" id="quickTonight">Tonight, 12 AM</button>
+                  <button type="button" class="gift-quick" id="quickTomorrow">Tomorrow night, 12 AM</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="gift-addon" id="addonNotify">
+              <label class="gift-addon__head">
+                <input type="checkbox" id="giftNotifyOn">
+                <span class="gift-addon__meta">
+                  <strong>Send it to them for you</strong>
+                  <small>We send their private link via WhatsApp &amp; email</small>
+                </span>
+                <span class="gift-addon__price">+₹19</span>
+              </label>
+              <div class="gift-addon__body" id="bodyNotify" hidden>
+                <div class="gift-form-grid">
+                  <div class="gift-field"><label for="notifyPhone">Their WhatsApp</label><input type="tel" id="notifyPhone" placeholder="+91 98765 43210"></div>
+                  <div class="gift-field"><label for="notifyEmail">Their email</label><input type="email" id="notifyEmail" placeholder="them@example.com"></div>
+                </div>
+                <div class="gift-radios">
+                  <label><input type="radio" name="notifyWhen" value="now" checked> Right after I pay</label>
+                  <label><input type="radio" name="notifyWhen" value="scheduled"> Pick a date &amp; time</label>
+                </div>
+              </div>
+            </div>
+
+            <div class="gift-addon" id="addonLock">
+              <label class="gift-addon__head">
+                <input type="checkbox" id="giftLockOn">
+                <span class="gift-addon__meta">
+                  <strong>Add a secret lock</strong>
+                  <small>Only opens when they type your secret word or date</small>
+                </span>
+                <span class="gift-addon__price">Free</span>
+              </label>
+              <div class="gift-addon__body" id="bodyLock" hidden>
+                <div class="gift-form-grid">
+                  <div class="gift-field"><label for="lockCode">Secret code</label><input type="text" id="lockCode" placeholder="e.g. 1402 or chocolate"></div>
+                  <div class="gift-field"><label for="lockHint">Hint (optional)</label><input type="text" id="lockHint" placeholder="e.g. Our first date (DDMM)"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="gift-addon" id="addonSlug">
+              <label class="gift-addon__head">
+                <input type="checkbox" id="giftSlugOn">
+                <span class="gift-addon__meta">
+                  <strong>Add a name link</strong>
+                  <small>Custom share URL: https://&lt;name&gt;.smoochpage.local</small>
+                </span>
+                <span class="gift-addon__price">+₹49</span>
+              </label>
+              <div class="gift-addon__body" id="bodySlug" hidden>
+                <div class="gift-slug-row">
+                  <span>https://</span>
+                  <input type="text" id="giftSlug" placeholder="aanya" autocomplete="off">
+                  <span>.smoochpage.local</span>
+                </div>
+                <p class="gift-slug-status" id="slugStatus">Type a name to check availability</p>
+              </div>
+            </div>
+          </div>
+
+          <label class="gift-plus">
+            <input type="checkbox" id="giftPlusOn">
+            <span>
+              <b>Add smoochpage Plus · ₹99/year</b>
+              <small id="plusSaveNote">50% off every gift (up to ₹100 off)</small>
+            </span>
+          </label>
+
+          <div class="gift-coupon">
+            <input type="text" id="couponInput" placeholder="Coupon code (try LOVE50 / FREEGIFT)">
+            <button type="button" id="couponApply">Apply</button>
+          </div>
+          <p class="gift-coupon-note" id="couponNote"></p>
+
+          <div class="dsb-total-row">
+            <span>Total</span>
+            <b id="billTotal">₹249</b>
+          </div>
+
+          <div class="gift-form-grid">
+            <div class="gift-field">
+              <label for="buyerName">Your full name <span class="req">*</span></label>
+              <input type="text" id="buyerName" placeholder="First and last name" autocomplete="name">
+            </div>
+            <div class="gift-field">
+              <label for="buyerEmail">Your email <span class="req">*</span></label>
+              <input type="email" id="buyerEmail" placeholder="you@example.com" autocomplete="email">
+            </div>
+            <div class="gift-field gift-field--full">
+              <label for="buyerPhone"><i class="bi bi-whatsapp"></i> Your WhatsApp number <span class="req">*</span></label>
+              <input type="tel" id="buyerPhone" placeholder="Enter your 10-digit WhatsApp number" maxlength="15" autocomplete="tel">
+            </div>
+          </div>
+
+          <p class="gift-error" id="buyError" hidden></p>
+
+          <button type="button" class="gift-btn gift-btn--gold gift-btn--wide" id="buyBtn">
+            <i class="bi bi-lock-fill"></i> <span id="buyBtnLabel">Complete Demo Order · ₹249</span>
+          </button>
+          <p class="sp-demo-note">Simulated local checkout — no real payment gateway is triggered. Completing opens the real Order Success &amp; Recipient flow using localStorage.</p>
+
+          <div class="gift-next">
+            <strong>Here is what happens next</strong>
+            <span>1. Confirm demo order → 2. Private share link &amp; QR open right away → 3. Send it or preview as the recipient.</span>
+          </div>
+        </div>
+        <div class="dsb-receipt-foot">
+          <span>Thank you, visit again ♥</span><i class="dsb-barcode"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Song Modal -->
+  <div class="sp-modal" id="madeSongModal" hidden role="dialog" aria-modal="true" aria-labelledby="msTitle">
+    <div class="sp-modal-in">
+      <button type="button" class="sp-modal-x" id="madeSongClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+      <h3 id="msTitle">A song written for them</h3>
+      <p class="sub">Try writing custom lyrics with their name right here (local preview, +₹99 add-on).</p>
+      <div class="gift-form-grid">
+        <div class="gift-field"><label for="msTo">Their name</label><input type="text" id="msTo"></div>
+        <div class="gift-field"><label for="msFrom">Your name</label><input type="text" id="msFrom"></div>
+        <div class="gift-field gift-field--full"><label for="msStory">Your story</label><textarea id="msStory" placeholder="A favorite memory, inside joke, or place you met..."></textarea></div>
+        <div class="gift-field"><label for="msMood">Mood</label>
+          <select id="msMood"><option>Romantic</option><option>Birthday</option><option>Sorry</option><option>Friendship</option><option>Family</option><option>Just for fun</option></select>
+        </div>
+        <div class="gift-field"><label for="msLang">Language</label>
+          <select id="msLang"><option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select>
+        </div>
+        <div class="gift-field gift-field--full"><label for="msVoice">Singer</label>
+          <select id="msVoice"><option>Male voice</option><option>Female voice</option></select>
+        </div>
+      </div>
+      <div class="suc-acts">
+        <button type="button" class="suc-btn suc-btn--pri" id="msWriteBtn"><i class="bi bi-stars"></i> Write my lyrics</button>
+        <button type="button" class="suc-btn suc-btn--red" id="msAddBtn" hidden><i class="bi bi-plus-circle"></i> Add to book (+₹99)</button>
+      </div>
+      <pre class="sp-lyrics-box" id="msLyrics" hidden></pre>
+    </div>
+  </div>
+</div>
+
+<div class="dsb-dock" id="dsbDock">
+  <span class="dsb-dock-s"><i class="bi bi-cloud-check"></i> <span id="dsbDockSaved">Auto-saved</span></span>
+  <span class="dsb-dock-p" id="dsbDockPrice"><del class="gift-price-was">₹399</del> <span class="gift-price-now">₹249</span></span>
+  <button type="button" class="dsb-dock-go" data-dsb-pay>Done? Make it yours <i class="bi bi-arrow-right"></i></button>
+</div>
+<p class="dsb-other"><a href="../vol-2/">Also see Vol. 2, The Love Issue <i class="bi bi-arrow-right"></i></a></p>
+
+<div class="gift-loading" id="giftLoading" aria-live="assertive" aria-hidden="true">
+  <div class="gift-loading-box">
+    <div class="gift-loading-pixel"></div>
+    <p>Confirming demo order…</p>
+  </div>
+</div>
+
+<script>
+window.__SP_BOOK__ = {
+  vol: 1,
+  slug: "dil-se-book",
+  title: "Dil Se Book",
+  billNo: "001",
+  maxPhotos: 26,
+  bookFile: "vol-1.html"
+};
+</script>
+<script src="../../assets/replica-store.js"></script>
+<script src="../../assets/builder.js"></script>
+</body>
+</html>
