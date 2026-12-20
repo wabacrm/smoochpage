@@ -47,11 +47,14 @@ $d2 = dsbCreateDraft($pdo, ['vol' => 2]);
 dAssert(dsbCheckSlug($pdo, 'aanya-book', $d2['editToken'])['available'] === false, 'Taken slug blocked for other drafts');
 dAssert(dsbCheckSlug($pdo, 'aanya-book', $draft['editToken'])['available'] === true, 'Owner retains own slug');
 
-// 4. Authoritative server pricing + rejects fake FREEGIFT
+// 4. Authoritative server pricing + rejects fake FREEGIFT (Vol. 1 = ₹149, Vol. 2 = ₹179)
 $pBase = dsbComputePricing($pdo, $rawRow, ['couponCode' => 'FREEGIFT']);
-dAssert($pBase['grand'] === 249 && $pBase['couponValid'] === false, 'FREEGIFT rejected; base ₹249 enforced');
+dAssert($pBase['grand'] === 149 && $pBase['couponValid'] === false, 'FREEGIFT rejected; Vol. 1 base ₹149 enforced');
 $pCoupon = dsbComputePricing($pdo, $rawRow, ['revealOn' => true, 'couponCode' => 'LOVE50']);
-dAssert($pCoupon['grand'] === 208 && $pCoupon['couponDisc'] === 50, 'LOVE50 + reveal computes ₹208 server-side');
+dAssert($pCoupon['grand'] === 108 && $pCoupon['couponDisc'] === 50, 'Vol. 1 LOVE50 + reveal computes ₹108 server-side');
+$rawV2 = dsbRowByEditToken($pdo, $d2['editToken']);
+$pV2 = dsbComputePricing($pdo, $rawV2, []);
+dAssert($pV2['grand'] === 179 && $pV2['base_paise'] === 17900, 'Vol. 2 base ₹179 enforced');
 
 // 5. Public recipient blocks unpaid draft
 $blockedUnpaid = false;
@@ -61,7 +64,7 @@ dAssert($blockedUnpaid, 'Unpaid draft blocked from public recipient view');
 // 6. Payment verification rejects bad sig and fulfills valid HMAC sig
 $orderId = 'order_Test12345';
 $paymentId = 'pay_Test67890';
-$pdo->prepare("UPDATE dil_se_book_orders SET order_id = ?, payment_status = 'pending', amount_paise = 20800, coupon_code = 'LOVE50' WHERE token = ?")
+$pdo->prepare("UPDATE dil_se_book_orders SET order_id = ?, payment_status = 'pending', amount_paise = 10800, coupon_code = 'LOVE50' WHERE token = ?")
     ->execute([$orderId, $draft['token']]);
 $badSigBlocked = false;
 try { dsbVerifyAndFulfillPayment($pdo, $cfg, $orderId, $paymentId, 'forged_sig'); } catch (DsbException $e) { $badSigBlocked = $e->httpStatus === 400; }

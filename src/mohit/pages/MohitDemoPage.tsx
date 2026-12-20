@@ -20,9 +20,20 @@ export const MohitDemoPage: React.FC = () => {
   useStage("demo_started", ready && slug === product.slug, product.slug);
   const [creatingNav, setCreatingNav] = useState(false);
 
+  const dsbStudioUrl = (s?: string): string | null => {
+    if (s === 'dil-se-book-vol-1') return import.meta.env.DEV ? '/dil-se-book/magazine/vol-1/index.html' : '/dil-se-book/magazine/vol-1/';
+    if (s === 'dil-se-book-vol-2') return import.meta.env.DEV ? '/dil-se-book/magazine/vol-2/index.html' : '/dil-se-book/magazine/vol-2/';
+    return null;
+  };
+
   const handleMakeYours = () => {
     setCreatingNav(true);
     triggerNavigationPulse();
+    const studio = dsbStudioUrl(product.slug);
+    if (studio) {
+      window.location.assign(studio);
+      return;
+    }
     const target = createPath(product.slug);
     navigate(target);
   };
@@ -48,7 +59,7 @@ export const MohitDemoPage: React.FC = () => {
           onClick={handleMakeYours}
         >
           {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-          <span>Try free</span>
+          <span>Create now</span>
           <ArrowRight size={14} />
         </button>
       </div>
@@ -96,7 +107,7 @@ export const MohitDemoPage: React.FC = () => {
           onClick={handleMakeYours}
         >
           {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-          <span>Create &amp; preview free</span>
+          <span>Make yours</span>
           <ArrowRight size={15} />
         </button>
       </div>

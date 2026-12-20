@@ -75,6 +75,15 @@ export const MohitCreatePage: React.FC = () => {
   if (isRetiredPublicTemplate(slug) && !edit) {
     return <RetiredTemplateNotice slug={slug} />;
   }
+  if (!edit && (slug === 'dil-se-book-vol-1' || slug === 'dil-se-book-vol-2')) {
+    const vol = slug === 'dil-se-book-vol-2' ? 'vol-2' : 'vol-1';
+    window.location.replace(
+      import.meta.env.DEV
+        ? `/dil-se-book/magazine/${vol}/index.html`
+        : `/dil-se-book/magazine/${vol}/`
+    );
+    return <PageSkeleton variant="create" />;
+  }
   if (!initialized) return <PageSkeleton variant="create" />;
   if (edit && !user) {
     return <div className="mohit-root">

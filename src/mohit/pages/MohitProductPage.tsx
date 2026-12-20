@@ -195,6 +195,15 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
   const handleUseTemplate = () => {
     setCreatingNav(true);
     triggerNavigationPulse();
+    if (product.slug === 'dil-se-book-vol-1' || product.slug === 'dil-se-book-vol-2') {
+      const vol = product.slug === 'dil-se-book-vol-2' ? 'vol-2' : 'vol-1';
+      window.location.assign(
+        import.meta.env.DEV
+          ? `/dil-se-book/magazine/${vol}/index.html`
+          : `/dil-se-book/magazine/${vol}/`
+      );
+      return;
+    }
     const target = createPath(product.slug);
     navigate(target);
   };

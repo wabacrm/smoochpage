@@ -8,6 +8,7 @@
 
   var TITLE = cfg.title;
   var MAX_PHOTOS = cfg.maxPhotos;
+  var BASE_PRICE = cfg.vol === 2 ? 179 : 149;
   var COMPARE_AT = 399;
   var params = new URLSearchParams(location.search);
   var editToken = params.get('editToken') || '';
@@ -38,7 +39,7 @@
     customSlug: '',
     plusOn: false,
     couponCode: '',
-    pricing: { gift: 249, plusDisc: 0, couponDisc: 0, giftFinal: 249, grand: 249, couponValid: false, couponMessage: '' }
+    pricing: { gift: BASE_PRICE, plusDisc: 0, couponDisc: 0, giftFinal: BASE_PRICE, grand: BASE_PRICE, couponValid: false, couponMessage: '' }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -399,7 +400,7 @@
   function paintTotals() {
     var t = state.pricing;
     var lines = [];
-    lines.push('<div class="dsb-bill-row"><span>' + TITLE + ' · 14 pages</span><span>' + inr(249) + '</span></div>');
+    lines.push('<div class="dsb-bill-row"><span>' + TITLE + ' · 14 pages</span><span>' + inr(BASE_PRICE) + '</span></div>');
     if (state.songAdded) lines.push('<div class="dsb-bill-row"><span>Custom audio upload</span><span>+₹49</span></div>');
     if (state.madeSong) lines.push('<div class="dsb-bill-row"><span>Song written for them</span><span>+₹99</span></div>');
     if (state.revealOn) lines.push('<div class="dsb-bill-row"><span>Scheduled reveal</span><span>+₹9</span></div>');

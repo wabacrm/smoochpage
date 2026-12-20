@@ -799,10 +799,10 @@ function getCanonicalTemplateCatalogDefaults(): array {
             'title' => 'Dil Se Book (Vol. 1)',
             'category' => 'romance',
             'category_label' => 'Love · Editorial Magazine',
-            'tagline' => 'A 12-page vintage Indian editorial magazine starring your favourite person — with Love Passport, Train Ticket, Newspaper, Mixtape, 2 AM Chats, Kundli & Love Bill.',
-            'price_inr' => 99,
-            'mrp_inr' => 699,
-            'discount_pct' => 86,
+            'tagline' => 'A 14-page vintage Indian editorial magazine starring your favourite person — with Love Passport, Train Ticket, Newspaper, Mixtape, 2 AM Chats, Kundli, Love Bill & 26 photo spots.',
+            'price_inr' => 149,
+            'mrp_inr' => 399,
+            'discount_pct' => 63,
             'rating' => 0.0,
             'review_count' => 0,
             'likes' => 0,
@@ -1151,6 +1151,11 @@ function listPublicTemplates(PDO $pdo): array {
 
     $reviewStats = fetchApprovedReviewStats($pdo);
     foreach ($rows as $idx => $tpl) {
+        if ((string)($tpl['slug'] ?? '') === 'dil-se-book-vol-1') {
+            $tpl['price_inr'] = 149;
+            $tpl['mrp_inr'] = 399;
+            $tpl['discount_pct'] = 63;
+        }
         $rows[$idx] = applyApprovedReviewStatsToTemplate($tpl, $reviewStats);
     }
 

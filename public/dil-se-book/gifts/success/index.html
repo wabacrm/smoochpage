@@ -140,7 +140,7 @@
     bindCopy('copyEdit', 'editUrl');
 
     var photoCount = Object.keys(order.photos || {}).length;
-    var totalText = order.pricing ? window.SPStore.formatINR(order.pricing.grand) : '₹249';
+    var totalText = order.pricing ? window.SPStore.formatINR(order.pricing.grand) : (order.vol === 2 ? '₹179' : '₹149');
     var chips = [
       ['Order ID', order.orderId || order.token],
       ['Amount Paid', order.paymentStatus === 'paid' ? totalText : 'Pending'],

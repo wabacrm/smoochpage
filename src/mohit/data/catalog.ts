@@ -900,10 +900,10 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     category: 'romance',
     categoryLabel: 'Love · Editorial Magazine',
     tagline:
-      'A 12-page vintage Indian editorial magazine starring your favourite person — with Love Passport, Train Ticket, Newspaper, Mixtape, 2 AM Chats, Kundli & Love Bill.',
-    price: 99,
-    mrp: 699,
-    discountPct: 86,
+      'A 14-page vintage Indian editorial magazine starring your favourite person — with Love Passport, Train Ticket, Newspaper, Mixtape, 2 AM Chats, Kundli, Love Bill & 26 photo spots.',
+    price: 149,
+    mrp: 399,
+    discountPct: 63,
     isPro: true,
     comingSoon: false,
     rating: 0,
@@ -1164,12 +1164,18 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
   const category = VALID_CATEGORIES.has(dto.category)
     ? dto.category
     : (localMatch?.category ?? 'romance');
-  const price = typeof dto.price_inr === 'number' ? dto.price_inr : (localMatch?.price ?? 49);
-  const mrp =
-    typeof dto.mrp_inr === 'number' && dto.mrp_inr > 0
+  const isDsbVol1 = dto.slug === 'dil-se-book-vol-1';
+  const price = isDsbVol1
+    ? 149
+    : typeof dto.price_inr === 'number'
+      ? dto.price_inr
+      : (localMatch?.price ?? 49);
+  const mrp = isDsbVol1
+    ? 399
+    : typeof dto.mrp_inr === 'number' && dto.mrp_inr > 0
       ? dto.mrp_inr
       : (localMatch?.mrp ?? Math.max(price, 49));
-  const isPro = typeof dto.is_pro === 'boolean' ? dto.is_pro : price > 0;
+  const isPro = isDsbVol1 ? true : (typeof dto.is_pro === 'boolean' ? dto.is_pro : price > 0);
 
   return {
     slug: dto.slug || localMatch?.slug || dto.template_key,
@@ -1180,8 +1186,9 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
     tagline: dto.tagline || localMatch?.tagline || '',
     price,
     mrp,
-    discountPct:
-      typeof dto.discount_pct === 'number' && dto.discount_pct > 0
+    discountPct: isDsbVol1
+      ? 63
+      : typeof dto.discount_pct === 'number' && dto.discount_pct > 0
         ? dto.discount_pct
         : mrp > price
           ? Math.round(((mrp - price) / mrp) * 100)

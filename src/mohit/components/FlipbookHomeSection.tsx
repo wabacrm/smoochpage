@@ -10,7 +10,7 @@ export const FlipbookHomeSection: React.FC = () => (
     <div className="m-flipbook-copy">
       <span className="m-flipbook-kicker">NEW · PHOTO MAGAZINE</span>
       <h2 id="flipbook-title">Turn your memories into a flipbook.</h2>
-      <p>14 real pages. Your photos. One private link.</p>
+      <p>14 real pages. Your photos. Vol. 1 ₹149 · Vol. 2 ₹179.</p>
       <div className="m-flipbook-actions">
         <a className="m-flipbook-cta" href={SHELF_HREF}>
           Make yours <ArrowRight size={16} />

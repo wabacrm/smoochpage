@@ -4,8 +4,13 @@ declare(strict_types=1);
 require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/rate_limit.php';
 
-const DSB_BASE_PRICE_PAISE = 24900;   // ₹249
+const DSB_VOL1_PRICE_PAISE = 14900;  // ₹149 fixed forever
+const DSB_VOL2_PRICE_PAISE = 17900;  // ₹179 fixed forever
 const DSB_COMPARE_PRICE_PAISE = 39900; // ₹399
+
+function dsbBasePricePaise(int $vol): int {
+    return $vol === 2 ? DSB_VOL2_PRICE_PAISE : DSB_VOL1_PRICE_PAISE;
+}
 const DSB_ADDON_AUDIO_PAISE = 4900;   // ₹49
 const DSB_ADDON_SONG_PAISE = 9900;    // ₹99
 const DSB_ADDON_REVEAL_PAISE = 900;   // ₹9
@@ -489,7 +494,8 @@ function dsbComputePricing(PDO $pdo, array $row, array $opts): array {
     $slugOn = !empty($opts['slugOn']);
     $plusOn = !empty($opts['plusOn']);
 
-    $giftPaise = DSB_BASE_PRICE_PAISE
+    $basePaise = dsbBasePricePaise((int)($row['vol'] ?? 1));
+    $giftPaise = $basePaise
         + ($songAdded ? DSB_ADDON_AUDIO_PAISE : 0)
         + ($madeSong ? DSB_ADDON_SONG_PAISE : 0)
         + ($revealOn ? DSB_ADDON_REVEAL_PAISE : 0)
@@ -506,7 +512,7 @@ function dsbComputePricing(PDO $pdo, array $row, array $opts): array {
     $grandPaise = $giftFinalPaise + ($plusOn ? DSB_ADDON_PLUS_PAISE : 0);
 
     return [
-        'base_paise' => DSB_BASE_PRICE_PAISE,
+        'base_paise' => $basePaise,
         'compare_paise' => DSB_COMPARE_PRICE_PAISE,
         'song_added' => $songAdded,
         'made_song' => $madeSong,
