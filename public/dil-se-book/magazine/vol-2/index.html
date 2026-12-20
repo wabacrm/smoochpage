@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/icons.css">
 <link rel="stylesheet" href="../../assets/dil-se-book.css">
 <link rel="stylesheet" href="../../assets/replica-app.css">
 <link rel="stylesheet" href="../../assets/smoochpage-theme.css">
@@ -15,6 +16,7 @@
 <nav class="sp-nav">
   <a class="sp-brand" href="/"><img src="/logo.png" alt="SmoochPage" width="28" height="28"><span>smooch<em>page</em></span></a>
   <div class="sp-nav-links">
+    <a class="hide-sm" href="/">Home</a>
     <a class="hide-sm" href="../../magazine/">All magazines</a>
     <a class="hide-sm" href="./sample/" target="_blank" rel="noopener">Sample</a>
     <button type="button" class="sp-pill" style="border:0;cursor:pointer" data-dsb-pay>Make it yours</button>
@@ -96,7 +98,7 @@
               <span class="gift-song-own__icon" aria-hidden="true"><i class="bi bi-music-note-beamed"></i></span>
               <span class="gift-song-own__copy">
                 <strong id="giftSongOwnTitle">Use your own audio</strong>
-                <small id="giftSongOwnSub">Add-on +₹49 · audio or MP4 · up to 25 MB</small>
+                <small id="giftSongOwnSub">Add-on +₹49 · audio or MP4 · up to 15 MB</small>
               </span>
             </label>
             <div class="gift-song-own__actions">
@@ -218,7 +220,7 @@
                 <input type="checkbox" id="giftSlugOn">
                 <span class="gift-addon__meta">
                   <strong>Add a name link</strong>
-                  <small>Custom share URL: https://&lt;name&gt;.smoochpage.local</small>
+                  <small>Custom link: smoochpage.store/dil-se-book/g/?token=&lt;name&gt;</small>
                 </span>
                 <span class="gift-addon__price">+₹49</span>
               </label>
@@ -226,7 +228,7 @@
                 <div class="gift-slug-row">
                   <span>https://</span>
                   <input type="text" id="giftSlug" placeholder="aanya" autocomplete="off">
-                  <span>.smoochpage.local</span>
+                  <span></span>
                 </div>
                 <p class="gift-slug-status" id="slugStatus">Type a name to check availability</p>
               </div>
@@ -242,7 +244,7 @@
           </label>
 
           <div class="gift-coupon">
-            <input type="text" id="couponInput" placeholder="Coupon code (try LOVE50 / FREEGIFT)">
+            <input type="text" id="couponInput" placeholder="Enter coupon code">
             <button type="button" id="couponApply">Apply</button>
           </div>
           <p class="gift-coupon-note" id="couponNote"></p>
@@ -270,13 +272,13 @@
           <p class="gift-error" id="buyError" hidden></p>
 
           <button type="button" class="gift-btn gift-btn--gold gift-btn--wide" id="buyBtn">
-            <i class="bi bi-lock-fill"></i> <span id="buyBtnLabel">Complete Demo Order · ₹249</span>
+            <i class="bi bi-lock-fill"></i> <span id="buyBtnLabel">Pay ₹249 via Razorpay</span>
           </button>
-          <p class="sp-demo-note">Simulated local checkout — no real payment gateway is triggered. Completing opens the real Order Success &amp; Recipient flow using localStorage.</p>
+          <p class="sp-demo-note">100% secure Razorpay checkout. Your book, photos, and private links are saved permanently on SmoochPage.</p>
 
           <div class="gift-next">
             <strong>Here is what happens next</strong>
-            <span>1. Confirm demo order → 2. Private share link &amp; QR open right away → 3. Send it or preview as the recipient.</span>
+            <span>1. Complete payment → 2. Private share link &amp; QR open right away → 3. Send it on WhatsApp or edit anytime.</span>
           </div>
         </div>
         <div class="dsb-receipt-foot">
@@ -291,7 +293,7 @@
     <div class="sp-modal-in">
       <button type="button" class="sp-modal-x" id="madeSongClose" aria-label="Close"><i class="bi bi-x-lg"></i></button>
       <h3 id="msTitle">A song written for them</h3>
-      <p class="sub">Try writing custom lyrics with their name right here (local preview, +₹99 add-on).</p>
+      <p class="sub">Try writing custom lyrics with their name right here (saved with your book, +₹99 add-on).</p>
       <div class="gift-form-grid">
         <div class="gift-field"><label for="msTo">Their name</label><input type="text" id="msTo"></div>
         <div class="gift-field"><label for="msFrom">Your name</label><input type="text" id="msFrom"></div>
@@ -325,7 +327,7 @@
 <div class="gift-loading" id="giftLoading" aria-live="assertive" aria-hidden="true">
   <div class="gift-loading-box">
     <div class="gift-loading-pixel"></div>
-    <p>Confirming demo order…</p>
+    <p>Starting secure payment…</p>
   </div>
 </div>
 
@@ -339,7 +341,11 @@ window.__SP_BOOK__ = {
   bookFile: "vol-2.html"
 };
 </script>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
 <script src="../../assets/replica-store.js"></script>
 <script src="../../assets/builder.js"></script>
+<footer class="sp-foot">
+  <b>smoochpage ❤️</b> · Your book keeps its exact original design · <a href="/">Back to SmoochPage</a>
+</footer>
 </body>
 </html>

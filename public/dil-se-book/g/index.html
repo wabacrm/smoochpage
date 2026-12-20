@@ -6,10 +6,9 @@
 <title>A Gift For You · smoochpage</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Caveat:wght@500;700&family=Poppins:wght@400;600;700;800&family=Special+Elite&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/dil-se-book.css">
 <link rel="stylesheet" href="../assets/replica-app.css">
-<link rel="stylesheet" href="../assets/smoochpage-theme.css">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#120a0e}
 #bookFrame{display:block;width:100%;height:100%;border:0}
@@ -30,7 +29,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120a0e}
       <div><b id="cdM">0</b><span>Min</span></div>
       <div><b id="cdS">0</b><span>Sec</span></div>
     </div>
-    <button type="button" class="suc-btn suc-btn--pri" id="skipReveal" style="width:100%;justify-content:center">Preview unlocked (demo)</button>
   </div>
 </div>
 
@@ -51,87 +49,137 @@ html,body{margin:0;height:100%;overflow:hidden;background:#120a0e}
   </div>
 </div>
 
+<!-- Not Found / Error Gate -->
+<div class="rcp-gate" id="errGate" hidden>
+  <div class="rcp-box">
+    <span class="suc-stamp" style="margin-bottom:6px">GIFT</span>
+    <h2 id="errTitle">Gift unavailable</h2>
+    <p id="errSub">This link may be incorrect or not yet published.</p>
+    <a class="suc-btn suc-btn--pri" href="/" style="justify-content:center;width:100%">Visit SmoochPage</a>
+  </div>
+</div>
+
 <script src="../assets/replica-store.js"></script>
 <script>
 (function () {
   'use strict';
   var sp = new URLSearchParams(location.search);
   var token = sp.get('token') || '';
-  var order = window.SPStore.getOrder(token);
   var frame = document.getElementById('bookFrame');
   var revealGate = document.getElementById('revealGate');
   var lockGate = document.getElementById('lockGate');
+  var errGate = document.getElementById('errGate');
+  var currentOrder = null;
 
-  var bookFile = (order && order.bookFile) ? order.bookFile : 'vol-1.html';
-  var targetSrc = '../books/' + bookFile + '?mode=recipient' + (token ? '&token=' + encodeURIComponent(token) : '');
-
-  if (order && order.to) {
-    document.title = 'For ' + order.to + ' · smoochpage';
+  function showErr(title, msg) {
+    document.getElementById('errTitle').textContent = title;
+    document.getElementById('errSub').textContent = msg;
+    errGate.hidden = false;
   }
 
-  function showBook() {
+  function pushToFrame() {
+    if (!currentOrder || !frame.contentWindow) return;
+    try {
+      frame.contentWindow.postMessage({
+        type: 'ks-live',
+        payload: {
+          to: currentOrder.to || 'You',
+          from: currentOrder.from || 'Me',
+          ks: {
+            texts: currentOrder.texts || {},
+            pos: currentOrder.pos || {},
+            photos: currentOrder.photos || {}
+          },
+          song_url: currentOrder.songUrl || '../assets/theme.m4a'
+        }
+      }, location.origin);
+    } catch (e) {}
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    if (e.data && e.data.type === 'ks-ready') pushToFrame();
+  });
+
+  function showBook(order) {
+    currentOrder = order;
+    window.SPStore.setCache(order.token, order);
+    if (order.to) document.title = 'For ' + order.to + ' · smoochpage';
     revealGate.hidden = true;
     lockGate.hidden = true;
-    frame.src = targetSrc;
+    var bookFile = order.bookFile || (order.vol === 2 ? 'vol-2.html' : 'vol-1.html');
+    frame.src = '../books/' + bookFile + '?mode=recipient&token=' + encodeURIComponent(order.token);
     frame.hidden = false;
   }
 
-  function maybeShowLock() {
-    if (order && order.lock && order.lock.on && order.lock.code) {
+  function handleOrder(order) {
+    if (order.to) document.title = 'For ' + order.to + ' · smoochpage';
+
+    if (order.reveal && order.reveal.on && order.reveal.targetIso) {
+      var targetMs = new Date(order.reveal.targetIso).getTime();
+      if (isFinite(targetMs) && targetMs > Date.now()) {
+        document.getElementById('revealTitle').textContent = 'For ' + (order.to || 'you') + ' ❤️';
+        document.getElementById('revealSub').textContent = 'From ' + (order.from || 'someone special') + ' · opens on ' + order.reveal.date + ' at ' + (order.reveal.time || '00:00') + '.';
+        revealGate.hidden = false;
+        var tick = function () {
+          var diff = Math.max(0, targetMs - Date.now());
+          if (diff <= 0) {
+            clearInterval(timer);
+            revealGate.hidden = true;
+            window.SPStore.fetchPublicOrder(token).then(handleOrder).catch(function () {
+              showErr('Could not load gift', 'Please refresh to open your book.');
+            });
+            return;
+          }
+          var s = Math.floor(diff / 1000);
+          document.getElementById('cdD').textContent = Math.floor(s / 86400);
+          document.getElementById('cdH').textContent = Math.floor((s % 86400) / 3600);
+          document.getElementById('cdM').textContent = Math.floor((s % 3600) / 60);
+          document.getElementById('cdS').textContent = s % 60;
+        };
+        var timer = setInterval(tick, 1000);
+        tick();
+        return;
+      }
+    }
+
+    if (order.lock && order.lock.on) {
       document.getElementById('lockTitle').textContent = 'For ' + (order.to || 'you') + ' ❤️';
       document.getElementById('lockHintText').textContent = order.lock.hint
         ? ('Hint: ' + order.lock.hint)
         : 'Enter the secret code to open your book.';
       lockGate.hidden = false;
-      document.getElementById('lockForm').addEventListener('submit', function (e) {
+      var form = document.getElementById('lockForm');
+      form.onsubmit = function (e) {
         e.preventDefault();
-        var entered = document.getElementById('codeIn').value.trim().toLowerCase();
-        var expected = String(order.lock.code).trim().toLowerCase();
-        if (entered === expected) {
-          showBook();
-        } else {
-          var err = document.getElementById('lockErr');
-          err.textContent = 'Not quite — try again!';
-          err.hidden = false;
+        var code = document.getElementById('codeIn').value.trim();
+        var errEl = document.getElementById('lockErr');
+        if (!code) { errEl.textContent = 'Please type the secret code.'; errEl.hidden = false; return; }
+        window.SPStore.unlockOrder(token, code).then(function (res) {
+          handleOrder(res.order);
+        }).catch(function (uErr) {
+          errEl.textContent = uErr.message || 'Not quite — try again!';
+          errEl.hidden = false;
           var box = document.getElementById('lockBox');
           box.classList.remove('rcp-shake');
           void box.offsetWidth;
           box.classList.add('rcp-shake');
-        }
-      });
-      return;
-    }
-    showBook();
-  }
-
-  // Check scheduled reveal gate first
-  if (order && order.reveal && order.reveal.on && order.reveal.date) {
-    var targetMs = new Date(order.reveal.date + 'T' + (order.reveal.time || '00:00') + ':00').getTime();
-    if (isFinite(targetMs) && targetMs > Date.now()) {
-      document.getElementById('revealTitle').textContent = 'For ' + (order.to || 'you') + ' ❤️';
-      document.getElementById('revealSub').textContent = 'From ' + (order.from || 'someone special') + ' · opens on ' + order.reveal.date + ' at ' + (order.reveal.time || '00:00') + '.';
-      revealGate.hidden = false;
-      var tick = function () {
-        var diff = Math.max(0, targetMs - Date.now());
-        if (diff <= 0) { clearInterval(timer); revealGate.hidden = true; maybeShowLock(); return; }
-        var s = Math.floor(diff / 1000);
-        document.getElementById('cdD').textContent = Math.floor(s / 86400);
-        document.getElementById('cdH').textContent = Math.floor((s % 86400) / 3600);
-        document.getElementById('cdM').textContent = Math.floor((s % 3600) / 60);
-        document.getElementById('cdS').textContent = s % 60;
+        });
       };
-      var timer = setInterval(tick, 1000);
-      tick();
-      document.getElementById('skipReveal').addEventListener('click', function () {
-        clearInterval(timer);
-        revealGate.hidden = true;
-        maybeShowLock();
-      });
       return;
     }
+
+    showBook(order);
   }
 
-  maybeShowLock();
+  if (!token) {
+    showErr('Link missing', 'Please open the full private gift link sent to you.');
+    return;
+  }
+
+  window.SPStore.fetchPublicOrder(token).then(handleOrder).catch(function (err) {
+    showErr('Gift unavailable', err && err.message ? err.message : 'This gift link could not be found.');
+  });
 })();
 </script>
 </body>

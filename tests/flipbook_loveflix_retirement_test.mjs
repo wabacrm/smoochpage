@@ -103,20 +103,19 @@ test('storefrontOrder removes loveflix, pins active midnightbday first, and pres
   );
 });
 
-test('FlipbookHomeSection presents copy, three benefits, and CTA to /templates/3d-photo-album', () => {
+test('FlipbookHomeSection uses real flipbook spreads, concise copy, and red CTA to Dil Se Book', () => {
   const flipbook = fs.readFileSync(
     path.join(ROOT, 'src/mohit/components/FlipbookHomeSection.tsx'),
     'utf8'
   );
-  assert.match(flipbook, /Turn your memories into a storybook\./);
-  assert.match(flipbook, /Create your storybook/);
-  assert.match(flipbook, /templatePath\('3d-photo-album'\)/);
-  assert.match(flipbook, /Your photos/);
-  assert.match(flipbook, /Your chapters/);
-  assert.match(flipbook, /A personal finale/);
+  assert.match(flipbook, /Turn your memories into a flipbook\./);
+  assert.match(flipbook, /Make yours/);
+  assert.match(flipbook, /\/dil-se-book\/assets\/home\/vol1-spread\.webp/);
+  assert.match(flipbook, /\/dil-se-book\/assets\/home\/vol2-spread\.webp/);
+  assert.match(flipbook, /\/dil-se-book\//);
 });
 
-test('MohitHomePage places FlipbookHomeSection after discovery/category sections and before template grid', () => {
+test('MohitHomePage places FlipbookHomeSection after discovery/category sections, above BouquetHomeHero, and before template grid', () => {
   const home = fs.readFileSync(
     path.join(ROOT, 'src/mohit/pages/MohitHomePage.tsx'),
     'utf8'
@@ -124,12 +123,14 @@ test('MohitHomePage places FlipbookHomeSection after discovery/category sections
   const discoveryIdx = home.indexOf('m-discovery-panel');
   const exploreIdx = home.indexOf('m-explore-grid');
   const flipbookIdx = home.indexOf('<FlipbookHomeSection />');
+  const bouquetIdx = home.indexOf('<BouquetHomeHero />');
   const gridIdx = home.indexOf('className="m-tpl-grid"');
 
   assert.ok(discoveryIdx > -1);
   assert.ok(exploreIdx > discoveryIdx);
   assert.ok(flipbookIdx > exploreIdx);
-  assert.ok(gridIdx > flipbookIdx);
+  assert.ok(bouquetIdx > flipbookIdx);
+  assert.ok(gridIdx > bouquetIdx);
 });
 
 test('MohitProductPage and MohitCreatePage guard retired templates while preserving ?edit= access', () => {

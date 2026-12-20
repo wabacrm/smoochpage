@@ -1,78 +1,31 @@
-/* Local client-side persistence & helpers for the SmochPage Dil Se Book replica.
-   Uses localStorage so drafts, uploaded photos (compressed), demo orders, lock/reveal
-   gates, and "hug back" replies all work end-to-end without any backend or payment. */
+/* Server-backed persistence & helpers for SmoochPage Dil Se Book.
+   ZERO localStorage — all drafts, orders, photo uploads, audio, reveal/lock gates,
+   and "hug back" replies live in MySQL via /api/dil-se-book.php. */
 (function () {
   'use strict';
 
-  var ORDERS_KEY = 'sp_dsb_orders_v1';
-  var DRAFTS_KEY = 'sp_dsb_drafts_v1';
+  var API = '/api/dil-se-book.php';
+  var memCache = Object.create(null);
 
-  function readJson(key, fallback) {
-    try {
-      var raw = localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (e) {
-      return fallback;
-    }
-  }
-
-  function writeJson(key, val) {
-    try {
-      localStorage.setItem(key, JSON.stringify(val));
-      return true;
-    } catch (e) {
-      console.warn('[replica-store] localStorage quota exceeded or unavailable', e);
-      return false;
-    }
-  }
-
-  function makeToken(len) {
-    var chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-    var out = '';
-    for (var i = 0; i < (len || 10); i++) {
-      out += chars[Math.floor(Math.random() * chars.length)];
-    }
-    return out;
+  function jsonFetch(url, opts) {
+    return fetch(url, opts).then(function (res) {
+      return res.json().catch(function () { return null; }).then(function (data) {
+        if (!res.ok || !data || data.ok === false) {
+          var err = new Error((data && data.error) ? data.error : ('Request failed (' + res.status + ')'));
+          err.status = res.status;
+          err.code = data && data.code ? data.code : 'request_failed';
+          throw err;
+        }
+        return data;
+      });
+    });
   }
 
   function formatINR(n) {
     return '₹' + Math.max(0, Math.round(Number(n) || 0)).toLocaleString('en-IN');
   }
 
-  function compressImage(file, maxEdge, quality) {
-    maxEdge = maxEdge || 860;
-    quality = quality || 0.78;
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onerror = function () { reject(new Error('Could not read that image.')); };
-      reader.onload = function () {
-        var img = new Image();
-        img.onerror = function () { reject(new Error('That file does not look like an image.')); };
-        img.onload = function () {
-          var w = img.naturalWidth || img.width;
-          var h = img.naturalHeight || img.height;
-          var scale = Math.min(1, maxEdge / Math.max(w, h));
-          var cw = Math.max(1, Math.round(w * scale));
-          var ch = Math.max(1, Math.round(h * scale));
-          var canvas = document.createElement('canvas');
-          canvas.width = cw;
-          canvas.height = ch;
-          var ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, cw, ch);
-          try {
-            resolve(canvas.toDataURL('image/jpeg', quality));
-          } catch (e) {
-            resolve(reader.result);
-          }
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  /* Deterministic visual QR-style matrix SVG (version-like 25x25 with finder patterns)
-     for offline demo display, with zero external CDN requests. */
+  /* Deterministic visual QR-style matrix SVG (25x25 with finder patterns). */
   function renderQrSvg(text, size) {
     size = size || 172;
     var n = 25;
@@ -106,7 +59,7 @@
         else on = nextBit();
         if (on) {
           rects += '<rect x="' + ((c + 1) * cell).toFixed(2) + '" y="' + ((r + 1) * cell).toFixed(2)
-            + '" width="' + cell.toFixed(2) + '" height="' + cell.toFixed(2) + '" fill="#1F2A44"/>';
+            + '" width="' + cell.toFixed(2) + '" height="' + cell.toFixed(2) + '" fill="#1A0A0F"/>';
         }
       }
     }
@@ -117,42 +70,90 @@
   }
 
   window.SPStore = {
-    getDraft: function (slug) {
-      var all = readJson(DRAFTS_KEY, {});
-      return all[slug] || null;
+    /* Sync in-memory getters kept solely for untouched books/vol-N.html startup compat;
+       real state is pushed via postMessage ks-live after fetching from MySQL. */
+    getDraft: function () { return null; },
+    getOrder: function (token) { return (token && memCache[token]) ? memCache[token] : null; },
+    setCache: function (token, order) { if (token && order) memCache[token] = order; },
+
+    createDraft: function (vol) {
+      return jsonFetch(API + '?action=create_draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vol: vol })
+      }).then(function (d) { return d.order; });
     },
-    saveDraft: function (slug, draft) {
-      var all = readJson(DRAFTS_KEY, {});
-      all[slug] = Object.assign({}, draft, { updatedAt: new Date().toISOString() });
-      return writeJson(DRAFTS_KEY, all);
+    fetchEdit: function (editToken) {
+      return jsonFetch(API + '?action=get_edit&edit_token=' + encodeURIComponent(editToken))
+        .then(function (d) { return d.order; });
     },
-    clearDraft: function (slug) {
-      var all = readJson(DRAFTS_KEY, {});
-      delete all[slug];
-      writeJson(DRAFTS_KEY, all);
+    saveDraftServer: function (editToken, payload) {
+      return jsonFetch(API + '?action=save_draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, payload, { editToken: editToken }))
+      }).then(function (d) { return d.order; });
     },
-    getOrder: function (token) {
-      if (!token) return null;
-      var all = readJson(ORDERS_KEY, {});
-      return all[token] || null;
+    uploadPhoto: function (editToken, slot, file) {
+      var fd = new FormData();
+      fd.append('editToken', editToken);
+      fd.append('slot', slot);
+      fd.append('file', file);
+      return jsonFetch(API + '?action=upload_photo', { method: 'POST', body: fd });
     },
-    saveOrder: function (order) {
-      var all = readJson(ORDERS_KEY, {});
-      var token = order.token || makeToken(10);
-      all[token] = Object.assign({}, order, { token: token, updatedAt: new Date().toISOString() });
-      writeJson(ORDERS_KEY, all);
-      return all[token];
+    uploadAudio: function (editToken, file) {
+      var fd = new FormData();
+      fd.append('editToken', editToken);
+      fd.append('file', file);
+      return jsonFetch(API + '?action=upload_audio', { method: 'POST', body: fd });
+    },
+    checkSlug: function (slug, editToken) {
+      return jsonFetch(
+        API + '?action=check_slug&slug=' + encodeURIComponent(slug) + '&edit_token=' + encodeURIComponent(editToken || '')
+      );
+    },
+    fetchPrice: function (editToken, opts) {
+      return jsonFetch(API + '?action=price', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, opts, { editToken: editToken }))
+      }).then(function (d) { return d.pricing; });
+    },
+    createCheckout: function (editToken, payload) {
+      return jsonFetch(API + '?action=create_checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, payload, { editToken: editToken }))
+      });
+    },
+    verifyPayment: function (rzpResp) {
+      return jsonFetch(API + '?action=verify_payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(rzpResp)
+      }).then(function (d) { return d.order; });
+    },
+    fetchPublicOrder: function (token, unlockToken) {
+      var url = API + '?action=get_order&token=' + encodeURIComponent(token);
+      if (unlockToken) url += '&unlock=' + encodeURIComponent(unlockToken);
+      return jsonFetch(url).then(function (d) { return d.order; });
+    },
+    unlockOrder: function (token, code) {
+      return jsonFetch(API + '?action=unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token, code: code })
+      });
     },
     recordReply: function (token, kind, text) {
-      var all = readJson(ORDERS_KEY, {});
-      if (!all[token]) return null;
-      all[token].reply = { kind: kind, text: text, at: new Date().toISOString() };
-      writeJson(ORDERS_KEY, all);
-      return all[token];
+      if (!token) return Promise.resolve(null);
+      return jsonFetch(API + '?action=reply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: token, kind: kind || 'hug', text: text || 'Loved the book. Sending a hug back.' })
+      }).then(function (d) { return d.reply; }).catch(function () { return null; });
     },
-    makeToken: makeToken,
     formatINR: formatINR,
-    compressImage: compressImage,
     renderQrSvg: renderQrSvg
   };
 })();

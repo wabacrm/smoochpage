@@ -7,6 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../assets/icons.css">
 <link rel="stylesheet" href="../../assets/dil-se-book.css">
 <link rel="stylesheet" href="../../assets/replica-app.css">
 <link rel="stylesheet" href="../../assets/smoochpage-theme.css">
@@ -15,20 +16,21 @@
 <nav class="sp-nav">
   <a class="sp-brand" href="/"><img src="/logo.png" alt="SmoochPage" width="28" height="28"><span>smooch<em>page</em></span></a>
   <div class="sp-nav-links">
+    <a class="hide-sm" href="/">Home</a>
     <a href="../../magazine/">All magazines</a>
-    <a class="sp-pill" id="navOpenGift" href="#">Open gift</a>
+    <a class="sp-pill" id="navOpenGift" href="#" hidden>Open gift</a>
   </div>
 </nav>
 
 <main class="suc-wrap">
   <div class="suc-card" id="sucCard">
-    <span class="suc-stamp">PAID · DEMO ORDER</span>
+    <span class="suc-stamp" id="sucStamp">LOADING ORDER…</span>
     <h1>Your book is ready to share!</h1>
-    <p class="suc-sub" id="sucSub">Send the private link or QR code below. You can still edit any word or photo later without changing the link.</p>
+    <p class="suc-sub" id="sucSub">Fetching your saved gift from the SmoochPage database…</p>
 
     <div id="missingOrder" class="gift-error" hidden style="margin-top:18px">
-      No saved order found for this token in this browser's localStorage. Start a quick order from
-      <a href="../../magazine/" style="color:#7e0b1f;font-weight:700">the magazine shelf</a>.
+      No saved order found for this link. Start a book from
+      <a href="../../magazine/" style="color:#8B3A4A;font-weight:700">the magazine shelf</a>.
     </div>
 
     <div id="orderBody" hidden>
@@ -40,7 +42,7 @@
               <input type="text" id="shareUrl" readonly>
               <button type="button" class="suc-btn" id="copyShare"><i class="bi bi-copy"></i> Copy</button>
             </div>
-            <p id="customSlugLine" hidden style="margin:8px 0 0;font:600 12.5px Poppins,sans-serif;color:#217a45"></p>
+            <p id="customSlugLine" hidden style="margin:8px 0 0;font:600 12.5px var(--sp-font);color:#217a45"></p>
             <div class="suc-acts">
               <a class="suc-btn suc-btn--pri" id="openRecipient" href="#"><i class="bi bi-book"></i> Open Recipient View</a>
               <a class="suc-btn suc-btn--red" id="shareWa" target="_blank" rel="noopener" href="#"><i class="bi bi-whatsapp"></i> WhatsApp</a>
@@ -81,80 +83,89 @@
 (function () {
   'use strict';
   var sp = new URLSearchParams(location.search);
-  var token = sp.get('token') || '';
-  var order = window.SPStore.getOrder(token);
+  var editToken = sp.get('editToken') || '';
   var missing = document.getElementById('missingOrder');
   var body = document.getElementById('orderBody');
+  var stamp = document.getElementById('sucStamp');
 
-  if (!order) {
+  if (!editToken) {
+    stamp.textContent = 'LINK MISSING';
+    document.getElementById('sucSub').textContent = 'Open this page from your payment confirmation or private edit link.';
     missing.hidden = false;
-    document.getElementById('navOpenGift').hidden = true;
     return;
   }
 
-  body.hidden = false;
-  var shareRel = '../../g/?token=' + encodeURIComponent(order.token);
-  var shareAbs = new URL(shareRel, location.href).href;
-  var volDir = order.vol === 2 ? 'vol-2' : 'vol-1';
-  var editRel = '../../magazine/' + volDir + '/?editToken=' + encodeURIComponent(order.token);
-  var editAbs = new URL(editRel, location.href).href;
+  window.SPStore.fetchEdit(editToken).then(function (order) {
+    stamp.textContent = order.paymentStatus === 'paid' ? 'PAID · CONFIRMED' : 'SAVED DRAFT';
+    body.hidden = false;
+    var shareRel = '../../g/?token=' + encodeURIComponent(order.customSlug || order.token);
+    var shareAbs = new URL(shareRel, location.href).href;
+    var volDir = order.vol === 2 ? 'vol-2' : 'vol-1';
+    var editRel = '../../magazine/' + volDir + '/?editToken=' + encodeURIComponent(order.editToken);
+    var editAbs = new URL(editRel, location.href).href;
 
-  document.getElementById('sucSub').textContent =
-    'For ' + order.to + ' from ' + order.from + ' · ' + order.title + ' · Order ' + (order.orderId || order.token) + '.';
-  document.getElementById('shareUrl').value = shareAbs;
-  document.getElementById('editUrl').value = editAbs;
-  document.getElementById('openRecipient').href = shareRel;
-  document.getElementById('navOpenGift').href = shareRel;
-  document.getElementById('openEdit').href = editRel;
-  document.getElementById('shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('I made a little magazine for you ❤️ ' + shareAbs);
+    document.getElementById('sucSub').textContent =
+      'For ' + (order.to || 'them') + ' from ' + (order.from || 'you') + ' · ' + order.title + (order.orderId ? (' · Order ' + order.orderId) : '') + '.';
+    document.getElementById('shareUrl').value = shareAbs;
+    document.getElementById('editUrl').value = editAbs;
+    document.getElementById('openRecipient').href = shareRel;
+    document.getElementById('navOpenGift').href = shareRel;
+    document.getElementById('navOpenGift').hidden = false;
+    document.getElementById('openEdit').href = editRel;
+    document.getElementById('shareWa').href = 'https://wa.me/?text=' + encodeURIComponent('I made a little magazine for you ❤️ ' + shareAbs);
 
-  if (order.customSlug) {
-    var sl = document.getElementById('customSlugLine');
-    sl.hidden = false;
-    sl.textContent = 'Custom name link reserved (demo): https://' + order.customSlug + '.smoochpage.local';
-  }
+    if (order.customSlug) {
+      var sl = document.getElementById('customSlugLine');
+      sl.hidden = false;
+      sl.textContent = 'Custom link active: ' + shareAbs;
+    }
 
-  document.getElementById('qrBox').innerHTML = window.SPStore.renderQrSvg(shareAbs, 172);
-  document.getElementById('qrLabel').textContent = order.to + ' · ' + order.title;
+    document.getElementById('qrBox').innerHTML = window.SPStore.renderQrSvg(shareAbs, 172);
+    document.getElementById('qrLabel').textContent = (order.to || 'Gift') + ' · ' + order.title;
 
-  function bindCopy(btnId, inputId) {
-    var btn = document.getElementById(btnId);
-    var inp = document.getElementById(inputId);
-    btn.addEventListener('click', function () {
-      var orig = btn.innerHTML;
-      (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject())
-        .catch(function () { inp.select(); document.execCommand('copy'); })
-        .finally(function () {
-          btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
-          setTimeout(function () { btn.innerHTML = orig; }, 1600);
-        });
-    });
-  }
-  bindCopy('copyShare', 'shareUrl');
-  bindCopy('copyEdit', 'editUrl');
+    function bindCopy(btnId, inputId) {
+      var btn = document.getElementById(btnId);
+      var inp = document.getElementById(inputId);
+      btn.addEventListener('click', function () {
+        var orig = btn.innerHTML;
+        (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject())
+          .catch(function () { inp.select(); document.execCommand('copy'); })
+          .finally(function () {
+            btn.innerHTML = '<i class="bi bi-check2"></i> Copied';
+            setTimeout(function () { btn.innerHTML = orig; }, 1600);
+          });
+      });
+    }
+    bindCopy('copyShare', 'shareUrl');
+    bindCopy('copyEdit', 'editUrl');
 
-  var photoCount = Object.keys(order.photos || {}).length;
-  var totalText = order.pricing ? window.SPStore.formatINR(order.pricing.grand) : '₹249';
-  var chips = [
-    ['Order ID', order.orderId || order.token],
-    ['Amount Paid (Demo)', totalText],
-    ['Photos Saved', photoCount + ' photo' + (photoCount === 1 ? '' : 's')],
-    ['Audio', order.songName ? ('Custom: ' + order.songName) : 'Default theme.m4a'],
-    ['Scheduled Reveal', (order.reveal && order.reveal.on) ? (order.reveal.date + ' ' + order.reveal.time) : 'Opens immediately'],
-    ['Secret Lock', (order.lock && order.lock.on) ? ('Enabled (hint: ' + (order.lock.hint || 'none') + ')') : 'No passcode']
-  ];
-  if (order.madeSong) chips.push(['Custom Song', order.madeSong.mood + ' · ' + order.madeSong.lang + ' (+₹99)']);
-  if (order.notify && order.notify.on) chips.push(['Auto-send', (order.notify.phone || order.notify.email || 'Enabled') + ' (' + order.notify.when + ')']);
+    var photoCount = Object.keys(order.photos || {}).length;
+    var totalText = order.pricing ? window.SPStore.formatINR(order.pricing.grand) : '₹249';
+    var chips = [
+      ['Order ID', order.orderId || order.token],
+      ['Amount Paid', order.paymentStatus === 'paid' ? totalText : 'Pending'],
+      ['Photos Saved', photoCount + ' photo' + (photoCount === 1 ? '' : 's')],
+      ['Audio', order.songName ? ('Custom: ' + order.songName) : 'Default theme.m4a'],
+      ['Scheduled Reveal', (order.reveal && order.reveal.on) ? (order.reveal.date + ' ' + order.reveal.time) : 'Opens immediately'],
+      ['Secret Lock', (order.lock && order.lock.on) ? ('Enabled (hint: ' + (order.lock.hint || 'none') + ')') : 'No passcode']
+    ];
+    if (order.madeSong) chips.push(['Custom Song', order.madeSong.mood + ' · ' + order.madeSong.lang + ' (+₹99)']);
+    if (order.notify && order.notify.on) chips.push(['Auto-send', (order.notify.phone || order.notify.email || 'Enabled') + ' (' + order.notify.when + ')']);
 
-  document.getElementById('orderMeta').innerHTML = chips.map(function (c) {
-    return '<div class="suc-chip"><small>' + c[0] + '</small><b>' + c[1] + '</b></div>';
-  }).join('');
+    document.getElementById('orderMeta').innerHTML = chips.map(function (c) {
+      return '<div class="suc-chip"><small>' + String(c[0]).replace(/</g, '&lt;') + '</small><b>' + String(c[1]).replace(/</g, '&lt;') + '</b></div>';
+    }).join('');
 
-  if (order.reply) {
-    var rb = document.getElementById('replyBox');
-    rb.hidden = false;
-    rb.textContent = '❤️ ' + order.to + ' replied: "' + order.reply.text + '" (' + new Date(order.reply.at).toLocaleString() + ')';
-  }
+    if (order.reply && order.reply.text) {
+      var rb = document.getElementById('replyBox');
+      rb.hidden = false;
+      rb.textContent = '❤️ ' + (order.to || 'They') + ' replied: "' + order.reply.text + '" (' + new Date(order.reply.at).toLocaleString() + ')';
+    }
+  }).catch(function (err) {
+    stamp.textContent = 'NOT FOUND';
+    document.getElementById('sucSub').textContent = err && err.message ? err.message : 'Could not load this order.';
+    missing.hidden = false;
+  });
 })();
 </script>
 </body>

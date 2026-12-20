@@ -161,6 +161,8 @@ jobs:
             api/logs/**
             uploads/media/**
             uploads/tplmedia/**
+            uploads/dsb/**
+            uploads/dsb_audio/**
             api/storage/bouquet_audio/**
             api/storage/backups/**
 

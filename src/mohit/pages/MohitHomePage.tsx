@@ -88,10 +88,10 @@ export const MohitHomePage: React.FC = () => {
           </Link>
         </div>
 
+        <FlipbookHomeSection />
+
         {/* 2b. 3D Bouquet studio entry */}
         <BouquetHomeHero />
-
-        <FlipbookHomeSection />
 
         {/* 3. Pick a Template */}
         <div className="m-sec-head">

@@ -685,7 +685,8 @@ html.dsb-own .dsb-sec--edit {
 }
 .dsb-dock-s {
   font: 600 12px var(--sp-font) !important;
-  opacity: 0.8;
+  color: rgba(255, 255, 255, 0.88) !important;
+  opacity: 1 !important;
   display: inline-flex;
   align-items: center;
   gap: 6px;

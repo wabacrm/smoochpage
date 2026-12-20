@@ -1,53 +1,44 @@
-/* Shared studio + receipt checkout logic for /magazine/vol-1/ and /magazine/vol-2/ */
+/* Server-backed studio + Razorpay checkout logic for /dil-se-book/magazine/vol-1/ and vol-2/
+   ZERO localStorage — all drafts, uploads, pricing, coupons, and orders persist in MySQL. */
 (function () {
   'use strict';
 
   var cfg = window.__SP_BOOK__;
   if (!cfg) return;
 
-  var SLUG = cfg.slug;
   var TITLE = cfg.title;
-  var BILL_NO = cfg.billNo;
-  var BASE_PRICE = 249;
-  var COMPARE_AT = 399;
   var MAX_PHOTOS = cfg.maxPhotos;
-  var ADDON_AUDIO = 49;
-  var ADDON_SONG = 99;
-  var ADDON_REVEAL = 9;
-  var ADDON_NOTIFY = 19;
-  var ADDON_SLUG = 49;
-  var ADDON_PLUS = 99;
-
+  var COMPARE_AT = 399;
   var params = new URLSearchParams(location.search);
   var editToken = params.get('editToken') || '';
-  var existingOrder = editToken ? window.SPStore.getOrder(editToken) : null;
-  var initial = existingOrder || window.SPStore.getDraft(SLUG) || {};
+  var existingPaid = false;
 
   var state = {
-    to: initial.to || '',
-    from: initial.from || '',
-    texts: Object.assign({}, initial.texts || {}),
-    pos: Object.assign({}, initial.pos || {}),
-    photos: Object.assign({}, initial.photos || {}),
-    songAdded: !!(initial.songDataUrl),
-    songName: initial.songName || '',
-    songDataUrl: initial.songDataUrl || '',
-    madeSong: initial.madeSong || null,
-    revealOn: !!(initial.reveal && initial.reveal.on),
-    revealDate: (initial.reveal && initial.reveal.date) || '',
-    revealTime: (initial.reveal && initial.reveal.time) || '00:00',
-    notifyOn: !!(initial.notify && initial.notify.on),
-    notifyPhone: (initial.notify && initial.notify.phone) || '',
-    notifyEmail: (initial.notify && initial.notify.email) || '',
-    notifyWhen: (initial.notify && initial.notify.when) || 'now',
-    lockOn: !!(initial.lock && initial.lock.on),
-    lockCode: (initial.lock && initial.lock.code) || '',
-    lockHint: (initial.lock && initial.lock.hint) || '',
-    slugOn: !!(initial.customSlug),
-    customSlug: initial.customSlug || '',
+    token: '',
+    to: '',
+    from: '',
+    texts: {},
+    pos: {},
+    photos: {},
+    songAdded: false,
+    songName: '',
+    songUrl: '',
+    madeSong: null,
+    revealOn: false,
+    revealDate: '',
+    revealTime: '00:00',
+    notifyOn: false,
+    notifyPhone: '',
+    notifyEmail: '',
+    notifyWhen: 'now',
+    lockOn: false,
+    lockCode: '',
+    lockHint: '',
+    slugOn: false,
+    customSlug: '',
     plusOn: false,
     couponCode: '',
-    couponDiscount: 0
+    pricing: { gift: 249, plusDisc: 0, couponDisc: 0, giftFinal: 249, grand: 249, couponValid: false, couponMessage: '' }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -57,65 +48,25 @@
     return String(s || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28);
   }
 
-  /* ---------- Edit-after-pay banner ---------- */
-  if (existingOrder) {
-    var banner = $('editOrderBanner');
-    if (banner) {
-      banner.hidden = false;
-      var viewLink = $('editOrderViewLink');
-      if (viewLink) viewLink.href = '../../g/?token=' + encodeURIComponent(editToken);
-      var sucLink = $('editOrderSuccessLink');
-      if (sucLink) sucLink.href = '../../gifts/success/?token=' + encodeURIComponent(editToken);
-    }
-    var dockBtn = document.querySelector('.dsb-dock-go');
-    if (dockBtn) dockBtn.innerHTML = 'Save &amp; view link <i class="bi bi-check2"></i>';
-    var footBtn = document.querySelector('.dsb-stage-foot .dsb-btn--mari');
-    if (footBtn) footBtn.innerHTML = '<i class="bi bi-check2"></i> Save updates';
-  }
-
-  /* ---------- Frame & postMessage bridge ---------- */
-  var frame = $('studioFrame');
-  var frameSrc = '../../books/' + cfg.bookFile + '?mode=studio' + (editToken ? '&editToken=' + encodeURIComponent(editToken) : '');
-  frame.src = frameSrc;
-
   var savedEl = $('dsbSaved');
   var dockSavedEl = $('dsbDockSaved');
   var saveTimer = null;
+  var saveQueue = Promise.resolve();
+  var frame = $('studioFrame');
+  var toIn = $('giftTo'), fromIn = $('giftFrom');
+  var revDate = $('revealDate'), revTime = $('revealTime');
+  var slugInput = $('giftSlug'), slugStatus = $('slugStatus');
+  var couponInput = $('couponInput'), couponNote = $('couponNote');
+  var payModal = $('stepBuy'), madeModal = $('madeSongModal');
 
   function setSavedText(t) {
     if (savedEl) savedEl.textContent = t;
     if (dockSavedEl) dockSavedEl.textContent = t;
   }
 
-  function persistState() {
-    var payload = {
-      slug: SLUG,
-      vol: cfg.vol,
-      title: TITLE,
-      bookFile: cfg.bookFile,
-      to: state.to,
-      from: state.from,
-      texts: state.texts,
-      pos: state.pos,
-      photos: state.photos,
-      songName: state.songName,
-      songDataUrl: state.songDataUrl,
-      madeSong: state.madeSong
-    };
-    if (existingOrder) {
-      existingOrder = Object.assign({}, existingOrder, payload);
-      window.SPStore.saveOrder(existingOrder);
-      setSavedText('Saved to live link');
-    } else {
-      window.SPStore.saveDraft(SLUG, payload);
-      setSavedText('All changes saved');
-    }
-  }
-
-  function scheduleSave() {
-    setSavedText('Saving…');
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(persistState, 500);
+  function isoDateOffset(days) {
+    var d = new Date(Date.now() + days * 86400000);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
 
   function paintCount() {
@@ -134,21 +85,140 @@
         payload: {
           to: state.to || 'Aanya',
           from: state.from || 'Kabir',
-          ks: { photos: state.photos },
-          song_url: state.songDataUrl || '../assets/theme.m4a'
+          ks: { texts: state.texts, pos: state.pos, photos: state.photos },
+          song_url: state.songUrl || '../assets/theme.m4a'
         }
       }, location.origin);
     } catch (e) {}
   }
 
-  /* Same-origin upload host called directly by books/vol-N.html */
+  function buildSavePayload() {
+    return {
+      to: state.to,
+      from: state.from,
+      texts: state.texts,
+      pos: state.pos,
+      photos: state.photos,
+      songName: state.songName,
+      songUrl: state.songUrl,
+      madeSong: state.madeSong,
+      reveal: { on: state.revealOn, date: revDate ? revDate.value : state.revealDate, time: revTime ? revTime.value : state.revealTime },
+      notify: {
+        on: state.notifyOn,
+        phone: $('notifyPhone') ? $('notifyPhone').value.trim() : state.notifyPhone,
+        email: $('notifyEmail') ? $('notifyEmail').value.trim() : state.notifyEmail,
+        when: (document.querySelector('input[name="notifyWhen"]:checked') || {}).value || state.notifyWhen
+      },
+      lock: {
+        on: state.lockOn,
+        code: $('lockCode') ? $('lockCode').value.trim() : state.lockCode,
+        hint: $('lockHint') ? $('lockHint').value.trim() : state.lockHint
+      },
+      customSlug: state.slugOn ? sanitizeSlug(slugInput ? slugInput.value : state.customSlug) : ''
+    };
+  }
+
+  function persistState() {
+    if (!editToken) return Promise.resolve();
+    saveQueue = saveQueue.then(function () {
+      return window.SPStore.saveDraftServer(editToken, buildSavePayload())
+        .then(function () {
+          setSavedText(existingPaid ? 'Saved to live link' : 'Saved to database');
+        })
+        .catch(function (err) {
+          setSavedText('Save failed — retrying');
+          console.error('[dsb-save]', err);
+        });
+    });
+    return saveQueue;
+  }
+
+  function scheduleSave() {
+    setSavedText('Saving…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(persistState, 450);
+  }
+
+  function applyOrderToUi(order) {
+    state.token = order.token || '';
+    editToken = order.editToken || editToken;
+    existingPaid = order.paymentStatus === 'paid';
+    state.to = order.to || '';
+    state.from = order.from || '';
+    state.texts = Object.assign({}, order.texts || {});
+    state.pos = Object.assign({}, order.pos || {});
+    state.photos = Object.assign({}, order.photos || {});
+    state.songUrl = order.songUrl || '';
+    state.songName = order.songName || '';
+    state.songAdded = Boolean(state.songUrl && state.songUrl !== '/dil-se-book/assets/theme.m4a');
+    state.madeSong = order.madeSong || null;
+    state.revealOn = Boolean(order.reveal && order.reveal.on);
+    state.revealDate = (order.reveal && order.reveal.date) || isoDateOffset(1);
+    state.revealTime = (order.reveal && order.reveal.time) || '00:00';
+    state.notifyOn = Boolean(order.notify && order.notify.on);
+    state.notifyPhone = (order.notify && order.notify.phone) || '';
+    state.notifyEmail = (order.notify && order.notify.email) || '';
+    state.notifyWhen = (order.notify && order.notify.when) || 'now';
+    state.lockOn = Boolean(order.lock && order.lock.on);
+    state.lockHint = (order.lock && order.lock.hint) || '';
+    state.customSlug = order.customSlug || '';
+    state.slugOn = Boolean(state.customSlug);
+
+    if (toIn) toIn.value = state.to;
+    if (fromIn) fromIn.value = state.from;
+    if (revDate) { revDate.min = isoDateOffset(0); revDate.value = state.revealDate; }
+    if (revTime) revTime.value = state.revealTime;
+    if ($('giftRevealOn')) { $('giftRevealOn').checked = state.revealOn; $('addonReveal').classList.toggle('is-on', state.revealOn); $('bodyReveal').hidden = !state.revealOn; }
+    if ($('giftNotifyOn')) { $('giftNotifyOn').checked = state.notifyOn; $('addonNotify').classList.toggle('is-on', state.notifyOn); $('bodyNotify').hidden = !state.notifyOn; }
+    if ($('notifyPhone')) $('notifyPhone').value = state.notifyPhone;
+    if ($('notifyEmail')) $('notifyEmail').value = state.notifyEmail;
+    if ($('giftLockOn')) { $('giftLockOn').checked = state.lockOn; $('addonLock').classList.toggle('is-on', state.lockOn); $('bodyLock').hidden = !state.lockOn; }
+    if ($('lockHint')) $('lockHint').value = state.lockHint;
+    if ($('giftSlugOn')) { $('giftSlugOn').checked = state.slugOn; $('addonSlug').classList.toggle('is-on', state.slugOn); $('bodySlug').hidden = !state.slugOn; }
+    if (slugInput && state.customSlug) slugInput.value = state.customSlug;
+
+    if (existingPaid) {
+      var banner = $('editOrderBanner');
+      if (banner) {
+        banner.hidden = false;
+        if ($('editOrderViewLink')) $('editOrderViewLink').href = '../../g/?token=' + encodeURIComponent(state.token);
+        if ($('editOrderSuccessLink')) $('editOrderSuccessLink').href = '../../gifts/success/?editToken=' + encodeURIComponent(editToken);
+      }
+      var dockBtn = document.querySelector('.dsb-dock-go');
+      if (dockBtn) dockBtn.innerHTML = 'Save &amp; view link <i class="bi bi-check2"></i>';
+      var footBtn = document.querySelector('.dsb-stage-foot .dsb-btn--mari');
+      if (footBtn) footBtn.innerHTML = '<i class="bi bi-check2"></i> Save updates';
+    }
+
+    if (location.search.indexOf('editToken=') === -1 && editToken) {
+      var nextUrl = location.pathname + '?editToken=' + encodeURIComponent(editToken);
+      history.replaceState(null, '', nextUrl);
+    }
+
+    paintCount();
+    paintSongUi();
+    paintMadeUi();
+    pushLive();
+    setSavedText(existingPaid ? 'Connected to live gift' : 'Synced to database');
+    refreshPricing();
+  }
+
+  /* Same-origin photo upload host called directly by untouched books/vol-N.html */
   window.__DSB_HOST__ = {
     upload: function (slot, file) {
-      return window.SPStore.compressImage(file, 860, 0.78).then(function (dataUrl) {
-        state.photos[slot] = dataUrl;
+      setSavedText('Uploading photo…');
+      var ready = editToken ? Promise.resolve() : ensureDraft();
+      return ready.then(function () {
+        return window.SPStore.uploadPhoto(editToken, slot, file);
+      }).then(function (res) {
+        state.photos[slot] = res.url;
         paintCount();
-        scheduleSave();
-        return { url: dataUrl };
+        setSavedText('Photo saved');
+        return { url: res.url };
+      }).catch(function (err) {
+        setSavedText('Upload failed');
+        showErr($('customizeError'), err.message || 'Could not upload photo.');
+        throw err;
       });
     },
     remove: function (slot) {
@@ -158,6 +228,21 @@
       scheduleSave();
     }
   };
+
+  function ensureDraft() {
+    if (editToken) {
+      return window.SPStore.fetchEdit(editToken).then(applyOrderToUi).catch(function () {
+        return window.SPStore.createDraft(cfg.vol).then(applyOrderToUi);
+      });
+    }
+    return window.SPStore.createDraft(cfg.vol).then(applyOrderToUi).catch(function (err) {
+      setSavedText('Database unavailable');
+      showErr($('customizeError'), err.message || 'Could not connect to server.');
+    });
+  }
+
+  /* Frame boot */
+  frame.src = '../../books/' + cfg.bookFile + '?mode=studio';
 
   /* Sidebar jump chips */
   var chips = Array.prototype.slice.call(document.querySelectorAll('#dsbChips .dsb-chip'));
@@ -193,19 +278,16 @@
   });
 
   /* Names inputs */
-  var toIn = $('giftTo'), fromIn = $('giftFrom');
   if (toIn) {
-    toIn.value = state.to;
     toIn.addEventListener('input', function () {
       state.to = toIn.value.trim().slice(0, 24);
       showErr($('customizeError'), '');
       pushLive();
       scheduleSave();
-      syncSlugSuggestion();
+      if (slugInput && !slugInput.value && state.to) slugInput.value = sanitizeSlug(state.to);
     });
   }
   if (fromIn) {
-    fromIn.value = state.from;
     fromIn.addEventListener('input', function () {
       state.from = fromIn.value.trim().slice(0, 24);
       showErr($('customizeError'), '');
@@ -224,55 +306,53 @@
   $('dsbFull').addEventListener('click', function () { setFull(true); });
   $('dsbExit').addEventListener('click', function () { setFull(false); });
 
-  /* ---------- Music upload add-on (+₹49) ---------- */
+  /* ---------- Music upload add-on (+₹49) — uploaded straight to server ---------- */
   var songBox = $('giftSongOwn'), songIn = $('giftSongOwnInput'), songClear = $('giftSongOwnClear');
   function paintSongUi() {
     if (!songBox) return;
     songBox.classList.toggle('is-on', state.songAdded);
     $('giftSongOwnTitle').textContent = state.songAdded ? (state.songName || 'Custom audio added') : 'Use your own audio';
-    $('giftSongOwnSub').textContent = state.songAdded ? 'Added (+₹49) · replaces default track' : 'Add-on +₹49 · audio or MP4 · up to 25 MB';
+    $('giftSongOwnSub').textContent = state.songAdded ? 'Added (+₹49) · replaces default track' : 'Add-on +₹49 · audio or MP4 · up to 15 MB';
     if (songClear) songClear.hidden = !state.songAdded;
   }
   if (songIn) {
     songIn.addEventListener('change', function () {
       var f = songIn.files && songIn.files[0];
       if (!f) return;
-      if (f.size > 25 * 1024 * 1024) { showErr($('giftSongOwnError'), 'Please pick a file under 25 MB.'); return; }
+      if (f.size > 15 * 1024 * 1024) { showErr($('giftSongOwnError'), 'Please pick a file under 15 MB.'); return; }
       showErr($('giftSongOwnError'), '');
-      state.songAdded = true;
-      state.songName = f.name;
-      // Store as object URL for immediate playback; if small (<1.5MB) store data URL for persistence across pages
-      if (f.size < 1.5 * 1024 * 1024) {
-        var r = new FileReader();
-        r.onload = function () { state.songDataUrl = r.result; pushLive(); scheduleSave(); };
-        r.readAsDataURL(f);
-      } else {
-        state.songDataUrl = URL.createObjectURL(f);
+      setSavedText('Uploading audio…');
+      window.SPStore.uploadAudio(editToken, f).then(function (res) {
+        state.songAdded = true;
+        state.songName = res.songName || f.name;
+        state.songUrl = res.url;
+        paintSongUi();
         pushLive();
-        scheduleSave();
-      }
-      paintSongUi();
-      paintTotals();
+        setSavedText('Audio saved');
+        refreshPricing();
+      }).catch(function (err) {
+        setSavedText('Audio upload failed');
+        showErr($('giftSongOwnError'), err.message || 'Could not upload audio.');
+      });
     });
   }
   if (songClear) {
     songClear.addEventListener('click', function () {
       state.songAdded = false;
       state.songName = '';
-      state.songDataUrl = '';
+      state.songUrl = '';
       if (songIn) songIn.value = '';
       paintSongUi();
       pushLive();
-      scheduleSave();
-      paintTotals();
+      persistState().then(refreshPricing);
     });
   }
 
   /* ---------- Custom song written add-on (+₹99) ---------- */
-  var madeBox = $('giftSongMade'), madeModal = $('madeSongModal'), madeClear = $('giftSongMadeClear');
+  var madeBox = $('giftSongMade'), madeClear = $('giftSongMadeClear');
   function paintMadeUi() {
     if (!madeBox) return;
-    var on = !!state.madeSong;
+    var on = Boolean(state.madeSong);
     madeBox.classList.toggle('is-on', on);
     $('giftSongMadeTitle').textContent = on ? ('Song for ' + (state.madeSong.to || 'them')) : 'Get a song written for them';
     $('giftSongMadeSub').textContent = on ? ('Added (+₹99) · ' + state.madeSong.mood + ' · ' + state.madeSong.lang) : 'Add-on +₹99 · their name in a real song, made only for them';
@@ -305,30 +385,73 @@
     state.madeSong = JSON.parse($('msAddBtn').dataset.preview || 'null');
     madeModal.hidden = true;
     paintMadeUi();
-    scheduleSave();
-    paintTotals();
+    persistState().then(refreshPricing);
   });
   if (madeClear) {
     madeClear.addEventListener('click', function () {
       state.madeSong = null;
       paintMadeUi();
-      scheduleSave();
+      persistState().then(refreshPricing);
+    });
+  }
+
+  /* ---------- Pricing (always computed authoritatively on the server) ---------- */
+  function paintTotals() {
+    var t = state.pricing;
+    var lines = [];
+    lines.push('<div class="dsb-bill-row"><span>' + TITLE + ' · 14 pages</span><span>' + inr(249) + '</span></div>');
+    if (state.songAdded) lines.push('<div class="dsb-bill-row"><span>Custom audio upload</span><span>+₹49</span></div>');
+    if (state.madeSong) lines.push('<div class="dsb-bill-row"><span>Song written for them</span><span>+₹99</span></div>');
+    if (state.revealOn) lines.push('<div class="dsb-bill-row"><span>Scheduled reveal</span><span>+₹9</span></div>');
+    if (state.notifyOn) lines.push('<div class="dsb-bill-row"><span>Auto-send to them</span><span>+₹19</span></div>');
+    if (state.slugOn) lines.push('<div class="dsb-bill-row"><span>Custom name link</span><span>+₹49</span></div>');
+    lines.push('<div class="dsb-bill-row"><span>Unlimited hugs</span><span>FREE</span></div>');
+    lines.push('<div class="dsb-bill-row"><span>Private link + QR code</span><span>FREE</span></div>');
+    if (t.plusDisc > 0) lines.push('<div class="dsb-bill-row" style="color:#217a45"><span>Plus 50% off (max ₹100)</span><span>−' + inr(t.plusDisc) + '</span></div>');
+    if (state.plusOn) lines.push('<div class="dsb-bill-row"><span>smoochpage Plus (1 yr)</span><span>+₹99</span></div>');
+    if (t.couponDisc > 0) lines.push('<div class="dsb-bill-row" style="color:#217a45"><span>Coupon ' + (t.couponCode || '') + '</span><span>−' + inr(t.couponDisc) + '</span></div>');
+
+    $('billLines').innerHTML = lines.join('');
+    $('billTotal').textContent = inr(t.grand);
+    $('buyBtnLabel').textContent = 'Pay ' + inr(t.grand) + ' via Razorpay';
+    $('dsbDockPrice').innerHTML = '<del class="gift-price-was">₹' + COMPARE_AT + '</del> <span class="gift-price-now">' + inr(t.grand) + '</span>';
+    var pt = $('buyPriceTitle');
+    if (pt) pt.innerHTML = 'Unlock share link — <del class="gift-price-was">₹' + COMPARE_AT + '</del> <span class="gift-price-now">' + inr(t.grand) + '</span>';
+    var plusSave = $('plusSaveNote');
+    if (plusSave) plusSave.textContent = t.plusDisc > 0 ? ('Saving ' + inr(t.plusDisc) + ' on this gift today') : '50% off every gift (up to ₹100 off)';
+  }
+
+  function refreshPricing() {
+    if (!editToken) { paintTotals(); return Promise.resolve(); }
+    return window.SPStore.fetchPrice(editToken, {
+      revealOn: state.revealOn,
+      notifyOn: state.notifyOn,
+      slugOn: state.slugOn,
+      plusOn: state.plusOn,
+      couponCode: state.couponCode
+    }).then(function (p) {
+      state.pricing = p;
+      if (state.couponCode && couponNote) {
+        couponNote.classList.toggle('is-bad', !p.couponValid);
+        couponNote.textContent = p.couponMessage || '';
+      }
+      paintTotals();
+    }).catch(function () {
       paintTotals();
     });
   }
 
-  /* ---------- Checkout Modal (#stepBuy) ---------- */
-  var payModal = $('stepBuy');
-
+  /* ---------- Checkout Modal ---------- */
   function openPay() {
-    if (existingOrder) {
-      persistState();
-      location.href = '../../gifts/success/?token=' + encodeURIComponent(editToken);
+    if (existingPaid) {
+      persistState().then(function () {
+        location.href = '../../gifts/success/?editToken=' + encodeURIComponent(editToken);
+      });
       return;
     }
     paintCount();
-    syncSlugSuggestion();
-    paintTotals();
+    if (slugInput && !slugInput.value && state.to) slugInput.value = sanitizeSlug(state.to);
+    refreshPricing();
     payModal.hidden = false;
     document.documentElement.classList.add('dsb-pay-on');
   }
@@ -346,15 +469,6 @@
     if (e.key === 'Escape' && !madeModal.hidden) madeModal.hidden = true;
   });
 
-  /* Default reveal dates */
-  function isoDateOffset(days) {
-    var d = new Date(Date.now() + days * 86400000);
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  }
-  var revDate = $('revealDate'), revTime = $('revealTime');
-  if (revDate) { revDate.min = isoDateOffset(0); revDate.value = state.revealDate || isoDateOffset(1); }
-  if (revTime) revTime.value = state.revealTime || '00:00';
-
   function bindAddonToggle(checkId, boxId, bodyId, key) {
     var chk = $(checkId), wrap = $(boxId), bdy = $(bodyId);
     if (!chk) return;
@@ -362,8 +476,9 @@
       state[key] = chk.checked;
       if (wrap) wrap.classList.toggle('is-on', chk.checked);
       if (bdy) bdy.hidden = !chk.checked;
-      if (key === 'slugOn') syncSlugCheck();
-      paintTotals();
+      if (key === 'slugOn' && chk.checked) syncSlugCheck();
+      scheduleSave();
+      refreshPricing();
     });
   }
   bindAddonToggle('giftRevealOn', 'addonReveal', 'bodyReveal', 'revealOn');
@@ -371,187 +486,115 @@
   bindAddonToggle('giftLockOn', 'addonLock', 'bodyLock', 'lockOn');
   bindAddonToggle('giftSlugOn', 'addonSlug', 'bodySlug', 'slugOn');
 
-  if ($('quickTonight')) $('quickTonight').addEventListener('click', function () { revDate.value = isoDateOffset(0); revTime.value = '23:59'; });
-  if ($('quickTomorrow')) $('quickTomorrow').addEventListener('click', function () { revDate.value = isoDateOffset(1); revTime.value = '00:00'; });
+  if ($('quickTonight')) $('quickTonight').addEventListener('click', function () { revDate.value = isoDateOffset(0); revTime.value = '23:59'; scheduleSave(); });
+  if ($('quickTomorrow')) $('quickTomorrow').addEventListener('click', function () { revDate.value = isoDateOffset(1); revTime.value = '00:00'; scheduleSave(); });
 
-  /* Slug availability mock */
-  var slugInput = $('giftSlug'), slugStatus = $('slugStatus');
-  function syncSlugSuggestion() {
-    if (slugInput && !slugInput.value && state.to) {
-      slugInput.value = sanitizeSlug(state.to);
-    }
-  }
+  var slugCheckTimer = null;
   function syncSlugCheck() {
     if (!slugInput || !slugStatus) return;
     var s = sanitizeSlug(slugInput.value);
-    if (!s) {
-      slugStatus.textContent = 'Type a name for your custom link';
+    state.customSlug = s;
+    if (!s || s.length < 3) {
+      slugStatus.textContent = 'Use at least 3 letters or numbers';
       slugStatus.classList.add('is-bad');
       return;
     }
-    state.customSlug = s;
-    slugStatus.textContent = '✓ ' + s + '.smoochpage.local is free (demo)';
-    slugStatus.classList.remove('is-bad');
+    clearTimeout(slugCheckTimer);
+    slugCheckTimer = setTimeout(function () {
+      window.SPStore.checkSlug(s, editToken).then(function (r) {
+        slugStatus.textContent = (r.available ? '✓ ' : '') + r.reason;
+        slugStatus.classList.toggle('is-bad', !r.available);
+        if (r.available) scheduleSave();
+      }).catch(function () {
+        slugStatus.textContent = 'Could not verify availability';
+        slugStatus.classList.add('is-bad');
+      });
+    }, 250);
   }
   if (slugInput) slugInput.addEventListener('input', syncSlugCheck);
 
-  /* Plus upsell */
-  var plusChk = $('giftPlusOn');
-  if (plusChk) {
-    plusChk.addEventListener('change', function () {
-      state.plusOn = plusChk.checked;
-      paintTotals();
+  if ($('giftPlusOn')) {
+    $('giftPlusOn').addEventListener('change', function () {
+      state.plusOn = $('giftPlusOn').checked;
+      refreshPricing();
     });
   }
 
-  /* Coupon code */
-  var couponInput = $('couponInput'), couponNote = $('couponNote');
   $('couponApply').addEventListener('click', function () {
-    var code = (couponInput.value || '').trim().toUpperCase();
-    state.couponCode = code;
-    if (!code) {
-      state.couponDiscount = 0;
+    state.couponCode = (couponInput.value || '').trim().toUpperCase();
+    if (!state.couponCode) {
       couponNote.textContent = '';
-      paintTotals();
-      return;
     }
-    if (code === 'LOVE50') {
-      state.couponDiscount = 50;
-      couponNote.classList.remove('is-bad');
-      couponNote.textContent = '✓ LOVE50 applied — ₹50 off!';
-    } else if (code === 'FREEGIFT') {
-      state.couponDiscount = 9999;
-      couponNote.classList.remove('is-bad');
-      couponNote.textContent = '✓ FREEGIFT applied — 100% off demo order!';
-    } else {
-      state.couponDiscount = 0;
-      couponNote.classList.add('is-bad');
-      couponNote.textContent = 'Try LOVE50 (₹50 off) or FREEGIFT (demo free).';
-    }
-    paintTotals();
+    refreshPricing();
   });
 
-  function calcTotal() {
-    var gift = BASE_PRICE
-      + (state.songAdded ? ADDON_AUDIO : 0)
-      + (state.madeSong ? ADDON_SONG : 0)
-      + (state.revealOn ? ADDON_REVEAL : 0)
-      + (state.notifyOn ? ADDON_NOTIFY : 0)
-      + (state.slugOn ? ADDON_SLUG : 0);
-    var plusDisc = state.plusOn ? Math.min(100, Math.round(gift * 0.5)) : 0;
-    var afterPlus = Math.max(0, gift - plusDisc);
-    var couponDisc = state.couponDiscount >= 9999 ? afterPlus : Math.min(afterPlus, state.couponDiscount);
-    var giftFinal = Math.max(0, afterPlus - couponDisc);
-    var grand = giftFinal + (state.plusOn ? ADDON_PLUS : 0);
-    return { gift: gift, plusDisc: plusDisc, couponDisc: couponDisc, giftFinal: giftFinal, grand: grand };
-  }
-
-  function paintTotals() {
-    var t = calcTotal();
-    var lines = [];
-    lines.push('<div class="dsb-bill-row"><span>' + TITLE + ' · 14 pages</span><span>' + inr(BASE_PRICE) + '</span></div>');
-    if (state.songAdded) lines.push('<div class="dsb-bill-row"><span>Custom audio upload</span><span>+' + inr(ADDON_AUDIO) + '</span></div>');
-    if (state.madeSong) lines.push('<div class="dsb-bill-row"><span>Song written for them</span><span>+' + inr(ADDON_SONG) + '</span></div>');
-    if (state.revealOn) lines.push('<div class="dsb-bill-row"><span>Scheduled reveal</span><span>+' + inr(ADDON_REVEAL) + '</span></div>');
-    if (state.notifyOn) lines.push('<div class="dsb-bill-row"><span>Auto-send to them</span><span>+' + inr(ADDON_NOTIFY) + '</span></div>');
-    if (state.slugOn) lines.push('<div class="dsb-bill-row"><span>Custom name link</span><span>+' + inr(ADDON_SLUG) + '</span></div>');
-    lines.push('<div class="dsb-bill-row"><span>Unlimited hugs</span><span>FREE</span></div>');
-    lines.push('<div class="dsb-bill-row"><span>Private link + QR code</span><span>FREE</span></div>');
-    if (t.plusDisc > 0) lines.push('<div class="dsb-bill-row" style="color:#217a45"><span>Plus 50% off (max ₹100)</span><span>−' + inr(t.plusDisc) + '</span></div>');
-    if (t.plusDisc > 0) lines.push('<div class="dsb-bill-row"><span>smoochpage Plus (1 yr)</span><span>+' + inr(ADDON_PLUS) + '</span></div>');
-    if (t.couponDisc > 0) lines.push('<div class="dsb-bill-row" style="color:#217a45"><span>Coupon ' + state.couponCode + '</span><span>−' + inr(t.couponDisc) + '</span></div>');
-
-    $('billLines').innerHTML = lines.join('');
-    $('billTotal').textContent = inr(t.grand);
-    $('buyBtnLabel').textContent = t.grand === 0 ? 'Unlock Demo Order (Free)' : ('Complete Demo Order · ' + inr(t.grand));
-    $('dsbDockPrice').innerHTML = '<del class="gift-price-was">₹' + COMPARE_AT + '</del> <span class="gift-price-now">' + inr(t.grand) + '</span>';
-    var pt = $('buyPriceTitle');
-    if (pt) pt.innerHTML = 'Unlock share link — <del class="gift-price-was">₹' + COMPARE_AT + '</del> <span class="gift-price-now">' + inr(t.grand) + '</span>';
-    var plusSave = $('plusSaveNote');
-    if (plusSave) plusSave.textContent = t.plusDisc > 0 ? ('Saving ' + inr(t.plusDisc) + ' on this gift today') : '50% off every gift (up to ₹100 off)';
-  }
-
-  /* ---------- Complete Demo Order ---------- */
+  /* ---------- Real Razorpay Checkout ---------- */
   $('buyBtn').addEventListener('click', function () {
     var err = $('buyError');
     var buyerName = $('buyerName').value.trim();
     var buyerEmail = $('buyerEmail').value.trim();
     var buyerPhone = $('buyerPhone').value.trim().replace(/\D/g, '');
-    if (!state.to) {
-      closePay();
-      showErr($('customizeError'), 'Please write their name here first.');
-      if (toIn) toIn.focus();
-      return;
-    }
-    if (!state.from) {
-      closePay();
-      showErr($('customizeError'), 'Please write your name here first.');
-      if (fromIn) fromIn.focus();
-      return;
-    }
+
+    if (!state.to) { closePay(); showErr($('customizeError'), 'Please write their name here first.'); if (toIn) toIn.focus(); return; }
+    if (!state.from) { closePay(); showErr($('customizeError'), 'Please write your name here first.'); if (fromIn) fromIn.focus(); return; }
     if (!buyerName) { showErr(err, 'Please enter your full name.'); return; }
     if (!buyerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(buyerEmail)) { showErr(err, 'Please enter a valid email.'); return; }
     if (buyerPhone.length < 10) { showErr(err, 'Please enter a valid 10-digit WhatsApp number.'); return; }
-    if (state.slugOn && !sanitizeSlug(slugInput.value)) { showErr(err, 'Please enter a valid custom name link.'); return; }
-    if ((state.lockOn || state.slugOn) && !$('lockCode').value.trim()) {
-      // Only require passcode if secret lock is toggled on
-      if (state.lockOn) { showErr(err, 'Please set a secret code for your lock.'); return; }
-    }
-    showErr(err, '');
+    if (state.slugOn && (!slugInput || sanitizeSlug(slugInput.value).length < 3)) { showErr(err, 'Please enter a valid custom name link.'); return; }
+    if (state.lockOn && !$('lockCode').value.trim()) { showErr(err, 'Please set a secret code for your lock.'); return; }
+    if (typeof window.Razorpay !== 'function') { showErr(err, 'Payment gateway could not load. Please refresh and try again.'); return; }
 
+    showErr(err, '');
     var loading = $('giftLoading');
     loading.classList.add('is-active');
     loading.setAttribute('aria-hidden', 'false');
 
-    var t = calcTotal();
-    var token = window.SPStore.makeToken(10);
-    var order = {
-      token: token,
-      orderId: 'SP-' + BILL_NO + '-' + Math.floor(100000 + Math.random() * 900000),
-      slug: SLUG,
-      vol: cfg.vol,
-      title: TITLE,
-      bookFile: cfg.bookFile,
-      billNo: BILL_NO,
-      to: state.to,
-      from: state.from,
-      texts: state.texts,
-      pos: state.pos,
-      photos: state.photos,
-      songName: state.songName,
-      songDataUrl: state.songDataUrl,
-      madeSong: state.madeSong,
+    var payload = Object.assign({}, buildSavePayload(), {
       buyer: { name: buyerName, email: buyerEmail, phone: buyerPhone },
-      reveal: {
-        on: state.revealOn,
-        date: revDate ? revDate.value : '',
-        time: revTime ? revTime.value : '00:00'
-      },
-      notify: {
-        on: state.notifyOn,
-        phone: $('notifyPhone') ? $('notifyPhone').value.trim() : '',
-        email: $('notifyEmail') ? $('notifyEmail').value.trim() : '',
-        when: (document.querySelector('input[name="notifyWhen"]:checked') || {}).value || 'now'
-      },
-      lock: {
-        on: state.lockOn,
-        code: $('lockCode') ? $('lockCode').value.trim() : '',
-        hint: $('lockHint') ? $('lockHint').value.trim() : ''
-      },
-      customSlug: state.slugOn ? sanitizeSlug(slugInput.value) : '',
-      pricing: t,
-      createdAt: new Date().toISOString()
-    };
+      slugOn: state.slugOn,
+      plusOn: state.plusOn,
+      couponCode: state.couponCode
+    });
 
-    setTimeout(function () {
-      window.SPStore.saveOrder(order);
-      window.SPStore.clearDraft(SLUG);
-      location.href = '../../gifts/success/?token=' + encodeURIComponent(token);
-    }, 850);
+    window.SPStore.createCheckout(editToken, payload).then(function (ord) {
+      loading.classList.remove('is-active');
+      loading.setAttribute('aria-hidden', 'true');
+      if (ord.already_paid) {
+        location.href = '../../gifts/success/?editToken=' + encodeURIComponent(ord.edit_token);
+        return;
+      }
+
+      var rzp = new window.Razorpay({
+        key: ord.key_id,
+        amount: ord.amount_paise,
+        currency: ord.currency || 'INR',
+        name: 'SmoochPage',
+        description: TITLE + ' — Interactive Flipbook',
+        order_id: ord.order_id,
+        prefill: ord.buyer,
+        theme: { color: '#8B3A4A' },
+        handler: function (resp) {
+          loading.classList.add('is-active');
+          loading.setAttribute('aria-hidden', 'false');
+          window.SPStore.verifyPayment(resp).then(function (paidOrder) {
+            location.href = '../../gifts/success/?editToken=' + encodeURIComponent(paidOrder.editToken);
+          }).catch(function (verr) {
+            loading.classList.remove('is-active');
+            loading.setAttribute('aria-hidden', 'true');
+            showErr(err, verr.message || 'Payment verification failed. Contact support with your payment ID.');
+          });
+        }
+      });
+      rzp.on('payment.failed', function (f) {
+        showErr(err, (f && f.error && f.error.description) ? f.error.description : 'Payment was not completed.');
+      });
+      rzp.open();
+    }).catch(function (cerr) {
+      loading.classList.remove('is-active');
+      loading.setAttribute('aria-hidden', 'true');
+      showErr(err, cerr.message || 'Could not start payment. Please try again.');
+    });
   });
 
-  paintCount();
-  paintSongUi();
-  paintMadeUi();
-  paintTotals();
+  ensureDraft();
 })();
