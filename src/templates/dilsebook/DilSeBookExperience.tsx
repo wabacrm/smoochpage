@@ -25,11 +25,12 @@ export const DilSeBookExperience: React.FC<Props> = ({ data, mode }) => {
       ? '/dil-se-book/books/vol-1.html?mode=recipient'
       : '/dil-se-book/books/vol-1.html?mode=sample';
 
+  const rawPhotos = (book as { photos?: unknown }).photos;
   const pushLive = useCallback(() => {
     const win = iframeRef.current?.contentWindow;
     if (!win) return;
     const photosMap: Record<string, string> = {};
-    const list = Array.isArray(book.photos) ? book.photos : [];
+    const list = Array.isArray(rawPhotos) ? rawPhotos : [];
     list.forEach((url, idx) => {
       const slot = SAMPLE_SLOTS[idx];
       if (slot && typeof url === 'string' && url.trim()) {
@@ -67,7 +68,7 @@ export const DilSeBookExperience: React.FC<Props> = ({ data, mode }) => {
     book.senderName,
     book.headline,
     book.dedicationNote,
-    book.photos,
+    rawPhotos,
     book.musicTrack,
     mode,
   ]);
