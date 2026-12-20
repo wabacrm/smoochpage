@@ -62,7 +62,9 @@ const manifest = {
   staticPages,
   privatePrefixes,
   recipientKeys: [...new Set(recipientKeys)],
-  templates: templates.map((t) => ({
+  templates: templates
+    .filter((t) => String(t.slug || '').toLowerCase() !== 'loveflix')
+    .map((t) => ({
     slug: t.slug,
     template_key: t.template_key,
     title: t.title,

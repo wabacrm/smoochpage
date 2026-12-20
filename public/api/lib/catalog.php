@@ -1142,6 +1142,13 @@ function listPublicTemplates(PDO $pdo): array {
         $rows = $defaults;
     }
 
+    // Retired products stay addressable for historical cards and orders, while
+    // new customers should no longer discover or purchase them from the catalog.
+    $rows = array_values(array_filter(
+        $rows,
+        static fn(array $tpl): bool => (string)($tpl['slug'] ?? '') !== 'loveflix'
+    ));
+
     $reviewStats = fetchApprovedReviewStats($pdo);
     foreach ($rows as $idx => $tpl) {
         $rows[$idx] = applyApprovedReviewStatsToTemplate($tpl, $reviewStats);

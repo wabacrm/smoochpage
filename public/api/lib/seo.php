@@ -153,7 +153,7 @@ function seoLoadCatalogState(?PDO $pdo, array $cfg = [], ?string $storageDir = n
             foreach ($dbRows as $row) {
                 $slug = (string)($row['slug'] ?? '');
                 $isActive = (bool)($row['is_active'] ?? true);
-                if (!$isActive) {
+                if (!$isActive || $slug === 'loveflix') {
                     if ($slug !== '') {
                         $withdrawn[] = $slug;
                     }
@@ -196,10 +196,14 @@ function seoLoadCatalogState(?PDO $pdo, array $cfg = [], ?string $storageDir = n
 
     if (!$dbQueryOk) {
         if (seoIsIntentionalDevFallback($cfg)) {
+            $publicDefaults = array_values(array_filter(
+                $defaults,
+                static fn($t) => (string)($t['slug'] ?? '') !== 'loveflix'
+            ));
             return [
                 'source' => 'dev_defaults',
-                'templates' => $defaults,
-                'withdrawn_slugs' => [],
+                'templates' => $publicDefaults,
+                'withdrawn_slugs' => ['loveflix'],
                 'updated_map' => [],
                 'cache_version' => $cache['version'],
                 'cache_updated_at' => $cache['updated_at'],
@@ -212,7 +216,7 @@ function seoLoadCatalogState(?PDO $pdo, array $cfg = [], ?string $storageDir = n
             if (is_array($snap) && isset($snap['saved_at'], $snap['templates']) && is_array($snap['templates'])) {
                 $age = time() - (int)$snap['saved_at'];
                 if ($age >= 0 && $age <= SEO_SNAPSHOT_TTL_SECONDS) {
-                    $withdrawnSet = array_flip(array_map('strval', $snap['withdrawn_slugs'] ?? []));
+                    $withdrawnSet = array_flip(array_merge(['loveflix'], array_map('strval', $snap['withdrawn_slugs'] ?? [])));
                     $filtered = array_values(array_filter(
                         $snap['templates'],
                         static fn($t) => is_array($t) && !isset($withdrawnSet[(string)($t['slug'] ?? '')])
@@ -383,7 +387,7 @@ function seoBuildSitemapXml(array $manifest, array $templates, array $updatedMap
         $active = !array_key_exists('is_active', $tpl) || !empty($tpl['is_active']);
         $comingSoon = !empty($tpl['coming_soon']);
         $slug = (string)($tpl['slug'] ?? '');
-        if (!$active || $comingSoon || $slug === '') {
+        if (!$active || $comingSoon || $slug === '' || $slug === 'loveflix') {
             continue;
         }
         $loc = SEO_SITE_ORIGIN . '/templates/' . rawurlencode($slug);
@@ -543,6 +547,9 @@ function seoResolvePagePayload(string $requestPath, array $manifest, array $temp
             return seoUnavailablePayload($navLinksHtml, $footerHtml);
         }
         $slug = rawurldecode(substr($clean, strlen('/templates/')));
+        if ($slug === 'loveflix') {
+            return seoGonePayload($navLinksHtml, $footerHtml);
+        }
         $found = null;
         foreach ($templates as $tpl) {
             if ((string)($tpl['slug'] ?? '') === $slug) {

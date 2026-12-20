@@ -72,7 +72,7 @@ registerHooks({
 });
 
 const { ApiError, apiRequest } = await import('../src/lib/api.ts');
-const { MOHIT_PRODUCTS, refreshCatalog, useCatalog } = await import(
+const { MOHIT_PRODUCTS, isRetiredPublicTemplate, refreshCatalog, useCatalog } = await import(
   '../src/mohit/data/catalog.ts'
 );
 
@@ -83,14 +83,14 @@ const SAMPLE_LIVE_TEMPLATES = [
     title: 'LoveFlix',
     category: 'proposal',
     category_label: 'Cinematic Special',
-    tagline: 'Live MySQL catalog tagline',
+    tagline: 'Retired legacy template',
     price_inr: 149,
     mrp_inr: 499,
     discount_pct: 70,
-    rating: 4.9,
-    review_count: 268,
+    rating: 0,
+    review_count: 0,
     likes: 341,
-    badge: 'Bestseller',
+    badge: null,
     is_dark_special: true,
     coming_soon: false,
     gradient: 'linear-gradient(135deg, #1E1418 0%, #581828 100%)',
@@ -101,6 +101,31 @@ const SAMPLE_LIVE_TEMPLATES = [
     is_pro: true,
     is_active: true,
     sort_order: 1,
+  },
+  {
+    slug: 'for-my-princess',
+    template_key: 'love',
+    title: 'For My Princess',
+    category: 'romance',
+    category_label: 'Romance',
+    tagline: 'Live MySQL catalog tagline',
+    price_inr: 49,
+    mrp_inr: 199,
+    discount_pct: 75,
+    rating: 0,
+    review_count: 0,
+    likes: 120,
+    badge: 'Popular',
+    is_dark_special: false,
+    coming_soon: false,
+    gradient: 'linear-gradient(135deg, #FFF0F3 0%, #FFD6E0 100%)',
+    accent: '#B32B49',
+    emoji: '👑',
+    highlights: ['Live highlight'],
+    best_for: ['Partner'],
+    is_pro: false,
+    is_active: true,
+    sort_order: 2,
   },
 ];
 
@@ -120,11 +145,15 @@ function getHeaderCaseInsensitive(headers, name) {
   return undefined;
 }
 
-test('initial catalog state treats offline defaults as fallback, never live', () => {
+test('initial catalog state treats offline defaults as fallback, never live, and hides retired products', () => {
   const initial = useCatalog();
   assert.equal(initial.source, 'fallback');
   assert.equal(initial.error, null);
-  assert.equal(initial.products.length, MOHIT_PRODUCTS.length);
+  assert.equal(
+    initial.products.length,
+    MOHIT_PRODUCTS.filter((p) => !isRetiredPublicTemplate(p.slug)).length
+  );
+  assert.equal(initial.products.some((p) => p.slug === 'loveflix'), false);
 });
 
 test('signed-out visitor loads public catalog without Authorization header or missing_token error', async () => {
@@ -145,7 +174,9 @@ test('signed-out visitor loads public catalog without Authorization header or mi
     assert.equal(state.source, 'live');
     assert.equal(state.error, null);
     assert.equal(state.products.length, 1);
-    assert.equal(state.products[0].title, 'LoveFlix');
+    assert.equal(state.products[0].slug, 'for-my-princess');
+    assert.equal(state.products[0].title, 'For My Princess');
+    assert.equal(state.products.some((p) => p.slug === 'loveflix'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -177,7 +208,8 @@ test('signed-in visitor can still load the public catalog', async () => {
     assert.equal(tokenCalls.length, 0);
     assert.equal(state.source, 'live');
     assert.equal(state.error, null);
-    assert.equal(state.products[0].slug, 'loveflix');
+    assert.equal(state.products[0].slug, 'for-my-princess');
+    assert.equal(state.products.some((p) => p.slug === 'loveflix'), false);
   } finally {
     globalThis.fetch = originalFetch;
   }

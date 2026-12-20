@@ -352,7 +352,7 @@ export const MohitNavbar: React.FC = () => {
                 autoFocus
                 type="text"
                 aria-label="Search templates"
-                placeholder="Search birthdays, LOVEFLIX, proposals, Diwali…"
+                placeholder="Search birthdays, proposals, Diwali, bestie…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', outline: 'none', fontSize: 14 }}

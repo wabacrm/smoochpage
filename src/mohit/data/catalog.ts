@@ -1103,6 +1103,14 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
   },
 ];
 
+// Retired from new discovery. Historical cards and orders continue to resolve by slug.
+export const PUBLIC_RETIRED_TEMPLATE_KEYS = new Set(['loveflix']);
+
+export function isRetiredPublicTemplate(slug?: string): boolean {
+  if (!slug) return false;
+  return PUBLIC_RETIRED_TEMPLATE_KEYS.has(slug.trim().toLowerCase());
+}
+
 export type CatalogSource = 'live' | 'fallback';
 
 export interface ServerTemplateDto {
@@ -1206,10 +1214,11 @@ function normalizeServerTemplate(dto: ServerTemplateDto): MohitProduct {
 }
 
 // Preserve the server's order for all other items and never reinsert an inactive item.
-function storefrontOrder(products: MohitProduct[]): MohitProduct[] {
-  const index = products.findIndex(p => p.templateKey === 'midnightbday' && !p.comingSoon);
-  if (index <= 0) return products;
-  return [products[index], ...products.slice(0, index), ...products.slice(index + 1)];
+export function storefrontOrder(products: MohitProduct[]): MohitProduct[] {
+  const visible = products.filter(p => !PUBLIC_RETIRED_TEMPLATE_KEYS.has(p.slug));
+  const index = visible.findIndex(p => p.templateKey === 'midnightbday' && !p.comingSoon);
+  if (index <= 0) return visible;
+  return [visible[index], ...visible.slice(0, index), ...visible.slice(index + 1)];
 }
 
 let cachedCatalogProducts: MohitProduct[] = storefrontOrder(MOHIT_PRODUCTS);

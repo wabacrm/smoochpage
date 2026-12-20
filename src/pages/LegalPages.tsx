@@ -177,7 +177,7 @@ export const PricingPage: React.FC = () => {
               </li>
               <li>
                 <Check size={15} />
-                <span>Includes LoveFlix, Sweet Proposal, For My Princess, Memory Book &amp; more</span>
+                <span>Includes 3D Photo Album, Sweet Proposal, For My Princess, Memory Book &amp; more</span>
               </li>
               <li>
                 <Check size={15} />

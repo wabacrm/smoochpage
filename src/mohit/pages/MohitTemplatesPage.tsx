@@ -69,7 +69,7 @@ export const MohitTemplatesPage: React.FC = () => {
           <div className="m-inline-search">
             <input
               type="text"
-              placeholder="Search templates, LOVEFLIX…"
+              placeholder="Search templates, birthdays, proposals…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />

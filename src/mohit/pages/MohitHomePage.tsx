@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronRight, Heart, Search, Sparkles, Star, Users } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { BouquetHomeHero } from '../components/BouquetHomeHero';
+import { FlipbookHomeSection } from '../components/FlipbookHomeSection';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { useCatalog } from '../data/catalog';
@@ -89,6 +90,8 @@ export const MohitHomePage: React.FC = () => {
 
         {/* 2b. 3D Bouquet studio entry */}
         <BouquetHomeHero />
+
+        <FlipbookHomeSection />
 
         {/* 3. Pick a Template */}
         <div className="m-sec-head">

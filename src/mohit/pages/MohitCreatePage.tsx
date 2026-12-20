@@ -42,7 +42,8 @@ import {
 } from '../../utils/codec';
 import { extractPaletteFromImage } from '../../utils/palette';
 import { refreshUserEntitlements, useEntitlements } from '../../utils/payment';
-import { getMohitProduct, useCatalog } from '../data/catalog';
+import { getMohitProduct, isRetiredPublicTemplate, useCatalog } from '../data/catalog';
+import { RetiredTemplateNotice } from '../components/RetiredTemplateNotice';
 import '../mohit.css';
 import { requestNotificationsRefresh } from '../../lib/notifications';
 import { templatePath } from '../../routes';
@@ -70,6 +71,9 @@ export const MohitCreatePage: React.FC = () => {
   const [session, setSession] = useState({ owner, revision: 0 });
   if (session.owner !== owner) {
     setSession({ owner, revision: session.revision + (session.owner === null ? 0 : 1) });
+  }
+  if (isRetiredPublicTemplate(slug) && !edit) {
+    return <RetiredTemplateNotice slug={slug} />;
   }
   if (!initialized) return <PageSkeleton variant="create" />;
   if (edit && !user) {

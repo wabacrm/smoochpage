@@ -28,7 +28,8 @@ import { trackEvent } from '../../utils/analytics';
 import { computeSubscriptionDiscountPreview, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
-import { getMohitProduct, useCatalog, type MohitReview } from '../data/catalog';
+import { getMohitProduct, isRetiredPublicTemplate, useCatalog, type MohitReview } from '../data/catalog';
+import { RetiredTemplateNotice } from '../components/RetiredTemplateNotice';
 import '../mohit.css';
 import { ROUTES, templatePath, demoPath, createPath } from '../../routes';
 import { PackageDemo, PackageDetails, PackageHeroMedia, PackageScreens } from '../../templates/packages/PackageProductSections';
@@ -36,6 +37,13 @@ import { TemplateLivePreview } from '../components/TemplateLivePreview';
 
 export const MohitProductPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
+  if (isRetiredPublicTemplate(slug)) {
+    return <RetiredTemplateNotice slug={slug} />;
+  }
+  return <MohitProductPageContent slug={slug} />;
+};
+
+const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
   const navigate = useNavigate();
   const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
   const ready = !catalogLoading || catalogSource !== 'fallback';
