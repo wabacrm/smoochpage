@@ -1,7 +1,7 @@
 import { TemplateIcon } from '../components/TemplateIcon';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronRight, Heart, Search, Sparkles, Star, Users } from 'lucide-react';
+import { ChevronDown, ChevronRight, Star } from 'lucide-react';
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { BouquetHomeHero } from '../components/BouquetHomeHero';
 import { FlipbookHomeSection } from '../components/FlipbookHomeSection';
@@ -43,24 +43,6 @@ export const MohitHomePage: React.FC = () => {
       <div className="mohit-container">
         <MohitNavbar />
         <MidnightHomeHero />
-
-        {/* 1. Intent-led discovery */}
-        <section className="m-discovery-panel" aria-labelledby="discovery-title">
-          <div className="m-hero-eyebrow">MAKE IT PERSONAL</div>
-          <h1 id="discovery-title" className="m-discovery-title">What do you want to make them feel?</h1>
-          <p className="m-discovery-lead">Choose a moment and we’ll show you the right interactive surprise. Personalize and preview it free.</p>
-          <div className="m-discovery-search" role="search">
-            <Search size={17} aria-hidden="true" /><span>Find a birthday, love or friendship surprise</span>
-            <Link to={ROUTES.templates} aria-label="Browse all templates"><ChevronRight size={17} /></Link>
-          </div>
-          <div className="m-discovery-grid">
-            <Link to={templatesCategoryPath('birthday')} className="m-discovery-choice is-pink"><span className="m-discovery-icon">🎂</span><span><strong>Celebrate a birthday</strong><small>Make their day unforgettable</small></span><ChevronRight size={16} /></Link>
-            <Link to={templatesCategoryPath('romance')} className="m-discovery-choice is-lavender"><Heart size={20} /><span><strong>Say I love you</strong><small>Turn memories into a keepsake</small></span><ChevronRight size={16} /></Link>
-            <Link to={templatesCategoryPath('friendship')} className="m-discovery-choice is-blue"><Users size={20} /><span><strong>Make a friend smile</strong><small>Bestie boxes and surprises</small></span><ChevronRight size={16} /></Link>
-            <Link to={templatesCategoryPath('apology')} className="m-discovery-choice is-warm"><Sparkles size={20} /><span><strong>Send a little love</strong><small>Sorry, thank you and just because</small></span><ChevronRight size={16} /></Link>
-          </div>
-          <Link to={ROUTES.templates} className="m-discovery-all">I’m exploring — show me all templates <ChevronRight size={15} /></Link>
-        </section>
 
         {/* 2. Explore Bento */}
         <div className="m-sec-head">
