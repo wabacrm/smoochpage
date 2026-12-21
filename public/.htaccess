@@ -31,6 +31,10 @@ Options -Indexes
   # Dynamic runtime sitemap (MySQL + fallback)
   RewriteRule ^sitemap\.xml$ /seo-sitemap.php [L]
 
+  # Instagram Partner Referral links (/r/{partner} and /r/{partner}/{campaign})
+  RewriteRule ^r/([A-Za-z0-9_-]+)/([A-Za-z0-9_-]+)/?$ /r.php?partner=$1&campaign=$2 [L,QSA]
+  RewriteRule ^r/([A-Za-z0-9_-]+)/?$ /r.php?partner=$1 [L,QSA]
+
   # Serve existing files and directories directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

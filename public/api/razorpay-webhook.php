@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/email_engine.php';
 require_once __DIR__ . '/lib/meta_capi.php';
+require_once __DIR__ . '/lib/referrals.php';
 
 requireHttpMethod(['POST']);
 
@@ -33,6 +34,7 @@ $eventId = $eventIdHeader !== '' ? $eventIdHeader : null;
 $paymentEntity = is_array($event) ? ($event['payload']['payment']['entity'] ?? []) : [];
 $orderEntity = is_array($event) ? ($event['payload']['order']['entity'] ?? []) : [];
 $refundEntity = is_array($event) ? ($event['payload']['refund']['entity'] ?? []) : [];
+$disputeEntity = is_array($event) ? ($event['payload']['dispute']['entity'] ?? []) : [];
 $subscriptionEntity = is_array($event) ? ($event['payload']['subscription']['entity'] ?? []) : [];
 
 $provStart = (isset($subscriptionEntity['current_start']) && is_int($subscriptionEntity['current_start']) && $subscriptionEntity['current_start'] > 0)
@@ -126,6 +128,24 @@ try {
             try {
                 fulfillPaidOrder($pdo, $orderId, $paymentId, null, $paidAmount, $paidCurrency, null, $provStart, $provEnd);
                 $processedStatus = 'processed';
+                // Record verified capture + actual Razorpay fee (Razorpay `fee` already includes GST `tax`).
+                try {
+                    $rzpFee = isset($paymentEntity['fee']) && is_int($paymentEntity['fee']) && $paymentEntity['fee'] >= 0 ? $paymentEntity['fee'] : null;
+                    $rzpTax = isset($paymentEntity['tax']) && is_int($paymentEntity['tax']) && $paymentEntity['tax'] >= 0 ? $paymentEntity['tax'] : null;
+                    $rzpSettlement = isset($paymentEntity['settlement_id']) ? (string)$paymentEntity['settlement_id'] : null;
+                    referralRecordOrderCaptured($pdo, [
+                        'order_source' => 'template',
+                        'order_id' => $orderId,
+                        'payment_id' => $paymentId,
+                        'captured_paise' => $paidAmount ?? 0,
+                        'gateway_fee_paise' => $rzpFee,
+                        'gateway_tax_paise' => $rzpTax,
+                        'fee_source' => $rzpFee !== null ? 'razorpay_webhook' : null,
+                        'settlement_id' => $rzpSettlement,
+                    ]);
+                } catch (Throwable $refErr) {
+                    logApiError('referral_webhook_capture_failed', $refErr, ['order_id' => $orderId]);
+                }
                 $ordStmt = $pdo->prepare('SELECT user_id, user_email, amount_paise, currency, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
                 $ordStmt->execute([$orderId]);
                 if ($ordRow = $ordStmt->fetch()) {
@@ -159,6 +179,11 @@ try {
             $reason = sanitizeStringInput($paymentEntity['error_description'] ?? $paymentEntity['error_reason'] ?? 'payment_failed', 255);
             $pdo->prepare("UPDATE orders SET status = 'failed', failure_reason = ? WHERE order_id = ? AND status = 'created'")
                 ->execute([$reason, $orderId]);
+            try {
+                referralRecordOrderFailed($pdo, 'template', $orderId, 'failed');
+            } catch (Throwable $refErr) {
+                logApiError('referral_webhook_fail_failed', $refErr, ['order_id' => $orderId]);
+            }
             releaseSubscriptionDiscountReservation($pdo, $orderId);
             emailEngineCancelAbandonedCart($pdo, $orderId);
             $ordStmt = $pdo->prepare('SELECT user_id, user_email, amount_paise, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
@@ -190,8 +215,49 @@ try {
                 $refundId !== '' ? $refundId : null,
                 $refundCurrency !== '' ? $refundCurrency : null
             );
+            // Always update partner commission ledger for BOTH partial and full refunds (idempotent).
+            try {
+                $rfFeeCredit = isset($refundEntity['fee_credit']) && is_int($refundEntity['fee_credit']) ? max(0, $refundEntity['fee_credit']) : 0;
+                $refRf = referralRecordRefund($pdo, [
+                    'order_source' => 'template',
+                    'order_id' => (string)($refundRes['order_id'] ?? $orderId),
+                    'payment_id' => $paymentId,
+                    'refund_id' => $refundId,
+                    'refund_amount_paise' => $refundAmount ?? 0,
+                    'fee_credit_paise' => $rfFeeCredit,
+                    'currency' => $refundCurrency !== '' ? $refundCurrency : 'INR',
+                ]);
+                if (!empty($refRf['tracked'])) {
+                    $processedStatus = 'processed';
+                }
+            } catch (Throwable $refErr) {
+                logApiError('referral_webhook_refund_failed', $refErr, ['payment_id' => $paymentId]);
+            }
             if ($refundRes['found']) {
                 $processedStatus = 'processed';
+            }
+        }
+    } elseif (in_array($eventType, ['payment.dispute.created', 'payment.dispute.won', 'payment.dispute.lost'], true)) {
+        $dispId = sanitizeStringInput($disputeEntity['id'] ?? '', 64);
+        $dispPaymentId = sanitizeStringInput($disputeEntity['payment_id'] ?? $paymentId, 64);
+        $dispKind = match ($eventType) {
+            'payment.dispute.won' => 'won',
+            'payment.dispute.lost' => 'lost',
+            default => 'open',
+        };
+        if ($dispId !== '' && $dispPaymentId !== '') {
+            try {
+                $dispRes = referralRecordDisputeEvent($pdo, [
+                    'kind' => $dispKind,
+                    'dispute_id' => $dispId,
+                    'payment_id' => $dispPaymentId,
+                    'amount_paise' => isset($disputeEntity['amount']) ? (int)$disputeEntity['amount'] : 0,
+                ]);
+                if (!empty($dispRes['tracked'])) {
+                    $processedStatus = 'processed';
+                }
+            } catch (Throwable $refErr) {
+                logApiError('referral_webhook_dispute_failed', $refErr, ['dispute_id' => $dispId]);
             }
         }
     }

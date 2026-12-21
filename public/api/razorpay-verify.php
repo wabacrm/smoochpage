@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
 require_once __DIR__ . '/lib/meta_capi.php';
+require_once __DIR__ . '/lib/referrals.php';
 
 requireHttpMethod(['POST']);
 
@@ -46,6 +47,23 @@ try {
 }
 
 $entitlements = getUserEntitlementSummary($pdo, $user['id']);
+
+// Record verified capture in Instagram Partner ledger (fee stays awaiting_reconciliation until webhook/API/admin supplies it).
+try {
+    $ordFeeStmt = $pdo->prepare('SELECT amount_paise FROM orders WHERE order_id = ? LIMIT 1');
+    $ordFeeStmt->execute([$orderId]);
+    $ordAmtPaise = (int)($ordFeeStmt->fetchColumn() ?: 0);
+    referralRecordOrderCaptured($pdo, [
+        'order_source' => 'template',
+        'order_id' => $orderId,
+        'payment_id' => $paymentId,
+        'captured_paise' => $ordAmtPaise,
+        'gateway_fee_paise' => null,
+        'gateway_tax_paise' => null,
+    ]);
+} catch (Throwable $e) {
+    logApiError('referral_verify_capture_failed', $e, ['order_id' => $orderId]);
+}
 
 if (empty($result['already_fulfilled'])) {
     $ordStmt = $pdo->prepare('SELECT amount_paise, currency, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');

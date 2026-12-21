@@ -321,6 +321,20 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
          ORDER BY a.created_at DESC LIMIT 8'
     )->fetchAll();
 
+    // Partner commissions are reported SEPARATELY as an expense so underlying store revenue is never double-counted.
+    $partnerExpense = [
+        'commission_expense_paise' => 0,
+        'commission_pending_paise' => 0,
+        'commission_paid_paise' => 0,
+        'missing_fee_count' => 0,
+    ];
+    try {
+        require_once __DIR__ . '/referrals.php';
+        $partnerExpense = referralGetAdminExpenseSummary($pdo, $startTs);
+    } catch (Throwable $e) {
+        // Keep admin dashboard resilient if referral migration has not run yet
+    }
+
     return [
         'range' => $window['range'],
         'kpis' => [
@@ -344,6 +358,10 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
             'pending_reviews' => $pendingReviews,
             'approved_reviews' => $approvedReviews,
             'pending_reconciliations' => $pendingReconciliations,
+            'partner_commission_expense_inr' => round($partnerExpense['commission_expense_paise'] / 100, 2),
+            'partner_commission_pending_inr' => round($partnerExpense['commission_pending_paise'] / 100, 2),
+            'partner_commission_paid_inr' => round($partnerExpense['commission_paid_paise'] / 100, 2),
+            'partner_missing_fees_count' => $partnerExpense['missing_fee_count'],
         ],
         'charts' => [
             'revenue_series' => array_values($series),

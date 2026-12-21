@@ -65,6 +65,9 @@ function loadAppConfig(): array {
         'meta_pixel_id' => (string)($fileConfig['meta_pixel_id'] ?? getenv('META_PIXEL_ID') ?: ''),
         'meta_capi_token' => (string)($fileConfig['meta_capi_token'] ?? getenv('META_CAPI_TOKEN') ?: ''),
         'meta_capi_test_event_code' => (string)($fileConfig['meta_capi_test_event_code'] ?? getenv('META_CAPI_TEST_EVENT_CODE') ?: ''),
+        // Instagram Partner Referral System. Fail-closed: tracking and real payouts stay off until explicitly enabled.
+        'partner_referrals_enabled' => (bool)($fileConfig['partner_referrals_enabled'] ?? (getenv('PARTNER_REFERRALS_ENABLED') === '1')),
+        'partner_payouts_enabled' => (bool)($fileConfig['partner_payouts_enabled'] ?? (getenv('PARTNER_PAYOUTS_ENABLED') === '1')),
         // Local integration tests only: app_env 'test' may point PDO at a SQLite file. Ignored in every other environment.
         'db_dsn' => (string)($fileConfig['db_dsn'] ?? ''),
         'allowed_origins' => $fileConfig['allowed_origins'] ?? [
