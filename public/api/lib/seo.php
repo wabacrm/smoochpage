@@ -63,7 +63,7 @@ function seoLoadManifest(string $rootDir): array {
         'templates' => [],
         'privatePrefixes' => [
             '/account', '/analytics', '/create', '/auth', '/start',
-            '/notifications', '/admin', '/old', '/bouquet/create',
+            '/notifications', '/admin', '/partner', '/r', '/old', '/bouquet/create',
             '/bouquet/preview', '/bouquet/checkout', '/b',
         ],
         'recipientKeys' => [

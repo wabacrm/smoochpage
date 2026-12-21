@@ -4,6 +4,7 @@ export type AdminSection =
   | 'templates'
   | 'packages'
   | 'bouquets'
+  | 'partners'
   | 'purchases'
   | 'orders'
   | 'payments'
@@ -46,6 +47,10 @@ export interface DashboardKpis {
   pending_reviews: number;
   approved_reviews: number;
   pending_reconciliations: number;
+  partner_commission_expense_inr?: number;
+  partner_commission_pending_inr?: number;
+  partner_commission_paid_inr?: number;
+  partner_missing_fees_count?: number;
 }
 
 export interface RevenueSeriesPoint {

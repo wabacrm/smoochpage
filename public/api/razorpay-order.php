@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib/bootstrap.php';
 require_once __DIR__ . '/lib/auth.php';
 require_once __DIR__ . '/lib/payments.php';
+require_once __DIR__ . '/lib/referrals.php';
 
 requireHttpMethod(['POST']);
 
@@ -96,6 +97,23 @@ try {
 } catch (Throwable $e) {
     logApiError('razorpay_order_persist_failed', $e, ['order_id' => $orderId, 'user_id' => $user['id']]);
     jsonError(500, 'Failed to save payment order cleanly', 'order_persist_failed');
+}
+
+// Capture immutable Instagram Partner attribution snapshot at order creation (never blocks checkout).
+try {
+    referralSnapshotOrderAttribution($pdo, [
+        'order_source' => 'template',
+        'order_id' => $orderId,
+        'user_id' => (string)$user['id'],
+        'order_type' => (string)$pricing['order_type'],
+        'product_slug' => $resolvedSlug,
+        'amount_paise' => $amountPaise,
+        'visitor_token' => referralExtractVisitorCookie($_COOKIE),
+        'cfg' => $cfg,
+        'now' => $now,
+    ]);
+} catch (Throwable $e) {
+    logApiError('referral_order_snapshot_failed', $e, ['order_id' => $orderId]);
 }
 
 jsonSuccess([

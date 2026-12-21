@@ -304,8 +304,17 @@ export async function sendPasswordReset(email: string): Promise<void> {
 }
 
 export async function logout(): Promise<void> {
-  const auth = getFirebaseAuth();
   clearLegacyLocalUser();
+  // Clear opaque first-party referral cookie on logout to avoid cross-account leakage on shared devices
+  try {
+    await fetch('/api/referral-session.php?action=clear_visitor', {
+      method: 'POST',
+      credentials: 'same-origin',
+    });
+  } catch {
+    // Non-blocking: logout must always succeed
+  }
+  const auth = getFirebaseAuth();
   if (auth) {
     await signOut(auth);
   }

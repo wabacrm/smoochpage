@@ -14,7 +14,7 @@ declare(strict_types=1);
  */
 const RESERVED_TEMPLATE_KEYS = [
     'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'analytics', 'notifications',
-    'old', 'mohit', 'admin', 'api', 'assets',
+    'old', 'mohit', 'admin', 'api', 'assets', 'r', 'partner',
     'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
 ];
 

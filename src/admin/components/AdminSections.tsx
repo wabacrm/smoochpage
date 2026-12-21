@@ -70,7 +70,7 @@ export const OverviewSection: React.FC<{
   range: DateRangePreset;
   onRangeChange: (r: DateRangePreset) => void;
   onInspectOrder: (orderId: string) => void;
-  onNavigateSection: (sec: 'orders' | 'reviews' | 'payments' | 'subscriptions') => void;
+  onNavigateSection: (sec: 'orders' | 'reviews' | 'payments' | 'subscriptions' | 'partners') => void;
 }> = ({ data, loading, range, onRangeChange, onInspectOrder, onNavigateSection }) => {
   if (loading && !data) {
     return (
@@ -96,6 +96,18 @@ export const OverviewSection: React.FC<{
           </span>
           <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => onNavigateSection('payments')}>
             Review Payments
+          </button>
+        </div>
+      )}
+      {((kpis.partner_commission_expense_inr ?? 0) > 0 || (kpis.partner_missing_fees_count ?? 0) > 0) && (
+        <div className="adm2-card" style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+          <span>
+            <strong>Partner Commission Expense (separate from store revenue):</strong>{' '}
+            ₹{(kpis.partner_commission_expense_inr ?? 0).toFixed(2)} accrued · ₹{(kpis.partner_commission_pending_inr ?? 0).toFixed(2)} unpaid
+            {(kpis.partner_missing_fees_count ?? 0) > 0 ? ` · ${kpis.partner_missing_fees_count} awaiting Razorpay fee` : ''}
+          </span>
+          <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => onNavigateSection('partners')}>
+            Open Partners
           </button>
         </div>
       )}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/bouquet.php';
 require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/meta_capi.php';
+require_once __DIR__ . '/referrals.php';
 
 /**
  * Verify a Razorpay checkout payment signature (order_id|payment_id).
@@ -270,6 +271,23 @@ function bouquetCreateCheckoutOrder(
         throw $e;
     }
 
+    // Capture immutable Instagram Partner attribution snapshot for Bouquet order (never blocks checkout).
+    try {
+        referralSnapshotOrderAttribution($pdo, [
+            'order_source' => 'bouquet',
+            'order_id' => $orderId,
+            'user_id' => (string)$user['id'],
+            'order_type' => 'bouquet',
+            'product_slug' => '3d-bouquet',
+            'amount_paise' => $finalAmountPaise,
+            'visitor_token' => referralExtractVisitorCookie($_COOKIE),
+            'cfg' => $razorpayCfg,
+            'now' => $now,
+        ]);
+    } catch (Throwable $e) {
+        logApiError('referral_bouquet_snapshot_failed', $e, ['order_id' => $orderId]);
+    }
+
     return [
         'order_id' => $orderId,
         'amount_paise' => $finalAmountPaise,
@@ -371,6 +389,19 @@ function bouquetFulfillPaidOrder(
         )->execute(['paid', $nowTs, $orderId, $paymentId, $slug, $nowTs, $bouquetId]);
 
         $pdo->commit();
+        try {
+            referralRecordOrderCaptured($pdo, [
+                'order_source' => 'bouquet',
+                'order_id' => $orderId,
+                'payment_id' => $paymentId,
+                'captured_paise' => (int)($order['amount_paise'] ?? 0),
+                'gateway_fee_paise' => null,
+                'gateway_tax_paise' => null,
+                'now' => $nowTs,
+            ]);
+        } catch (Throwable $e) {
+            logApiError('referral_bouquet_capture_failed', $e, ['order_id' => $orderId]);
+        }
         metaCapiSendPurchase($pdo, [
             'order_id' => $orderId,
             'value' => ((int)($order['amount_paise'] ?? 0)) / 100,
@@ -420,14 +451,7 @@ function bouquetMarkOrderFailed(PDO $pdo, string $orderId, string $paymentId = '
         )->execute([$nowTs, $order['bouquet_id']]);
 
         $pdo->commit();
-        metaCapiSendPurchase($pdo, [
-            'order_id' => $orderId,
-            'value' => ((int)($order['amount_paise'] ?? 0)) / 100,
-            'currency' => 'INR',
-            'content_name' => '3D Bouquet Studio',
-            'user_id' => (string)($bouquet['user_id'] ?? ''),
-        ]);
-        return ['ok' => true, 'status' => 'marked_failed', 'bouquet_id' => $order['bouquet_id']];
+        return ['ok' => true, 'status' => 'marked_failed', 'order_id' => (string)$order['order_id'], 'bouquet_id' => $order['bouquet_id']];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -460,14 +484,7 @@ function bouquetProcessWebhookRefund(PDO $pdo, string $paymentId, string $refund
         )->execute(['refunded:' . $refundId, $nowTs, $order['bouquet_id']]);
 
         $pdo->commit();
-        metaCapiSendPurchase($pdo, [
-            'order_id' => $orderId,
-            'value' => ((int)($order['amount_paise'] ?? 0)) / 100,
-            'currency' => 'INR',
-            'content_name' => '3D Bouquet Studio',
-            'user_id' => (string)($bouquet['user_id'] ?? ''),
-        ]);
-        return ['ok' => true, 'status' => 'refunded', 'bouquet_id' => $order['bouquet_id']];
+        return ['ok' => true, 'status' => 'refunded', 'order_id' => (string)$order['order_id'], 'bouquet_id' => $order['bouquet_id']];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -553,6 +570,26 @@ function bouquetProcessWebhookEvent(
         if ($orderId !== '' && $paymentId !== '' && $currency === 'INR') {
             $res = bouquetFulfillPaidOrder($pdo, $orderId, $paymentId, null, $amountPaise, $nowTs);
             $processedStatus = $res['ok'] ? 'processed' : (string)($res['status'] ?? 'error');
+            if ($res['ok']) {
+                try {
+                    $rzpFee = isset($payEntity['fee']) && is_int($payEntity['fee']) && $payEntity['fee'] >= 0 ? $payEntity['fee'] : null;
+                    $rzpTax = isset($payEntity['tax']) && is_int($payEntity['tax']) && $payEntity['tax'] >= 0 ? $payEntity['tax'] : null;
+                    $rzpSettlement = isset($payEntity['settlement_id']) ? (string)$payEntity['settlement_id'] : null;
+                    referralRecordOrderCaptured($pdo, [
+                        'order_source' => 'bouquet',
+                        'order_id' => $orderId,
+                        'payment_id' => $paymentId,
+                        'captured_paise' => $amountPaise ?? 0,
+                        'gateway_fee_paise' => $rzpFee,
+                        'gateway_tax_paise' => $rzpTax,
+                        'fee_source' => $rzpFee !== null ? 'razorpay_webhook' : null,
+                        'settlement_id' => $rzpSettlement,
+                        'now' => $nowTs,
+                    ]);
+                } catch (Throwable $e) {
+                    logApiError('referral_bouquet_wh_capture_failed', $e, ['order_id' => $orderId]);
+                }
+            }
         } else {
             $processedStatus = 'missing_ids';
         }
@@ -561,11 +598,63 @@ function bouquetProcessWebhookEvent(
         if ($orderId !== '') {
             $res = bouquetMarkOrderFailed($pdo, $orderId, $paymentId, $reason, $nowTs);
             $processedStatus = $res['ok'] ? 'processed' : (string)($res['status'] ?? 'ignored');
+            try {
+                referralRecordOrderFailed($pdo, 'bouquet', $orderId, 'failed', $nowTs);
+            } catch (Throwable $e) {
+                logApiError('referral_bouquet_wh_fail_failed', $e, ['order_id' => $orderId]);
+            }
         }
     } elseif ($eventType === 'refund.processed') {
         if ($paymentId !== '' && $refundId !== '') {
-            $res = bouquetProcessWebhookRefund($pdo, $paymentId, $refundId, $nowTs);
-            $processedStatus = $res['ok'] ? 'processed' : (string)($res['status'] ?? 'ignored');
+            $refundAmount = isset($refundEntity['amount']) ? (int)$refundEntity['amount'] : 0;
+            $rfFeeCredit = isset($refundEntity['fee_credit']) && is_int($refundEntity['fee_credit']) ? max(0, $refundEntity['fee_credit']) : 0;
+            $rfCurrency = strtoupper((string)($refundEntity['currency'] ?? 'INR'));
+            $boChk = $pdo->prepare('SELECT order_id, amount_paise FROM bouquet_orders WHERE payment_id = ? LIMIT 1');
+            $boChk->execute([$paymentId]);
+            $boRow = $boChk->fetch(PDO::FETCH_ASSOC);
+            $isPartial = $boRow && $refundAmount > 0 && $refundAmount < (int)$boRow['amount_paise'];
+            if (!$isPartial) {
+                $res = bouquetProcessWebhookRefund($pdo, $paymentId, $refundId, $nowTs);
+                $processedStatus = $res['ok'] ? 'processed' : (string)($res['status'] ?? 'ignored');
+            } else {
+                $processedStatus = 'processed';
+            }
+            try {
+                referralRecordRefund($pdo, [
+                    'order_source' => 'bouquet',
+                    'order_id' => $boRow ? (string)$boRow['order_id'] : $orderId,
+                    'payment_id' => $paymentId,
+                    'refund_id' => $refundId,
+                    'refund_amount_paise' => $refundAmount,
+                    'fee_credit_paise' => $rfFeeCredit,
+                    'currency' => $rfCurrency,
+                    'now' => $nowTs,
+                ]);
+            } catch (Throwable $e) {
+                logApiError('referral_bouquet_wh_refund_failed', $e, ['payment_id' => $paymentId]);
+            }
+        }
+    } elseif (in_array($eventType, ['payment.dispute.created', 'payment.dispute.won', 'payment.dispute.lost'], true)) {
+        $disputeEntity = $payload['payload']['dispute']['entity'] ?? [];
+        $dispId = (string)($disputeEntity['id'] ?? '');
+        $dispPaymentId = (string)($disputeEntity['payment_id'] ?? $paymentId);
+        if ($dispId !== '' && $dispPaymentId !== '') {
+            try {
+                $dispRes = referralRecordDisputeEvent($pdo, [
+                    'kind' => match ($eventType) {
+                        'payment.dispute.won' => 'won',
+                        'payment.dispute.lost' => 'lost',
+                        default => 'open',
+                    },
+                    'dispute_id' => $dispId,
+                    'payment_id' => $dispPaymentId,
+                    'amount_paise' => isset($disputeEntity['amount']) ? (int)$disputeEntity['amount'] : 0,
+                    'now' => $nowTs,
+                ]);
+                $processedStatus = !empty($dispRes['tracked']) ? 'processed' : 'ignored';
+            } catch (Throwable $e) {
+                logApiError('referral_bouquet_wh_dispute_failed', $e, ['dispute_id' => $dispId]);
+            }
         }
     }
 

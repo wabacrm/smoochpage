@@ -10,6 +10,8 @@ Disallow: /auth
 Disallow: /start
 Disallow: /notifications
 Disallow: /admin
+Disallow: /partner
+Disallow: /r
 Disallow: /old
 Disallow: /bouquet/create
 Disallow: /bouquet/preview

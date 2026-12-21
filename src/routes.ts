@@ -15,6 +15,7 @@ export const ROUTES = {
   auth: '/auth',
   start: '/start',
   account: '/account',
+  partner: '/partner',
   notifications: '/notifications',
   classic: '/old/',
   admin: '/admin',
@@ -59,7 +60,7 @@ export const authPath = (opts: { next?: string; back?: string; mode?: 'auth' | '
  * Keep in sync with RESERVED_TEMPLATE_KEYS in public/api/lib/catalog.php.
  */
 export const RESERVED_ROOT_SEGMENTS: readonly string[] = [
-  'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'analytics', 'notifications',
+  'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'partner', 'r', 'analytics', 'notifications',
   'old', 'mohit', 'admin', 'api', 'assets',
   'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
 ];

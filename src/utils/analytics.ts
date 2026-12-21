@@ -21,6 +21,8 @@ const PRIVATE_ROUTE_PREFIXES = [
   '/diwali',
   '/dinner',
   '/admin',
+  '/partner',
+  '/r',
   '/account',
   '/analytics',
   '/create',
