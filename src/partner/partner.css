@@ -76,6 +76,9 @@
   align-items: center;
   gap: 10px;
 }
+.prt-edit-form { display: grid; gap: 12px; padding: 16px; border: 1px solid #F3D5DF; border-radius: 14px; background: #FFF7F9; }
+.prt-edit-form label { display: grid; gap: 5px; font-size: 12px; font-weight: 600; }
+.prt-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .prt-link-pill {
   flex: 1 1 220px;

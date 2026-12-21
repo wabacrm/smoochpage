@@ -211,6 +211,9 @@ export const PartnerDashboardPage: React.FC = () => {
   const [formBusy, setFormBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [lastCreatedUrl, setLastCreatedUrl] = useState<string | null>(null);
+  const [editing, setEditing] = useState<PartnerCampaign | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editDest, setEditDest] = useState('/');
 
   const loadDashboard = useCallback(async () => {
     if (!user) return;
@@ -357,6 +360,25 @@ export const PartnerDashboardPage: React.FC = () => {
       await loadDashboard();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Could not update link status.');
+    }
+  };
+
+  const handleEditCampaign = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editing) return;
+    setFormBusy(true);
+    setFormError(null);
+    try {
+      await apiRequest('/api/partner.php?action=update_campaign', {
+        method: 'POST',
+        body: { id: editing.id, name: editName.trim(), destination_path: editDest },
+      });
+      setEditing(null);
+      await loadDashboard();
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not update link.');
+    } finally {
+      setFormBusy(false);
     }
   };
 
@@ -573,6 +595,7 @@ export const PartnerDashboardPage: React.FC = () => {
               </div>
               <div className="prt-bio-row">
                 <div className="prt-link-pill" title={data.partner.bio_url}>{data.partner.bio_url}</div>
+                <span className="prt-badge prt-badge-ok">Opens homepage</span>
                 <button
                   type="button"
                   className="prt-btn prt-btn-primary"
@@ -609,6 +632,14 @@ export const PartnerDashboardPage: React.FC = () => {
                 ))}
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <select className="prt-select" aria-label="Report period" onChange={(e) => {
+                  const days = Number(e.target.value);
+                  if (days === 0) return;
+                  const end = new Date();
+                  setDates({ from: new Date(end.getTime() - days * 86400000).toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) });
+                }} defaultValue="0" style={{ height: 36 }}>
+                  <option value="0">Custom dates</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option>
+                </select>
                 <input
                   type="date"
                   className="prt-input"
@@ -773,6 +804,17 @@ export const PartnerDashboardPage: React.FC = () => {
                   </form>
                 )}
 
+                {editing && (
+                  <form className="prt-edit-form" onSubmit={(e) => void handleEditCampaign(e)}>
+                    <strong>Edit {editing.name}</strong>
+                    <label>Campaign name<input className="prt-input" value={editName} onChange={(e) => setEditName(e.target.value)} required minLength={2} /></label>
+                    <label>Where visitors land<select className="prt-select" value={editDest} onChange={(e) => setEditDest(e.target.value)}>
+                      {destinations.map((destination) => <option key={destination.path} value={destination.path}>{destination.label}</option>)}
+                    </select></label>
+                    <div className="prt-edit-actions"><button className="prt-btn prt-btn-primary" disabled={formBusy}>Save changes</button><button type="button" className="prt-btn prt-btn-outline" onClick={() => setEditing(null)}>Cancel</button></div>
+                  </form>
+                )}
+
                 {data.campaigns.length === 0 ? (
                   <p style={{ color: '#7C606A', fontSize: 13 }}>No campaigns yet. Create your first reel link above.</p>
                 ) : (
@@ -821,6 +863,10 @@ export const PartnerDashboardPage: React.FC = () => {
                                   {copiedKey === c.id ? <Check size={12} /> : <Copy size={12} />}
                                   <span>{copiedKey === c.id ? 'Copied' : 'Copy'}</span>
                                 </button>
+                                <a className="prt-btn prt-btn-outline prt-btn-sm" href={c.url} target="_blank" rel="noopener noreferrer" aria-label={`Open ${c.name} link`}><ExternalLink size={12} /></a>
+                                {!c.is_bio_link && c.status !== 'archived' && (
+                                  <button type="button" className="prt-btn prt-btn-outline prt-btn-sm" onClick={() => { setEditing(c); setEditName(c.name); setEditDest(c.destination_path); }} aria-label={`Edit ${c.name}`}>Edit</button>
+                                )}
                                 {c.status === 'active' && (
                                   <button type="button" className="prt-btn prt-btn-outline prt-btn-sm" onClick={() => void handleUpdateCampaignStatus(c, 'paused')} title="Pause new attribution">
                                     <PauseCircle size={12} />

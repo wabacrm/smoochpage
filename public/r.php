@@ -34,7 +34,7 @@ foreach (['HTTP_PURPOSE', 'HTTP_SEC_PURPOSE', 'HTTP_X_PURPOSE', 'HTTP_X_MOZ'] as
 }
 
 $incomingToken = referralExtractVisitorCookie($_COOKIE);
-$destination = '/templates';
+$destination = '/';
 
 try {
     $cfg = loadAppConfig();
@@ -67,7 +67,7 @@ try {
             'cookies_allowed' => true,
             'cfg' => $cfg,
         ]);
-        $destination = (string)($res['destination'] ?? '/templates');
+        $destination = (string)($res['destination'] ?? '/');
         if (!empty($res['set_cookie_token']) && is_string($res['set_cookie_token'])) {
             referralSetVisitorCookie($res['set_cookie_token'], (int)($res['cookie_expires_at'] ?? (time() + REFERRAL_DEFAULT_WINDOW_SECONDS)));
         }
@@ -77,12 +77,12 @@ try {
     if (function_exists('logApiError')) {
         logApiError('referral_redirect_error', $e);
     }
-    $destination = '/templates';
+    $destination = '/';
 }
 
 // Final defense-in-depth open-redirect guard
 if ($destination === '' || $destination[0] !== '/' || str_starts_with($destination, '//') || str_starts_with($destination, '/r/') || str_contains($destination, '\\')) {
-    $destination = '/templates';
+    $destination = '/';
 }
 
 http_response_code(302);

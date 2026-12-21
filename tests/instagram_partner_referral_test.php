@@ -348,7 +348,10 @@ assertTrue(!str_contains($csvA, 'alice@example.com'), 'CSV contains no customer 
 // 11. Partner tracking fail-closed flag preserves balances
 $flagOff = referralHandleRedirectClick($pdo, ['partner_slug' => 'ishqstories', 'user_agent' => $uaBrowser, 'cfg' => ['partner_referrals_enabled' => false], 'now' => $T0]);
 assertSame('ineligible_flag_off', $flagOff['outcome'], 'Flag off stops new attribution');
-assertSame('/templates/midnight-birthday-bash', $flagOff['destination'], 'Flag off still redirects cleanly');
+assertSame('/', $flagOff['destination'], 'Permanent partner link opens homepage even when tracking is paused');
+assertSame('/', referralHandleRedirectClick($pdo, ['partner_slug' => 'ishqstories', 'user_agent' => $uaBrowser, 'cfg' => ['partner_referrals_enabled' => true], 'now' => $T0 + 40 * 86400])['destination'], 'Active permanent partner link opens homepage');
+assertSame('/', referralValidateDestinationPath($pdo, '/'), 'Homepage is an approved campaign destination');
+assertThrowsCode(fn() => referralUpdateCampaign($pdo, $partnerA, (string)$partnerA['bio_campaign_id'], ['destination_path' => '/templates']), 'bio_destination_fixed', 'Bio destination cannot be changed to a product or collection');
 
 echo "instagram_partner_referral_test: {$passed} passed, {$failed} failed\n";
 exit($failed > 0 ? 1 : 0);

@@ -290,6 +290,7 @@ function referralNormalizeHandle(string $raw): string {
  */
 function referralListApprovedDestinations(PDO $pdo): array {
     $items = [
+        ['path' => '/', 'label' => 'SmoochPage Homepage', 'group' => 'Home', 'kind' => 'home'],
         ['path' => '/templates', 'label' => 'All Templates Collection', 'group' => 'Collections', 'kind' => 'collection'],
         ['path' => '/bouquet', 'label' => '3D Bouquet Studio', 'group' => 'Experiences', 'kind' => 'bouquet'],
     ];
@@ -895,7 +896,7 @@ function referralPublicPartnerDto(array $row): array {
         'policy_version' => (int)$row['policy_version'],
         'payout_method' => (string)$row['payout_method'],
         'payout_label_masked' => (string)($row['payout_label_masked'] ?? ''),
-        'default_destination' => (string)($row['default_destination'] ?? '/templates'),
+        'default_destination' => '/',
         'bio_campaign_id' => $row['bio_campaign_id'],
         'version' => (int)$row['version'],
         'notes' => (string)($row['notes'] ?? ''),
@@ -917,7 +918,7 @@ function referralCreatePartner(PDO $pdo, string $adminUserId, array $input, ?int
         throw new ReferralException('Invalid partner email address.', 400, 'invalid_email');
     }
     $userId = trim((string)($input['user_id'] ?? ''));
-    $defaultDest = referralValidateDestinationPath($pdo, (string)($input['default_destination'] ?? '/templates'));
+    $defaultDest = referralValidateDestinationPath($pdo, (string)($input['default_destination'] ?? '/'));
     $policy = referralGetPolicy($pdo);
     // Keep invited partners in 'invited' status until they explicitly click their email link & accept!
     $status = ($inviteEmail !== '' && empty($input['skip_invite'])) ? 'invited' : ($userId !== '' ? 'active' : 'invited');
@@ -1182,6 +1183,9 @@ function referralUpdateCampaign(PDO $pdo, array $partner, string $campaignId, ar
     $destination = isset($input['destination_path'])
         ? referralValidateDestinationPath($pdo, (string)$input['destination_path'])
         : (string)$row['destination_path'];
+    if ((int)$row['is_bio_link'] === 1 && isset($input['destination_path']) && $destination !== '/') {
+        throw new ReferralException('The permanent bio link opens the homepage.', 400, 'bio_destination_fixed');
+    }
     $status = (string)$row['status'];
     $archivedAt = $row['archived_at'];
     if (isset($input['status'])) {
@@ -1245,7 +1249,7 @@ function referralHandleRedirectClick(PDO $pdo, array $ctx): array {
         : null;
     $cfg = is_array($ctx['cfg'] ?? null) ? $ctx['cfg'] : loadAppConfig();
 
-    $fallbackDest = '/templates';
+    $fallbackDest = '/';
     if (!referralTablesExist($pdo) || $partnerSlug === '' || preg_match('/^[a-z0-9-]+$/', $partnerSlug) !== 1) {
         return ['ok' => false, 'found' => false, 'destination' => $fallbackDest, 'set_cookie_token' => null, 'outcome' => 'not_found'];
     }
@@ -1259,7 +1263,8 @@ function referralHandleRedirectClick(PDO $pdo, array $ctx): array {
 
     $partnerId = (string)$partner['id'];
     $partnerStatus = (string)$partner['status'];
-    $defaultDest = (string)($partner['default_destination'] ?: $fallbackDest);
+    // The permanent bio link always opens the homepage, including links created before this change.
+    $defaultDest = $campaignSlug === '' ? '/' : (string)($partner['default_destination'] ?: $fallbackDest);
 
     $campaign = null;
     if ($campaignSlug === '') {
@@ -1279,10 +1284,10 @@ function referralHandleRedirectClick(PDO $pdo, array $ctx): array {
 
     $campaignId = (string)$campaign['id'];
     $campaignStatus = (string)$campaign['status'];
-    $destination = (string)($campaign['destination_path'] ?: $defaultDest);
+    $destination = $campaignSlug === '' ? '/' : (string)($campaign['destination_path'] ?: $defaultDest);
     // Double-check destination safety even on read
     if ($destination === '' || $destination[0] !== '/' || str_starts_with($destination, '//') || str_starts_with($destination, '/r/')) {
-        $destination = '/templates';
+        $destination = '/';
     }
 
     $isBot = referralIsBotOrPreviewRequest($method, $userAgent, $headers);
@@ -3511,7 +3516,7 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
             'is_bio_link' => (bool)$c['is_bio_link'],
             'name' => (string)$c['name'],
             'channel' => (string)$c['channel'],
-            'destination_path' => (string)$c['destination_path'],
+            'destination_path' => (int)$c['is_bio_link'] === 1 ? '/' : (string)$c['destination_path'],
             'status' => (string)$c['status'],
             'created_at' => (int)$c['created_at'],
             'archived_at' => $c['archived_at'] !== null ? (int)$c['archived_at'] : null,
