@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, Heart, Search, Sparkles, Star, Users } from 
 import { PageSkeleton } from '../../components/PageSkeleton';
 import { BouquetHomeHero } from '../components/BouquetHomeHero';
 import { FlipbookHomeSection } from '../components/FlipbookHomeSection';
+import { MidnightHomeHero } from '../components/MidnightHomeHero';
 import { MohitFooter } from '../components/MohitFooter';
 import { MohitNavbar } from '../components/MohitNavbar';
 import { useCatalog } from '../data/catalog';
@@ -41,6 +42,7 @@ export const MohitHomePage: React.FC = () => {
     <div className="mohit-root m-fade-in">
       <div className="mohit-container">
         <MohitNavbar />
+        <MidnightHomeHero />
 
         {/* 1. Intent-led discovery */}
         <section className="m-discovery-panel" aria-labelledby="discovery-title">
@@ -111,7 +113,7 @@ export const MohitHomePage: React.FC = () => {
         )}
 
         <div className="m-tpl-grid">
-          {products.map((p) => (
+          {products.slice(0, 8).map((p) => (
             <Link key={p.slug} to={templatePath(p.slug)} className="m-card">
               <div
                 className={`m-card-thumb ${p.isDarkSpecial ? 'dark-special' : ''}`}
@@ -137,6 +139,7 @@ export const MohitHomePage: React.FC = () => {
             </Link>
           ))}
         </div>
+        {products.length > 8 && <Link to={ROUTES.templates} className="m-home-all-templates">See all {products.length} templates <ChevronRight size={17} /></Link>}
 
         {/* 4. FAQ */}
         <div className="m-sec-head">
