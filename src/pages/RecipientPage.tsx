@@ -462,7 +462,6 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
               theme: dsb.theme,
               originCity: dsb.originCity,
               headline: dsb.headline,
-              photos: dsb.photos,
               songs: dsb.songs,
               chats: dsb.chats,
               dedicationNote: dsb.dedicationNote,
