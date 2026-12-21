@@ -58,6 +58,10 @@ jobs:
           META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
           META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
           META_CAPI_TEST_EVENT_CODE: ${{ secrets.META_CAPI_TEST_EVENT_CODE }}
+          PARTNER_REFERRALS_ENABLED: ${{ vars.PARTNER_REFERRALS_ENABLED }}
+          PARTNER_PAYOUTS_ENABLED: ${{ vars.PARTNER_PAYOUTS_ENABLED }}
+          PARTNER_PAYOUT_ANCHOR_IST: ${{ vars.PARTNER_PAYOUT_ANCHOR_IST }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           php -r '
             $cfg = [
@@ -81,6 +85,10 @@ jobs:
               "meta_pixel_id" => getenv("META_PIXEL_ID") ?: "",
               "meta_capi_token" => getenv("META_CAPI_TOKEN") ?: "",
               "meta_capi_test_event_code" => getenv("META_CAPI_TEST_EVENT_CODE") ?: "",
+              "partner_referrals_enabled" => getenv("PARTNER_REFERRALS_ENABLED") === "true" || getenv("PARTNER_REFERRALS_ENABLED") === "1",
+              "partner_payouts_enabled" => getenv("PARTNER_PAYOUTS_ENABLED") === "true" || getenv("PARTNER_PAYOUTS_ENABLED") === "1",
+              "partner_payout_anchor_ist" => getenv("PARTNER_PAYOUT_ANCHOR_IST") ?: "2026-12-22 09:00:00",
+              "cron_secret" => getenv("CRON_SECRET") ?: "",
             ];
             file_put_contents("dist/api/config.php", "<?php\ndeclare(strict_types=1);\nreturn " . var_export($cfg, true) . ";\n");
           '
@@ -97,8 +105,10 @@ jobs:
           for pair in \
             "dist/api/storage/.htaccess:api/storage/.htaccess" \
             "dist/api/migrations/bouquet-studio-migration.sql:api/migrations/bouquet-studio-migration.sql" \
+            "dist/api/migrations/instagram-partner-referral-migration.sql:api/migrations/instagram-partner-referral-migration.sql" \
             "dist/api/config.php:api/config.php" \
-            "dist/api/bouquet-migrate.php:api/bouquet-migrate.php"; do
+            "dist/api/bouquet-migrate.php:api/bouquet-migrate.php" \
+            "dist/api/referral-migrate.php:api/referral-migrate.php"; do
             SRC="${pair%%:*}"
             DST="${pair#*:}"
             curl --ftp-create-dirs --silent --show-error --fail \
@@ -112,6 +122,10 @@ jobs:
           META_PIXEL_ID: ${{ secrets.META_PIXEL_ID }}
           META_CAPI_TOKEN: ${{ secrets.META_CAPI_TOKEN }}
           META_CAPI_TEST_EVENT_CODE: ${{ secrets.META_CAPI_TEST_EVENT_CODE }}
+          PARTNER_REFERRALS_ENABLED: ${{ vars.PARTNER_REFERRALS_ENABLED }}
+          PARTNER_PAYOUTS_ENABLED: ${{ vars.PARTNER_PAYOUTS_ENABLED }}
+          PARTNER_PAYOUT_ANCHOR_IST: ${{ vars.PARTNER_PAYOUT_ANCHOR_IST }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           TS=$(date +%s)
           BODY="{}"
@@ -126,6 +140,27 @@ jobs:
           echo "Migration HTTP ${HTTP_CODE}: ${JSON_BODY}"
           if [ "$HTTP_CODE" != "200" ]; then
             echo "Migration failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
+          echo "$JSON_BODY" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (empty($d["ok"])) { exit(1); }'
+
+      - name: Run automated production DB backup & Instagram Partner Referral migration
+        env:
+          TEMPLATE_SIGNING_SECRET: ${{ secrets.TEMPLATE_SIGNING_SECRET }}
+        run: |
+          TS=$(date +%s)
+          BODY="{}"
+          SIG=$(TS="$TS" BODY="$BODY" php -r 'echo hash_hmac("sha256", getenv("TS") . ":" . getenv("BODY"), getenv("TEMPLATE_SIGNING_SECRET"));')
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://smoochpage.store/api/referral-migrate.php" \
+            -H "Content-Type: application/json" \
+            -H "X-Deploy-Timestamp: ${TS}" \
+            -H "X-Deploy-Signature: ${SIG}" \
+            -d "$BODY")
+          HTTP_CODE=$(echo "$RESP" | tail -n1)
+          JSON_BODY=$(echo "$RESP" | sed '$d')
+          echo "Referral Migration HTTP ${HTTP_CODE}: ${JSON_BODY}"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Referral migration failed with HTTP ${HTTP_CODE}"
             exit 1
           fi
           echo "$JSON_BODY" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (empty($d["ok"])) { exit(1); }'
@@ -186,3 +221,22 @@ jobs:
           MIG_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/api/migrations/bouquet-studio-migration.sql")
           echo "GET /api/migrations/bouquet-studio-migration.sql -> ${MIG_CODE}"
           test "$MIG_CODE" = "403"
+          REF_MIG_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/api/migrations/instagram-partner-referral-migration.sql")
+          echo "GET /api/migrations/instagram-partner-referral-migration.sql -> ${REF_MIG_CODE}"
+          test "$REF_MIG_CODE" = "403"
+          REF_R_HDR=$(curl -s -D - -o /dev/null "https://smoochpage.store/r/nonexistent-smoke-check")
+          echo "$REF_R_HDR" | grep -iE "^HTTP/|^Location:|^Cache-Control:"
+          echo "$REF_R_HDR" | grep -qE "HTTP/[0-9.]+ 302"
+          echo "$REF_R_HDR" | grep -iq "no-store"
+          PRT_PAGE_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/partner")
+          echo "GET /partner -> ${PRT_PAGE_CODE}"
+          test "$PRT_PAGE_CODE" = "200"
+          PRT_API_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/api/partner.php?action=dashboard")
+          echo "GET /api/partner.php (anon) -> ${PRT_API_CODE}"
+          test "$PRT_API_CODE" = "401"
+          RADM_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/api/referral-admin.php?action=overview")
+          echo "GET /api/referral-admin.php (anon) -> ${RADM_CODE}"
+          test "$RADM_CODE" = "401"
+          RCRON_CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store/api/referral-cron.php")
+          echo "GET /api/referral-cron.php (anon) -> ${RCRON_CODE}"
+          test "$RCRON_CODE" = "403"

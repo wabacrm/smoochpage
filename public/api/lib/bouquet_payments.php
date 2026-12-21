@@ -451,14 +451,7 @@ function bouquetMarkOrderFailed(PDO $pdo, string $orderId, string $paymentId = '
         )->execute([$nowTs, $order['bouquet_id']]);
 
         $pdo->commit();
-        metaCapiSendPurchase($pdo, [
-            'order_id' => $orderId,
-            'value' => ((int)($order['amount_paise'] ?? 0)) / 100,
-            'currency' => 'INR',
-            'content_name' => '3D Bouquet Studio',
-            'user_id' => (string)($bouquet['user_id'] ?? ''),
-        ]);
-        return ['ok' => true, 'status' => 'marked_failed', 'bouquet_id' => $order['bouquet_id']];
+        return ['ok' => true, 'status' => 'marked_failed', 'order_id' => (string)$order['order_id'], 'bouquet_id' => $order['bouquet_id']];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -491,14 +484,7 @@ function bouquetProcessWebhookRefund(PDO $pdo, string $paymentId, string $refund
         )->execute(['refunded:' . $refundId, $nowTs, $order['bouquet_id']]);
 
         $pdo->commit();
-        metaCapiSendPurchase($pdo, [
-            'order_id' => $orderId,
-            'value' => ((int)($order['amount_paise'] ?? 0)) / 100,
-            'currency' => 'INR',
-            'content_name' => '3D Bouquet Studio',
-            'user_id' => (string)($bouquet['user_id'] ?? ''),
-        ]);
-        return ['ok' => true, 'status' => 'refunded', 'bouquet_id' => $order['bouquet_id']];
+        return ['ok' => true, 'status' => 'refunded', 'order_id' => (string)$order['order_id'], 'bouquet_id' => $order['bouquet_id']];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

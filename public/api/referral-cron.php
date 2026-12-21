@@ -61,7 +61,27 @@ if ($keyId !== '' && $keySecret !== '') {
     };
 }
 
-$result = referralRunMaintenanceJob($pdo, 'referral_reconcile', 120, time(), $feeFetcher);
+$reconFetcher = null;
+if ($keyId !== '' && $keySecret !== '') {
+    $reconFetcher = static function (int $ts) use ($cfg): array {
+        $items = [];
+        $tz = new DateTimeZone('Asia/Kolkata');
+        $today = (new DateTimeImmutable('@' . $ts))->setTimezone($tz);
+        // Fetch yesterday and today (IST) from official Razorpay Settlements Recon API
+        foreach ([1, 0] as $daysAgo) {
+            $dt = $today->modify("-{$daysAgo} days");
+            $res = referralFetchRazorpaySettlementRecon($cfg, (int)$dt->format('Y'), (int)$dt->format('n'), (int)$dt->format('j'));
+            if (!empty($res['ok']) && !empty($res['items'])) {
+                foreach ($res['items'] as $it) {
+                    $items[] = $it;
+                }
+            }
+        }
+        return $items;
+    };
+}
+
+$result = referralRunMaintenanceJob($pdo, 'referral_reconcile', 120, time(), $feeFetcher, $reconFetcher, $cfg);
 if ($isCli) {
     echo json_encode($result, JSON_PRETTY_PRINT) . PHP_EOL;
     exit($result['ok'] ? 0 : 1);

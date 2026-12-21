@@ -8,10 +8,13 @@ require_once __DIR__ . '/audit.php';
 const REFERRAL_COOKIE_NAME = 'sp_ref';
 const REFERRAL_DEFAULT_WINDOW_SECONDS = 2592000; // 30 * 86400
 const REFERRAL_DEFAULT_COMMISSION_BPS = 3000;    // 30.00%
-const REFERRAL_DEFAULT_HOLD_DAYS = 14;
-const REFERRAL_DEFAULT_CUTOFF_DAY = 28;
-const REFERRAL_DEFAULT_PAYOUT_DAY = 5;
-const REFERRAL_DEFAULT_MIN_PAYOUT_PAISE = 50000; // ₹500.00
+const REFERRAL_DEFAULT_HOLD_DAYS = 0;            // Zero extra hold after confirmed Razorpay settlement
+const REFERRAL_DEFAULT_INTERVAL_DAYS = 2;        // Continuous every-two-days payout cadence
+const REFERRAL_DEFAULT_ANCHOR_IST = '2026-12-22 09:00:00'; // Anchor in Asia/Kolkata (+05:30)
+const REFERRAL_DEFAULT_CUTOFF_DAY = 0;           // Unused (legacy column kept for compatibility)
+const REFERRAL_DEFAULT_PAYOUT_DAY = 0;           // Unused (legacy column kept for compatibility)
+const REFERRAL_DEFAULT_MIN_PAYOUT_PAISE = 0;     // No minimum payout; every positive balance (>= 1 paisa) qualifies
+const REFERRAL_POLICY_SUMMARY = "You earn 30% after payment gateway fees. Once Razorpay settles a payment, we include your available earnings in our every-two-days payout run. There’s no minimum payout.";
 
 const REFERRAL_RESERVED_SLUGS = [
     'admin', 'api', 'app', 'auth', 'account', 'analytics', 'assets',
@@ -470,6 +473,11 @@ function referralClearVisitorCookie(?bool $secure = null): void {
 
 function referralGetPolicy(PDO $pdo): array {
     $row = $pdo->query('SELECT * FROM referral_policy_config WHERE id = 1 LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+    $cfg = loadAppConfig();
+    $cfgAnchor = trim((string)($cfg['partner_payout_anchor_ist'] ?? REFERRAL_DEFAULT_ANCHOR_IST));
+    if ($cfgAnchor === '') {
+        $cfgAnchor = REFERRAL_DEFAULT_ANCHOR_IST;
+    }
     if (!$row) {
         return [
             'id' => 1,
@@ -477,8 +485,11 @@ function referralGetPolicy(PDO $pdo): array {
             'commission_bps' => REFERRAL_DEFAULT_COMMISSION_BPS,
             'attribution_window_seconds' => REFERRAL_DEFAULT_WINDOW_SECONDS,
             'hold_days' => REFERRAL_DEFAULT_HOLD_DAYS,
-            'payout_cutoff_day' => REFERRAL_DEFAULT_CUTOFF_DAY,
-            'payout_day_of_month' => REFERRAL_DEFAULT_PAYOUT_DAY,
+            'payout_interval_days' => REFERRAL_DEFAULT_INTERVAL_DAYS,
+            'payout_anchor_ist' => $cfgAnchor,
+            'next_payout_due_at' => null,
+            'payout_cutoff_day' => 0,
+            'payout_day_of_month' => 0,
             'min_payout_paise' => REFERRAL_DEFAULT_MIN_PAYOUT_PAISE,
             'payouts_enabled' => false,
             'updated_by' => null,
@@ -491,9 +502,12 @@ function referralGetPolicy(PDO $pdo): array {
         'commission_bps' => (int)$row['commission_bps'],
         'attribution_window_seconds' => (int)$row['attribution_window_seconds'],
         'hold_days' => (int)$row['hold_days'],
-        'payout_cutoff_day' => (int)$row['payout_cutoff_day'],
-        'payout_day_of_month' => (int)$row['payout_day_of_month'],
-        'min_payout_paise' => (int)$row['min_payout_paise'],
+        'payout_interval_days' => max(1, (int)($row['payout_interval_days'] ?? REFERRAL_DEFAULT_INTERVAL_DAYS)),
+        'payout_anchor_ist' => trim((string)($row['payout_anchor_ist'] ?? '')) !== '' ? (string)$row['payout_anchor_ist'] : $cfgAnchor,
+        'next_payout_due_at' => isset($row['next_payout_due_at']) && $row['next_payout_due_at'] !== null ? (int)$row['next_payout_due_at'] : null,
+        'payout_cutoff_day' => (int)($row['payout_cutoff_day'] ?? 0),
+        'payout_day_of_month' => (int)($row['payout_day_of_month'] ?? 0),
+        'min_payout_paise' => max(0, (int)($row['min_payout_paise'] ?? 0)),
         'payouts_enabled' => (bool)$row['payouts_enabled'],
         'updated_by' => $row['updated_by'],
         'updated_at' => (int)$row['updated_at'],
@@ -535,8 +549,8 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
     $commissionBps = isset($input['commission_bps']) ? (int)$input['commission_bps'] : $current['commission_bps'];
     $windowDays = isset($input['attribution_window_days']) ? (int)$input['attribution_window_days'] : intdiv($current['attribution_window_seconds'], 86400);
     $holdDays = isset($input['hold_days']) ? (int)$input['hold_days'] : $current['hold_days'];
-    $cutoffDay = isset($input['payout_cutoff_day']) ? (int)$input['payout_cutoff_day'] : $current['payout_cutoff_day'];
-    $payoutDay = isset($input['payout_day_of_month']) ? (int)$input['payout_day_of_month'] : $current['payout_day_of_month'];
+    $intervalDays = isset($input['payout_interval_days']) ? (int)$input['payout_interval_days'] : $current['payout_interval_days'];
+    $anchorIst = isset($input['payout_anchor_ist']) ? trim((string)$input['payout_anchor_ist']) : $current['payout_anchor_ist'];
     $minPayoutPaise = isset($input['min_payout_paise']) ? (int)$input['min_payout_paise'] : $current['min_payout_paise'];
     $payoutsEnabled = isset($input['payouts_enabled']) ? (bool)$input['payouts_enabled'] : $current['payouts_enabled'];
 
@@ -549,8 +563,12 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
     if ($holdDays < 0 || $holdDays > 90) {
         throw new ReferralException('Hold duration must be 0-90 days.', 400, 'invalid_hold');
     }
-    if ($cutoffDay < 1 || $cutoffDay > 28 || $payoutDay < 1 || $payoutDay > 28) {
-        throw new ReferralException('Cutoff and payout days must be between 1 and 28.', 400, 'invalid_schedule');
+    if ($intervalDays < 1 || $intervalDays > 30) {
+        throw new ReferralException('Payout interval must be 1-30 days.', 400, 'invalid_interval');
+    }
+    $parsedAnchor = referralParseIstAnchor($anchorIst);
+    if ($parsedAnchor === null) {
+        throw new ReferralException('Payout anchor must be a valid Asia/Kolkata timestamp (YYYY-MM-DD HH:MM:SS).', 400, 'invalid_anchor');
     }
     if ($minPayoutPaise < 0 || $minPayoutPaise > 10000000) {
         throw new ReferralException('Invalid minimum payout amount.', 400, 'invalid_min_payout');
@@ -558,13 +576,15 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
 
     $nextVersion = $current['policy_version'] + 1;
     $windowSeconds = $windowDays * 86400;
+    $nextDue = referralComputeNextDueAfterAnchor($anchorIst, $intervalDays, $ts);
 
     $pdo->beginTransaction();
     try {
         $pdo->prepare(
             'UPDATE referral_policy_config
              SET policy_version = ?, commission_bps = ?, attribution_window_seconds = ?,
-                 hold_days = ?, payout_cutoff_day = ?, payout_day_of_month = ?,
+                 hold_days = ?, payout_interval_days = ?, payout_anchor_ist = ?, next_payout_due_at = ?,
+                 payout_cutoff_day = 0, payout_day_of_month = 0,
                  min_payout_paise = ?, payouts_enabled = ?, updated_by = ?, updated_at = ?
              WHERE id = 1'
         )->execute([
@@ -572,8 +592,9 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
             $commissionBps,
             $windowSeconds,
             $holdDays,
-            $cutoffDay,
-            $payoutDay,
+            $intervalDays,
+            $anchorIst,
+            $nextDue,
             $minPayoutPaise,
             $payoutsEnabled ? 1 : 0,
             $adminUserId,
@@ -587,6 +608,9 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
             'reason' => $reason,
             'commission_bps' => $commissionBps,
             'hold_days' => $holdDays,
+            'payout_interval_days' => $intervalDays,
+            'payout_anchor_ist' => $anchorIst,
+            'min_payout_paise' => $minPayoutPaise,
             'payouts_enabled' => $payoutsEnabled,
         ]);
         $pdo->commit();
@@ -599,29 +623,59 @@ function referralUpdatePolicy(PDO $pdo, string $adminUserId, array $input, ?int 
     }
 }
 
-function referralComputeNextPayoutDate(array $policy, ?int $now = null): string {
-    $utc = new DateTimeZone('UTC');
-    $dt = (new DateTimeImmutable('@' . ($now ?? time())))->setTimezone($utc);
-    $cutoffDay = max(1, min(28, (int)($policy['payout_cutoff_day'] ?? 28)));
-    $payoutDay = max(1, min(28, (int)($policy['payout_day_of_month'] ?? 5)));
-
-    $day = (int)$dt->format('j');
-    $year = (int)$dt->format('Y');
-    $month = (int)$dt->format('n');
-
-    // Purchases confirmed up to this month's cutoff pay on next month's payout_day
-    if ($day <= $cutoffDay) {
-        $nextMonth = $month === 12 ? 1 : $month + 1;
-        $nextYear = $month === 12 ? $year + 1 : $year;
-    } else {
-        $nextMonth = $month + 2;
-        $nextYear = $year;
-        while ($nextMonth > 12) {
-            $nextMonth -= 12;
-            $nextYear++;
-        }
+function referralParseIstAnchor(string $anchorIst): ?int {
+    $tz = new DateTimeZone('Asia/Kolkata');
+    $clean = trim($anchorIst);
+    if ($clean === '') {
+        return null;
     }
-    return sprintf('%04d-%02d-%02d', $nextYear, $nextMonth, $payoutDay);
+    $dt = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $clean, $tz);
+    if ($dt === false) {
+        $dt = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $clean, $tz);
+    }
+    if ($dt === false) {
+        return null;
+    }
+    return $dt->getTimestamp();
+}
+
+function referralComputeNextDueAfterAnchor(string $anchorIst, int $intervalDays, int $afterTs): int {
+    $step = max(1, $intervalDays) * 86400;
+    $anchorTs = referralParseIstAnchor($anchorIst) ?? referralParseIstAnchor(REFERRAL_DEFAULT_ANCHOR_IST) ?? $afterTs;
+    if ($anchorTs > $afterTs) {
+        return $anchorTs;
+    }
+    $elapsed = $afterTs - $anchorTs;
+    $steps = intdiv($elapsed, $step) + 1;
+    return $anchorTs + ($steps * $step);
+}
+
+function referralFormatIst(int $unixTs, string $format = 'd M Y, h:i A \I\S\T'): string {
+    $tz = new DateTimeZone('Asia/Kolkata');
+    return (new DateTimeImmutable('@' . $unixTs))->setTimezone($tz)->format($format);
+}
+
+function referralComputeNextPayoutInfo(array $policy, ?int $now = null): array {
+    $ts = $now ?? time();
+    $intervalDays = max(1, (int)($policy['payout_interval_days'] ?? REFERRAL_DEFAULT_INTERVAL_DAYS));
+    $anchorIst = (string)($policy['payout_anchor_ist'] ?? REFERRAL_DEFAULT_ANCHOR_IST);
+    $persistedDue = isset($policy['next_payout_due_at']) && $policy['next_payout_due_at'] !== null ? (int)$policy['next_payout_due_at'] : null;
+    $dueTs = ($persistedDue !== null && $persistedDue > 0)
+        ? $persistedDue
+        : referralComputeNextDueAfterAnchor($anchorIst, $intervalDays, $ts);
+    return [
+        'timestamp' => $dueTs,
+        'date' => referralFormatIst($dueTs, 'Y-m-d'),
+        'label_ist' => referralFormatIst($dueTs),
+        'timezone' => 'Asia/Kolkata',
+        'interval_days' => $intervalDays,
+        'anchor_ist' => $anchorIst,
+        'overdue' => $dueTs <= $ts,
+    ];
+}
+
+function referralComputeNextPayoutDate(array $policy, ?int $now = null): string {
+    return referralComputeNextPayoutInfo($policy, $now)['date'];
 }
 
 /* ------------------------------------------------------------------ */
@@ -1868,18 +1922,22 @@ function referralReconcileOrderFeeInternal(
         $holdUntil = (int)($roa['hold_until'] ?? $now);
         $isDisputed = (string)$roa['dispute_status'] === 'open';
         $isTest = (int)$roa['is_test_order'] === 1;
+        $policy = referralGetPolicy($pdo);
 
-        // Determine initial status of earning / adjustment
+        // Determine initial status of earning / adjustment:
+        // SETTLEMENT IS THE PAYOUT GATE. ZERO extra hold after confirmed settlement & fee!
+        $isSettled = ((string)($roa['settlement_status'] ?? 'unsettled') === 'settled') && !empty($roa['settled_at']);
         if ($isDisputed) {
             $entryStatus = 'held_dispute';
-        } elseif ($holdUntil <= $now) {
+        } elseif ($delta < 0) {
+            // Negative clawback/corrections become immediately available for the next statement deduction
             $entryStatus = 'available';
-        } else {
+        } elseif ($isSettled && ($holdUntil <= $now || (int)($policy['hold_days'] ?? 0) === 0)) {
+            $entryStatus = 'available';
+        } elseif ($isSettled) {
             $entryStatus = 'pending_hold';
-        }
-        // Negative clawback/corrections become immediately available for the next statement deduction
-        if ($delta < 0 && !$isDisputed) {
-            $entryStatus = 'available';
+        } else {
+            $entryStatus = 'awaiting_settlement';
         }
 
         $pdo->prepare(
@@ -1988,6 +2046,7 @@ function referralReconcileOrderFeeInternal(
             'commission_paise' => $targetPaise,
             'delta_paise' => $delta,
             'fee_status' => 'reconciled',
+            'entry_status' => $entryStatus,
         ];
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -1995,6 +2054,378 @@ function referralReconcileOrderFeeInternal(
         }
         throw $e;
     }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Razorpay Settlement Gate & Reconciliation                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Confirms Razorpay settlement for an attributed order using exact payment_id / compound ID.
+ * Once BOTH settlement AND actual gateway fee are confirmed (and no open dispute),
+ * commission becomes `available` IMMEDIATELY with ZERO extra hold period!
+ */
+function referralConfirmOrderSettlement(PDO $pdo, array $params): array {
+    if (!referralTablesExist($pdo)) {
+        return ['ok' => false, 'status' => 'not_initialized'];
+    }
+    $now = isset($params['now']) ? (int)$params['now'] : time();
+    $paymentId = trim((string)($params['payment_id'] ?? ''));
+    $orderSource = trim((string)($params['order_source'] ?? ''));
+    $orderId = trim((string)($params['order_id'] ?? ''));
+    $settlementId = trim((string)($params['settlement_id'] ?? ''));
+    $settlementUtr = isset($params['settlement_utr']) ? trim((string)$params['settlement_utr']) : null;
+    $settledAt = isset($params['settled_at']) ? (int)$params['settled_at'] : 0;
+    $source = trim((string)($params['source'] ?? 'admin_settlement_report'));
+    $adminUserId = isset($params['admin_user_id']) && $params['admin_user_id'] !== '' ? (string)$params['admin_user_id'] : null;
+    $note = mb_substr(trim((string)($params['note'] ?? '')), 0, 255);
+
+    // Optional actual fee data directly from settlement report/API.
+    // On Razorpay's `/v1/settlements/recon/combined`, `credit = amount - fee - tax`.
+    // When `credit_paise` is supplied and valid, total gateway deduction = `amount - credit`.
+    // Never subtract GST twice!
+    $creditPaise = array_key_exists('credit_paise', $params) && is_int($params['credit_paise']) && $params['credit_paise'] >= 0
+        ? $params['credit_paise']
+        : null;
+    $amountPaise = array_key_exists('amount_paise', $params) && is_int($params['amount_paise']) && $params['amount_paise'] >= 0
+        ? $params['amount_paise']
+        : null;
+    $rawFeePaise = array_key_exists('fee_paise', $params) && is_int($params['fee_paise']) && $params['fee_paise'] >= 0
+        ? $params['fee_paise']
+        : null;
+    $rawTaxPaise = array_key_exists('tax_paise', $params) && is_int($params['tax_paise']) && $params['tax_paise'] >= 0
+        ? $params['tax_paise']
+        : null;
+    $feeIncludesTax = array_key_exists('fee_includes_tax', $params) ? (bool)$params['fee_includes_tax'] : true;
+
+    if ($settlementId === '') {
+        throw new ReferralException('Settlement ID or reconciliation reference is required.', 400, 'settlement_id_required');
+    }
+    if ($settledAt <= 0) {
+        throw new ReferralException('Confirmed settlement timestamp is required. Do not infer settlement from order date.', 400, 'settled_at_required');
+    }
+    if ($adminUserId !== null && strlen($note) < 3) {
+        throw new ReferralException('A clear reason/reference note is required for manual settlement confirmation.', 400, 'reason_required');
+    }
+    if ($paymentId === '' && ($orderSource === '' || $orderId === '')) {
+        throw new ReferralException('Exact payment_id (or compound order_source + order_id) is required. Never match by amount alone.', 400, 'identifier_required');
+    }
+
+    $totalFeePaise = null;
+    if ($creditPaise !== null && $amountPaise !== null && $creditPaise <= $amountPaise) {
+        $totalFeePaise = $amountPaise - $creditPaise;
+    } elseif ($rawFeePaise !== null) {
+        $totalFeePaise = $feeIncludesTax ? $rawFeePaise : ($rawFeePaise + ($rawTaxPaise ?? 0));
+    }
+
+    // Resolve attributed order by exact compound ID or exact payment_id
+    if ($orderSource === '' || $orderId === '') {
+        $find = $pdo->prepare('SELECT order_source, order_id FROM referral_order_attributions WHERE payment_id = ? LIMIT 1');
+        $find->execute([$paymentId]);
+        $found = $find->fetch(PDO::FETCH_ASSOC);
+        if (!$found) {
+            try {
+                $pdo->prepare(
+                    "INSERT INTO referral_settlement_events (
+                        id, order_source, order_id, payment_id, settlement_id, settlement_utr, settled_at,
+                        amount_paise, credit_paise, fee_paise, tax_paise, source, match_status, note, created_by, created_at
+                     ) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unmatched', ?, ?, ?)"
+                )->execute([
+                    referralId('rse'), $paymentId, $settlementId, $settlementUtr ?: null, $settledAt,
+                    $amountPaise ?? 0, $creditPaise, $totalFeePaise ?? 0, $rawTaxPaise, $source, $note ?: 'No attributed order matched payment_id', $adminUserId, $now,
+                ]);
+            } catch (Throwable $e) {
+                if (!referralIsDuplicateError($e)) {
+                    throw $e;
+                }
+            }
+            referralEnqueueOpsItem(
+                $pdo,
+                'unmatched_payment',
+                "unmatched_setl:{$paymentId}:{$settlementId}",
+                "Settlement {$settlementId} payment {$paymentId} did not match any attributed order",
+                ['payment_id' => $paymentId, 'details' => ['settlement_id' => $settlementId, 'settled_at' => $settledAt]],
+                $now
+            );
+            return ['ok' => true, 'matched' => false, 'status' => 'unmatched'];
+        }
+        $orderSource = (string)$found['order_source'];
+        $orderId = (string)$found['order_id'];
+    }
+
+    $forUpdate = referralForUpdate($pdo);
+    $pdo->beginTransaction();
+    try {
+        $stmt = $pdo->prepare("SELECT * FROM referral_order_attributions WHERE order_source = ? AND order_id = ? LIMIT 1{$forUpdate}");
+        $stmt->execute([$orderSource, $orderId]);
+        $roa = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$roa) {
+            $pdo->rollBack();
+            throw new ReferralException('Attributed order not found.', 404, 'order_not_found');
+        }
+        $effectivePaymentId = $paymentId !== '' ? $paymentId : (string)($roa['payment_id'] ?? '');
+        if ($effectivePaymentId === '') {
+            $pdo->rollBack();
+            throw new ReferralException('Order has no captured payment_id to reconcile settlement against.', 400, 'missing_payment_id');
+        }
+
+        // Duplicate settlement event guard
+        $isDup = false;
+        try {
+            $pdo->prepare(
+                "INSERT INTO referral_settlement_events (
+                    id, order_source, order_id, payment_id, settlement_id, settlement_utr, settled_at,
+                    amount_paise, credit_paise, fee_paise, tax_paise, source, match_status, note, created_by, created_at
+                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'matched', ?, ?, ?)"
+            )->execute([
+                referralId('rse'), $orderSource, $orderId, $effectivePaymentId, $settlementId, $settlementUtr ?: null, $settledAt,
+                $amountPaise ?? (int)$roa['captured_paise'], $creditPaise, $totalFeePaise ?? (int)($roa['gateway_fee_paise'] ?? 0), $rawTaxPaise, $source, $note ?: null, $adminUserId, $now,
+            ]);
+        } catch (Throwable $e) {
+            if (!referralIsDuplicateError($e)) {
+                throw $e;
+            }
+            $isDup = true;
+        }
+
+        if ($isDup && (string)$roa['settlement_status'] === 'settled' && ($totalFeePaise === null || (string)$roa['fee_status'] === 'reconciled')) {
+            $pdo->commit();
+            return ['ok' => true, 'matched' => true, 'duplicate' => true, 'order_source' => $orderSource, 'order_id' => $orderId];
+        }
+
+        // Record confirmed settlement on the order
+        $pdo->prepare(
+            "UPDATE referral_order_attributions
+             SET settlement_status = 'settled',
+                 settlement_id = ?,
+                 settlement_utr = COALESCE(NULLIF(?, ''), settlement_utr),
+                 settled_at = ?,
+                 settlement_source = ?,
+                 settlement_note = COALESCE(NULLIF(?, ''), settlement_note),
+                 payment_id = COALESCE(NULLIF(?, ''), payment_id),
+                 updated_at = ?
+             WHERE order_source = ? AND order_id = ?"
+        )->execute([
+            $settlementId,
+            $settlementUtr ?? '',
+            $settledAt,
+            $source,
+            $note,
+            $effectivePaymentId,
+            $now,
+            $orderSource,
+            $orderId,
+        ]);
+
+        // Resolve any awaiting_settlement ops item
+        $pdo->prepare(
+            "UPDATE referral_ops_queue SET status = 'resolved', resolved_by = ?, resolution_note = ?, resolved_at = ?
+             WHERE dedupe_key = ? AND status = 'open'"
+        )->execute([$adminUserId ?? 'system', "Settled: {$settlementId}", $now, "awaiting_setl:{$orderSource}:{$orderId}"]);
+
+        // If fee was ALREADY reconciled and no open dispute, promote `awaiting_settlement` / `pending_hold` -> `available` IMMEDIATELY (zero extra hold!)
+        $promoted = 0;
+        if ((string)$roa['fee_status'] === 'reconciled' && (string)$roa['dispute_status'] !== 'open') {
+            $pr = $pdo->prepare(
+                "UPDATE referral_commission_ledger
+                 SET status = 'available', available_at = ?
+                 WHERE order_source = ? AND order_id = ?
+                   AND status IN ('awaiting_settlement', 'pending_hold')
+                   AND is_estimate = 0"
+            );
+            $pr->execute([$settledAt, $orderSource, $orderId]);
+            $promoted = $pr->rowCount();
+        }
+
+        if ($adminUserId !== null) {
+            recordAdminAuditLog($pdo, $adminUserId, 'referral_settlement_confirmed', 'referral_order', "{$orderSource}:{$orderId}", [
+                'payment_id' => $effectivePaymentId,
+                'settlement_id' => $settlementId,
+                'settlement_utr' => $settlementUtr,
+                'settled_at' => $settledAt,
+                'source' => $source,
+                'note' => $note,
+            ]);
+        }
+
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+
+    // If actual fee arrived with the settlement report and wasn't reconciled yet, reconcile now!
+    // Because settlement_status is now 'settled', referralReconcileOrderFeeInternal marks it `available` immediately!
+    if ($totalFeePaise !== null && (string)$roa['fee_status'] !== 'reconciled' && (int)$roa['is_eligible'] === 1 && (int)$roa['captured_paise'] > 0) {
+        $feeRes = referralReconcileOrderFeeInternal(
+            $pdo,
+            $orderSource,
+            $orderId,
+            $totalFeePaise,
+            $rawTaxPaise,
+            $source,
+            $settlementId,
+            $adminUserId,
+            $note !== '' ? $note : "Actual fee from settlement {$settlementId}",
+            $now
+        );
+        return [
+            'ok' => true,
+            'matched' => true,
+            'duplicate' => $isDup,
+            'order_source' => $orderSource,
+            'order_id' => $orderId,
+            'settlement_status' => 'settled',
+            'fee_status' => 'reconciled',
+            'commission_paise' => $feeRes['commission_paise'],
+            'entry_status' => $feeRes['entry_status'],
+        ];
+    }
+
+    $fresh = $pdo->prepare('SELECT fee_status, settlement_status, recognized_commission_paise FROM referral_order_attributions WHERE order_source = ? AND order_id = ? LIMIT 1');
+    $fresh->execute([$orderSource, $orderId]);
+    $fr = $fresh->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    return [
+        'ok' => true,
+        'matched' => true,
+        'duplicate' => $isDup,
+        'order_source' => $orderSource,
+        'order_id' => $orderId,
+        'settlement_status' => (string)($fr['settlement_status'] ?? 'settled'),
+        'fee_status' => (string)($fr['fee_status'] ?? 'awaiting_reconciliation'),
+        'recognized_commission_paise' => (int)($fr['recognized_commission_paise'] ?? 0),
+        'promoted_entries' => $promoted,
+    ];
+}
+
+/**
+ * Bulk imports rows from Razorpay `/v1/settlements/recon/combined` or an uploaded settlement CSV/JSON.
+ * Matches strictly by exact `payment_id` (entity_id). Never infers settlement from date or amount alone.
+ */
+function referralImportSettlementReportRows(PDO $pdo, array $rows, string $source, ?string $adminUserId, string $note = '', ?int $now = null): array {
+    $ts = $now ?? time();
+    $summary = ['total' => 0, 'matched' => 0, 'unmatched' => 0, 'duplicates' => 0, 'skipped_non_payment' => 0, 'errors' => 0];
+    foreach ($rows as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        $summary['total']++;
+        $type = strtolower(trim((string)($row['type'] ?? 'payment')));
+        if ($type !== '' && $type !== 'payment') {
+            $summary['skipped_non_payment']++;
+            continue;
+        }
+        $paymentId = trim((string)($row['entity_id'] ?? $row['payment_id'] ?? ''));
+        $settlementId = trim((string)($row['settlement_id'] ?? ''));
+        $settledRaw = $row['settled_at'] ?? null;
+        $settledAt = is_int($settledRaw) ? $settledRaw : (is_numeric($settledRaw) ? (int)$settledRaw : (is_string($settledRaw) && $settledRaw !== '' ? (int)strtotime($settledRaw) : 0));
+        if ($paymentId === '' || $settlementId === '' || $settledAt <= 0) {
+            $summary['errors']++;
+            continue;
+        }
+        // In Razorpay's settlement recon report, `settled` must explicitly be true when present
+        if (array_key_exists('settled', $row) && !$row['settled']) {
+            $summary['errors']++;
+            continue;
+        }
+        $amountPaise = isset($row['amount']) && is_numeric($row['amount']) ? (int)$row['amount'] : null;
+        $creditPaise = isset($row['credit']) && is_numeric($row['credit']) ? (int)$row['credit'] : null;
+        $feePaise = isset($row['fee']) && is_numeric($row['fee']) ? (int)$row['fee'] : null;
+        $taxPaise = isset($row['tax']) && is_numeric($row['tax']) ? (int)$row['tax'] : null;
+        $utr = isset($row['settlement_utr']) ? trim((string)$row['settlement_utr']) : null;
+        try {
+            $res = referralConfirmOrderSettlement($pdo, [
+                'payment_id' => $paymentId,
+                'settlement_id' => $settlementId,
+                'settlement_utr' => $utr,
+                'settled_at' => $settledAt,
+                'amount_paise' => $amountPaise,
+                'credit_paise' => $creditPaise,
+                'fee_paise' => $feePaise,
+                'tax_paise' => $taxPaise,
+                'fee_includes_tax' => false, // Razorpay recon API `fee` excludes GST (`credit = amount - fee - tax`)
+                'source' => $source,
+                'admin_user_id' => $adminUserId,
+                'note' => $note !== '' ? $note : "Imported from {$source} ({$settlementId})",
+                'now' => $ts,
+            ]);
+            if (!empty($res['duplicate'])) {
+                $summary['duplicates']++;
+            } elseif (!empty($res['matched'])) {
+                $summary['matched']++;
+            } else {
+                $summary['unmatched']++;
+            }
+        } catch (Throwable $e) {
+            $summary['errors']++;
+        }
+    }
+    return $summary;
+}
+
+/**
+ * Calls official Razorpay Settlements Recon API (`GET /v1/settlements/recon/combined`).
+ */
+function referralFetchRazorpaySettlementRecon(array $cfg, int $year, int $month, ?int $day = null): array {
+    $keyId = trim((string)($cfg['razorpay_key_id'] ?? ''));
+    $keySecret = trim((string)($cfg['razorpay_key_secret'] ?? ''));
+    if ($keyId === '' || $keySecret === '') {
+        return ['ok' => false, 'error' => 'razorpay_not_configured', 'items' => []];
+    }
+    $qs = http_build_query(array_filter([
+        'year' => $year,
+        'month' => $month,
+        'day' => $day,
+    ], static fn($v): bool => $v !== null));
+    $ch = curl_init("https://api.razorpay.com/v1/settlements/recon/combined?{$qs}");
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT => 15,
+        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_USERPWD => $keyId . ':' . $keySecret,
+    ]);
+    $resp = curl_exec($ch);
+    $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    curl_close($ch);
+    if (!is_string($resp) || $code !== 200) {
+        return ['ok' => false, 'http' => $code, 'error' => 'razorpay_recon_unavailable', 'items' => []];
+    }
+    $decoded = json_decode($resp, true);
+    $items = is_array($decoded['items'] ?? null) ? $decoded['items'] : [];
+    return ['ok' => true, 'http' => 200, 'items' => $items];
+}
+
+function referralComputeOrderBatchBlockReason(array $order): ?string {
+    if ((int)($order['is_eligible'] ?? 0) !== 1) {
+        return 'Ineligible: ' . (string)($order['ineligible_reason'] ?: 'excluded_product');
+    }
+    if ((int)($order['is_test_order'] ?? 0) === 1) {
+        return 'Test order (excluded from live payout batches)';
+    }
+    if (empty($order['paid_at'])) {
+        return 'Payment not captured yet';
+    }
+    if ((string)($order['dispute_status'] ?? 'none') === 'open') {
+        return 'Open dispute exception';
+    }
+    if ((string)($order['order_status'] ?? '') === 'refunded') {
+        return 'Fully refunded';
+    }
+    $missingFee = (string)($order['fee_status'] ?? 'awaiting_reconciliation') !== 'reconciled';
+    $unsettled = (string)($order['settlement_status'] ?? 'unsettled') !== 'settled';
+    if ($missingFee && $unsettled) {
+        return 'Awaiting Razorpay settlement and actual fee reconciliation';
+    }
+    if ($unsettled) {
+        return 'Awaiting Razorpay settlement confirmation';
+    }
+    if ($missingFee) {
+        return 'Settled, awaiting actual Razorpay fee reconciliation';
+    }
+    return null; // Eligible for next payout batch!
 }
 
 /**
@@ -2237,7 +2668,7 @@ function referralRecordDisputeEvent(PDO $pdo, array $params): array {
             // Hold unpaid ledger entries immediately so disputed funds cannot be paid out!
             $pdo->prepare(
                 "UPDATE referral_commission_ledger SET status = 'held_dispute'
-                 WHERE order_source = ? AND order_id = ? AND status IN ('pending_hold','available')"
+                 WHERE order_source = ? AND order_id = ? AND status IN ('awaiting_settlement','pending_hold','available')"
             )->execute([$orderSource, $orderId]);
             referralEnqueueOpsItem(
                 $pdo,
@@ -2248,8 +2679,9 @@ function referralRecordDisputeEvent(PDO $pdo, array $params): array {
                 $now
             );
         } elseif ($kind === 'won') {
-            $holdUntil = (int)($roa['hold_until'] ?? $now);
-            $restoreStatus = $holdUntil <= $now ? 'available' : 'pending_hold';
+            $isSettledAndReconciled = ((string)($roa['settlement_status'] ?? 'unsettled') === 'settled')
+                && ((string)($roa['fee_status'] ?? 'awaiting_reconciliation') === 'reconciled');
+            $restoreStatus = $isSettledAndReconciled ? 'available' : 'awaiting_settlement';
             $pdo->prepare("UPDATE referral_order_attributions SET dispute_status = 'won', order_status = CASE WHEN refunded_paise >= captured_paise AND captured_paise > 0 THEN 'refunded' WHEN refunded_paise > 0 THEN 'partially_refunded' ELSE 'paid' END, updated_at = ? WHERE order_source = ? AND order_id = ?")
                 ->execute([$now, $orderSource, $orderId]);
             $pdo->prepare(
@@ -2308,16 +2740,101 @@ function referralRecordDisputeEvent(PDO $pdo, array $params): array {
 
 function referralReleaseMaturedHolds(PDO $pdo, ?int $now = null): int {
     $ts = $now ?? time();
-    $stmt = $pdo->prepare(
+    // Settlement is the payout gate: promote ONLY orders with confirmed settlement + fee + no open dispute!
+    // ZERO extra hold after confirmed settlement.
+    $rows = $pdo->query(
+        "SELECT roa.order_source, roa.order_id, roa.settled_at
+         FROM referral_order_attributions roa
+         WHERE roa.is_eligible = 1
+           AND roa.settlement_status = 'settled'
+           AND roa.fee_status = 'reconciled'
+           AND roa.dispute_status <> 'open'"
+    )->fetchAll(PDO::FETCH_ASSOC);
+    $promoted = 0;
+    $upd = $pdo->prepare(
         "UPDATE referral_commission_ledger
-         SET status = 'available'
-         WHERE status = 'pending_hold' AND available_at IS NOT NULL AND available_at <= ?"
+         SET status = 'available', available_at = COALESCE(?, ?)
+         WHERE order_source = ? AND order_id = ?
+           AND status IN ('awaiting_settlement', 'pending_hold')
+           AND is_estimate = 0"
     );
-    $stmt->execute([$ts]);
-    return $stmt->rowCount();
+    foreach ($rows as $r) {
+        $upd->execute([$r['settled_at'] !== null ? (int)$r['settled_at'] : $ts, $ts, (string)$r['order_source'], (string)$r['order_id']]);
+        $promoted += $upd->rowCount();
+    }
+    return $promoted;
 }
 
-function referralRunMaintenanceJob(PDO $pdo, string $jobName = 'referral_reconcile', int $leaseSeconds = 120, ?int $now = null, ?callable $feeFetcher = null): array {
+/**
+ * Durable every-two-days catch-up payout batch preparation anchored in Asia/Kolkata.
+ * Never duplicates a batch across repeated/overlapping cron invocations.
+ * Never marks any batch paid (admin transfers manually and records UTR/reference).
+ */
+function referralRunScheduledPayoutPrep(PDO $pdo, ?int $now = null, ?array $cfg = null): array {
+    $ts = $now ?? time();
+    $policy = referralGetPolicy($pdo);
+    $intervalDays = max(1, (int)$policy['payout_interval_days']);
+    $anchorIst = (string)$policy['payout_anchor_ist'];
+    $persistedDue = $policy['next_payout_due_at'];
+
+    if ($persistedDue === null || $persistedDue <= 0) {
+        $firstDue = referralComputeNextDueAfterAnchor($anchorIst, $intervalDays, $ts);
+        $pdo->prepare('UPDATE referral_policy_config SET next_payout_due_at = ?, updated_at = ? WHERE id = 1')
+            ->execute([$firstDue, $ts]);
+        return ['ran' => false, 'status' => 'initialized_schedule', 'next_due_at' => $firstDue, 'next_due_ist' => referralFormatIst($firstDue)];
+    }
+
+    if ($persistedDue > $ts) {
+        return ['ran' => false, 'status' => 'not_due', 'next_due_at' => $persistedDue, 'next_due_ist' => referralFormatIst($persistedDue)];
+    }
+
+    $nextDue = referralComputeNextDueAfterAnchor($anchorIst, $intervalDays, $ts);
+    if (!referralPayoutsConfigEnabled($cfg) || !$policy['payouts_enabled']) {
+        // Advance schedule pointer cleanly even while real payouts remain gated
+        $pdo->prepare('UPDATE referral_policy_config SET next_payout_due_at = ?, updated_at = ? WHERE id = 1 AND next_payout_due_at = ?')
+            ->execute([$nextDue, $ts, $persistedDue]);
+        return ['ran' => false, 'status' => 'payouts_gated', 'next_due_at' => $nextDue, 'next_due_ist' => referralFormatIst($nextDue)];
+    }
+
+    $batchKey = 'auto_2d_' . gmdate('Ymd_His', $persistedDue);
+    $batch = null;
+    try {
+        $batch = referralPreparePayoutBatch($pdo, 'system_cron', [
+            'batch_key' => $batchKey,
+            'period_start' => $persistedDue - ($intervalDays * 86400),
+            'period_end' => $ts,
+            'min_payout_paise' => 0,
+            'is_test_batch' => false,
+            'notes' => 'Scheduled every-2-days IST payout run (manual transfer required)',
+        ], $ts, $cfg);
+    } catch (ReferralException $e) {
+        if ($e->errorCode !== 'no_eligible_entries' && $e->errorCode !== 'duplicate_batch') {
+            throw $e;
+        }
+    }
+
+    $pdo->prepare('UPDATE referral_policy_config SET next_payout_due_at = ?, updated_at = ? WHERE id = 1 AND next_payout_due_at = ?')
+        ->execute([$nextDue, $ts, $persistedDue]);
+
+    return [
+        'ran' => true,
+        'status' => $batch !== null ? 'batch_prepared' : 'no_eligible_balances',
+        'batch' => $batch,
+        'due_processed_at' => $persistedDue,
+        'next_due_at' => $nextDue,
+        'next_due_ist' => referralFormatIst($nextDue),
+    ];
+}
+
+function referralRunMaintenanceJob(
+    PDO $pdo,
+    string $jobName = 'referral_reconcile',
+    int $leaseSeconds = 120,
+    ?int $now = null,
+    ?callable $feeFetcher = null,
+    ?callable $reconFetcher = null,
+    ?array $cfg = null
+): array {
     $ts = $now ?? time();
     $token = bin2hex(random_bytes(16));
     $leaseUntil = $ts + max(30, $leaseSeconds);
@@ -2363,8 +2880,21 @@ function referralRunMaintenanceJob(PDO $pdo, string $jobName = 'referral_reconci
         throw $e;
     }
 
-    $summary = ['released_holds' => 0, 'fees_reconciled' => 0, 'fee_lookup_errors' => 0];
+    $summary = ['released_holds' => 0, 'fees_reconciled' => 0, 'fee_lookup_errors' => 0, 'settlements_matched' => 0, 'settlements_unmatched' => 0, 'scheduled_payout' => null];
     try {
+        if ($reconFetcher !== null) {
+            try {
+                $reconItems = $reconFetcher($ts);
+                if (is_array($reconItems) && !empty($reconItems)) {
+                    $rSum = referralImportSettlementReportRows($pdo, $reconItems, 'razorpay_recon_api', null, 'Automated Razorpay settlement sync', $ts);
+                    $summary['settlements_matched'] = $rSum['matched'];
+                    $summary['settlements_unmatched'] = $rSum['unmatched'];
+                }
+            } catch (Throwable $e) {
+                $summary['fee_lookup_errors']++;
+            }
+        }
+
         $summary['released_holds'] = referralReleaseMaturedHolds($pdo, $ts);
 
         if ($feeFetcher !== null) {
@@ -2400,6 +2930,8 @@ function referralRunMaintenanceJob(PDO $pdo, string $jobName = 'referral_reconci
                 }
             }
         }
+
+        $summary['scheduled_payout'] = referralRunScheduledPayoutPrep($pdo, $ts, $cfg);
 
         $pdo->prepare(
             "UPDATE referral_job_runs
@@ -2470,11 +3002,8 @@ function referralPreparePayoutBatch(PDO $pdo, string $adminUserId, array $input,
             );
         }
 
-        // Release any holds that have matured first (within this check)
-        $pdo->prepare(
-            "UPDATE referral_commission_ledger SET status = 'available'
-             WHERE status = 'pending_hold' AND available_at IS NOT NULL AND available_at <= ?"
-        )->execute([$ts]);
+        // Promote any already-settled + fee-reconciled entries immediately (zero extra hold!)
+        referralReleaseMaturedHolds($pdo, $ts);
 
         // Select ONLY eligible, non-estimated, non-disputed, available entries matching test/live flag
         $eStmt = $pdo->prepare(
@@ -2796,6 +3325,7 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
     );
     $bStmt->execute([$partnerId]);
     $balances = [
+        'awaiting_settlement_paise' => 0,
         'pending_hold_paise' => 0,
         'held_dispute_paise' => 0,
         'held_admin_paise' => 0,
@@ -2805,7 +3335,8 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
     ];
     foreach ($bStmt->fetchAll(PDO::FETCH_ASSOC) as $bRow) {
         $st = (string)$bRow['status'];
-        if ($st === 'pending_hold') $balances['pending_hold_paise'] = (int)$bRow['total_paise'];
+        if ($st === 'awaiting_settlement') $balances['awaiting_settlement_paise'] = (int)$bRow['total_paise'];
+        elseif ($st === 'pending_hold') $balances['pending_hold_paise'] = (int)$bRow['total_paise'];
         elseif ($st === 'held_dispute') $balances['held_dispute_paise'] = (int)$bRow['total_paise'];
         elseif ($st === 'held_admin') $balances['held_admin_paise'] = (int)$bRow['total_paise'];
         elseif ($st === 'available') $balances['available_paise'] = (int)$bRow['total_paise'];
@@ -2883,10 +3414,12 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
     $earnStmt = $pdo->prepare(
         "SELECT roa.order_source, roa.order_id, roa.product_type, roa.product_slug, roa.campaign_id,
                 roa.captured_paise, roa.refunded_paise, roa.gateway_fee_paise, roa.gateway_tax_paise,
-                roa.fee_status, roa.order_status, roa.dispute_status, roa.is_test_order, roa.is_eligible,
+                roa.fee_status, roa.settlement_status, roa.settlement_id, roa.settled_at,
+                roa.order_status, roa.dispute_status, roa.is_test_order, roa.is_eligible,
                 roa.ineligible_reason, roa.recognized_commission_paise, roa.estimated_commission_paise,
-                roa.commission_bps, roa.policy_version, roa.hold_until, roa.paid_at,
-                rc.name AS campaign_name
+                roa.commission_bps, roa.policy_version, roa.paid_at,
+                rc.name AS campaign_name,
+                (SELECT rcl.status FROM referral_commission_ledger rcl WHERE rcl.order_source = roa.order_source AND rcl.order_id = roa.order_id AND rcl.entry_type = 'earning' LIMIT 1) AS ledger_status
          FROM referral_order_attributions roa
          LEFT JOIN referral_campaigns rc ON rc.id = roa.campaign_id
          WHERE roa.partner_id = ? AND roa.paid_at IS NOT NULL{$testClause}
@@ -2895,6 +3428,17 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
     $earnStmt->execute([$partnerId]);
     $earnings = [];
     foreach ($earnStmt->fetchAll(PDO::FETCH_ASSOC) as $e) {
+        $ledgerStatus = (string)($e['ledger_status'] ?? '');
+        $payoutState = 'awaiting_settlement_or_fee';
+        if ((string)$e['dispute_status'] === 'open') {
+            $payoutState = 'held_dispute';
+        } elseif ($ledgerStatus === 'paid') {
+            $payoutState = 'paid';
+        } elseif ($ledgerStatus === 'reserved_payout') {
+            $payoutState = 'in_payout_batch';
+        } elseif ($ledgerStatus === 'available') {
+            $payoutState = 'available';
+        }
         $earnings[] = [
             'order_ref' => referralSafeMaskOrderId((string)$e['order_id']),
             'order_source' => (string)$e['order_source'],
@@ -2905,6 +3449,10 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
             'gateway_fee_paise' => $e['gateway_fee_paise'] !== null ? (int)$e['gateway_fee_paise'] : null,
             'gateway_tax_included_paise' => $e['gateway_tax_paise'] !== null ? (int)$e['gateway_tax_paise'] : null,
             'fee_status' => (string)$e['fee_status'],
+            'settlement_status' => (string)($e['settlement_status'] ?? 'unsettled'),
+            'settled_at' => $e['settled_at'] !== null ? (int)$e['settled_at'] : null,
+            'payout_state' => $payoutState,
+            'block_reason' => referralComputeOrderBatchBlockReason($e),
             'order_status' => (string)$e['order_status'],
             'dispute_status' => (string)$e['dispute_status'],
             'is_test_order' => (bool)$e['is_test_order'],
@@ -2914,7 +3462,6 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
             'estimated_commission_paise' => $e['estimated_commission_paise'] !== null ? (int)$e['estimated_commission_paise'] : null,
             'commission_bps' => (int)$e['commission_bps'],
             'policy_version' => (int)$e['policy_version'],
-            'hold_until' => $e['hold_until'] !== null ? (int)$e['hold_until'] : null,
             'paid_at' => (int)$e['paid_at'],
         ];
     }
@@ -2945,15 +3492,20 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
         'created_at' => (int)$s['created_at'],
     ], $stStmt->fetchAll(PDO::FETCH_ASSOC));
 
-    // Next payout condition
+    // Next payout condition (no minimum payout; every positive balance >= 1 paisa qualifies!)
     $payoutBlockingReason = null;
     if (!referralPayoutsConfigEnabled() || !$policy['payouts_enabled']) {
-        $payoutBlockingReason = 'Manual payouts are currently paused pending store owner activation.';
-    } elseif ($balances['available_paise'] < $policy['min_payout_paise']) {
-        $payoutBlockingReason = 'Available balance is below the ₹' . number_format($policy['min_payout_paise'] / 100, 2) . ' minimum payout threshold.';
+        $payoutBlockingReason = 'Real payout preparation is paused until SmoochPage reconciles its first Razorpay settlement report.';
+    } elseif ($balances['available_paise'] < 0) {
+        $payoutBlockingReason = 'Your negative adjustment balance carries forward to future settled sales (no transfer created).';
+    } elseif ($balances['available_paise'] === 0) {
+        $payoutBlockingReason = 'No settled commission is available yet. Earnings appear here immediately once Razorpay settles and fee is confirmed.';
+    } elseif ($policy['min_payout_paise'] > 0 && $balances['available_paise'] < $policy['min_payout_paise']) {
+        $payoutBlockingReason = 'Available balance is below the configured minimum payout threshold.';
     } elseif (trim((string)($partner['payout_label_masked'] ?? '')) === '') {
         $payoutBlockingReason = 'Add your payout method details with SmoochPage admin before payout.';
     }
+    $nextPayoutInfo = referralComputeNextPayoutInfo($policy, $ts);
 
     return [
         'partner' => referralPublicPartnerDto($partner),
@@ -2962,10 +3514,11 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
             'commission_bps' => $policy['commission_bps'],
             'attribution_window_days' => intdiv($policy['attribution_window_seconds'], 86400),
             'hold_days' => $policy['hold_days'],
-            'payout_cutoff_day' => $policy['payout_cutoff_day'],
-            'payout_day_of_month' => $policy['payout_day_of_month'],
+            'payout_interval_days' => $policy['payout_interval_days'],
+            'payout_anchor_ist' => $policy['payout_anchor_ist'],
             'min_payout_paise' => $policy['min_payout_paise'],
             'payouts_enabled' => $policy['payouts_enabled'] && referralPayoutsConfigEnabled(),
+            'summary' => REFERRAL_POLICY_SUMMARY,
         ],
         'metrics' => [
             'raw_requests' => $rawRequests,
@@ -2978,12 +3531,12 @@ function referralGetPartnerDashboard(PDO $pdo, array $partner, array $query = []
         ],
         'balances' => array_merge($balances, [
             'estimated_paise' => $estimatedAllPaise,
-            'pending_total_paise' => $balances['pending_hold_paise'] + $balances['held_dispute_paise'] + $balances['held_admin_paise'],
+            'awaiting_settlement_or_fee_paise' => $balances['awaiting_settlement_paise'] + $balances['pending_hold_paise'] + $estimatedAllPaise,
+            'pending_total_paise' => $balances['awaiting_settlement_paise'] + $balances['pending_hold_paise'] + $balances['held_dispute_paise'] + $balances['held_admin_paise'],
         ]),
-        'next_payout' => [
-            'date' => referralComputeNextPayoutDate($policy, $ts),
+        'next_payout' => array_merge($nextPayoutInfo, [
             'blocking_reason' => $payoutBlockingReason,
-        ],
+        ]),
         'campaigns' => $campaigns,
         'earnings' => $earnings,
         'statements' => $statements,
@@ -3048,7 +3601,7 @@ function referralGetAdminExpenseSummary(PDO $pdo, ?int $startTs = null): array {
     $stmt = $pdo->prepare(
         "SELECT
             COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status <> 'void' THEN amount_paise ELSE 0 END), 0) AS expense_paise,
-            COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status IN ('pending_hold','held_dispute','held_admin','available','reserved_payout') THEN amount_paise ELSE 0 END), 0) AS pending_paise,
+            COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status IN ('awaiting_settlement','pending_hold','held_dispute','held_admin','available','reserved_payout') THEN amount_paise ELSE 0 END), 0) AS pending_paise,
             COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status = 'paid' THEN amount_paise ELSE 0 END), 0) AS paid_paise
          FROM referral_commission_ledger
          WHERE 1=1{$dateSql}"

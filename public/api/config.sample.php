@@ -17,6 +17,7 @@ return [
     'smtp_user' => getenv('SMTP_USER') ?: '',
     'smtp_pass' => getenv('SMTP_PASS') ?: '',
     // Fail-closed feature flags for Instagram Partner Referral System
-    'partner_referrals_enabled' => getenv('PARTNER_REFERRALS_ENABLED') === '1',
-    'partner_payouts_enabled' => getenv('PARTNER_PAYOUTS_ENABLED') === '1',
+    'partner_referrals_enabled' => getenv('PARTNER_REFERRALS_ENABLED') === '1' || getenv('PARTNER_REFERRALS_ENABLED') === 'true',
+    'partner_payouts_enabled' => getenv('PARTNER_PAYOUTS_ENABLED') === '1' || getenv('PARTNER_PAYOUTS_ENABLED') === 'true',
+    'partner_payout_anchor_ist' => getenv('PARTNER_PAYOUT_ANCHOR_IST') ?: '2026-12-22 09:00:00',
 ];

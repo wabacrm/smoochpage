@@ -1,37 +1,31 @@
--- SmoochPage Instagram Partner Referral System — Additive Migration
+-- SmoochPage Instagram Partner Referral System — Additive Migration (v2: settlement-gated, every-2-days IST)
 -- Target: MariaDB 10.6+ / MySQL 8+ (InnoDB, utf8mb4_unicode_ci)
+--
+-- OWNER-APPROVED POLICY:
+--   - First eligible referral wins for 30 x 24h (2592000s).
+--   - Commission: 30% (3000 bps) of captured amount after actual gateway fee (tax-inclusive once).
+--   - ZERO extra holding period after confirmed Razorpay settlement (`hold_days = 0`).
+--   - Every-two-days continuous payout cadence anchored in Asia/Kolkata (`payout_interval_days = 2`).
+--   - NO minimum payout (`min_payout_paise = 0`). Every positive balance (>= 1 paisa) qualifies.
+--   - Real payouts stay gated (`payouts_enabled = 0`) until a production settlement report reconciles.
 --
 -- IMPORTANT:
 --   - Do NOT execute automatically on customer requests.
 --   - Back up the production database before running in production.
 --   - Safe to run once or repeatedly (CREATE TABLE IF NOT EXISTS + INSERT IGNORE).
---   - Disabling partner_referrals_enabled preserves all earned balances & statements.
---
--- Rollback (disposable environments only — NEVER drop tables containing paid history in production):
---   DROP TABLE IF EXISTS `referral_job_runs`;
---   DROP TABLE IF EXISTS `referral_ops_queue`;
---   DROP TABLE IF EXISTS `referral_payout_items`;
---   DROP TABLE IF EXISTS `referral_payout_batches`;
---   DROP TABLE IF EXISTS `referral_refund_events`;
---   DROP TABLE IF EXISTS `referral_commission_ledger`;
---   DROP TABLE IF EXISTS `referral_order_attributions`;
---   DROP TABLE IF EXISTS `referral_attributions`;
---   DROP TABLE IF EXISTS `referral_clicks`;
---   DROP TABLE IF EXISTS `referral_campaigns`;
---   DROP TABLE IF EXISTS `referral_slug_reservations`;
---   DROP TABLE IF EXISTS `referral_partners`;
---   DROP TABLE IF EXISTS `referral_policy_history`;
---   DROP TABLE IF EXISTS `referral_policy_config`;
 
 CREATE TABLE IF NOT EXISTS `referral_policy_config` (
   `id` TINYINT UNSIGNED NOT NULL,
   `policy_version` INT UNSIGNED NOT NULL DEFAULT 1,
   `commission_bps` INT UNSIGNED NOT NULL DEFAULT 3000,
   `attribution_window_seconds` INT UNSIGNED NOT NULL DEFAULT 2592000,
-  `hold_days` INT UNSIGNED NOT NULL DEFAULT 14,
-  `payout_cutoff_day` TINYINT UNSIGNED NOT NULL DEFAULT 28,
-  `payout_day_of_month` TINYINT UNSIGNED NOT NULL DEFAULT 5,
-  `min_payout_paise` INT UNSIGNED NOT NULL DEFAULT 50000,
+  `hold_days` INT UNSIGNED NOT NULL DEFAULT 0,
+  `payout_interval_days` TINYINT UNSIGNED NOT NULL DEFAULT 2,
+  `payout_anchor_ist` VARCHAR(32) NOT NULL DEFAULT '2026-12-22 09:00:00',
+  `next_payout_due_at` INT UNSIGNED DEFAULT NULL,
+  `payout_cutoff_day` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `payout_day_of_month` TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  `min_payout_paise` INT UNSIGNED NOT NULL DEFAULT 0,
   `payouts_enabled` TINYINT(1) NOT NULL DEFAULT 0,
   `updated_by` VARCHAR(32) DEFAULT NULL,
   `updated_at` INT UNSIGNED NOT NULL,
@@ -40,12 +34,14 @@ CREATE TABLE IF NOT EXISTS `referral_policy_config` (
 
 INSERT IGNORE INTO `referral_policy_config` (
   `id`, `policy_version`, `commission_bps`, `attribution_window_seconds`,
-  `hold_days`, `payout_cutoff_day`, `payout_day_of_month`,
+  `hold_days`, `payout_interval_days`, `payout_anchor_ist`, `next_payout_due_at`,
+  `payout_cutoff_day`, `payout_day_of_month`,
   `min_payout_paise`, `payouts_enabled`, `updated_by`, `updated_at`
 ) VALUES (
   1, 1, 3000, 2592000,
-  14, 28, 5,
-  50000, 0, NULL, UNIX_TIMESTAMP()
+  0, 2, '2026-12-22 09:00:00', NULL,
+  0, 0,
+  0, 0, NULL, UNIX_TIMESTAMP()
 );
 
 CREATE TABLE IF NOT EXISTS `referral_policy_history` (
@@ -187,7 +183,12 @@ CREATE TABLE IF NOT EXISTS `referral_order_attributions` (
   `fee_status` ENUM('awaiting_reconciliation','reconciled','not_applicable') NOT NULL DEFAULT 'awaiting_reconciliation',
   `fee_source` VARCHAR(32) DEFAULT NULL,
   `payment_id` VARCHAR(64) DEFAULT NULL,
+  `settlement_status` ENUM('unsettled','settled','on_hold') NOT NULL DEFAULT 'unsettled',
   `settlement_id` VARCHAR(64) DEFAULT NULL,
+  `settlement_utr` VARCHAR(64) DEFAULT NULL,
+  `settled_at` INT UNSIGNED DEFAULT NULL,
+  `settlement_source` VARCHAR(32) DEFAULT NULL,
+  `settlement_note` VARCHAR(255) DEFAULT NULL,
   `dispute_status` ENUM('none','open','won','lost') NOT NULL DEFAULT 'none',
   `order_status` ENUM('created','paid','failed','cancelled','partially_refunded','refunded','disputed') NOT NULL DEFAULT 'created',
   `recognized_commission_paise` BIGINT NOT NULL DEFAULT 0,
@@ -201,6 +202,7 @@ CREATE TABLE IF NOT EXISTS `referral_order_attributions` (
   KEY `idx_roa_campaign_paid` (`campaign_id`, `paid_at`),
   KEY `idx_roa_payment_id` (`payment_id`),
   KEY `idx_roa_fee_status` (`fee_status`, `order_status`),
+  KEY `idx_roa_settlement_status` (`settlement_status`, `fee_status`),
   KEY `idx_roa_user_id` (`user_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -215,7 +217,7 @@ CREATE TABLE IF NOT EXISTS `referral_commission_ledger` (
   `amount_paise` BIGINT NOT NULL,
   `is_estimate` TINYINT(1) NOT NULL DEFAULT 0,
   `is_test` TINYINT(1) NOT NULL DEFAULT 0,
-  `status` ENUM('pending_fee','pending_hold','held_dispute','held_admin','available','reserved_payout','paid','void') NOT NULL DEFAULT 'pending_fee',
+  `status` ENUM('pending_fee','awaiting_settlement','pending_hold','held_dispute','held_admin','available','reserved_payout','paid','void') NOT NULL DEFAULT 'awaiting_settlement',
   `available_at` INT UNSIGNED DEFAULT NULL,
   `payout_batch_id` VARCHAR(32) DEFAULT NULL,
   `payout_item_id` VARCHAR(32) DEFAULT NULL,
@@ -246,6 +248,29 @@ CREATE TABLE IF NOT EXISTS `referral_refund_events` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_rfe_kind_ext` (`event_kind`, `external_event_id`),
   KEY `idx_rfe_order` (`order_source`, `order_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `referral_settlement_events` (
+  `id` VARCHAR(32) NOT NULL,
+  `order_source` VARCHAR(16) DEFAULT NULL,
+  `order_id` VARCHAR(64) DEFAULT NULL,
+  `payment_id` VARCHAR(64) NOT NULL,
+  `settlement_id` VARCHAR(64) NOT NULL,
+  `settlement_utr` VARCHAR(64) DEFAULT NULL,
+  `settled_at` INT UNSIGNED NOT NULL,
+  `amount_paise` INT UNSIGNED NOT NULL DEFAULT 0,
+  `credit_paise` INT UNSIGNED DEFAULT NULL,
+  `fee_paise` INT UNSIGNED NOT NULL DEFAULT 0,
+  `tax_paise` INT UNSIGNED DEFAULT NULL,
+  `source` VARCHAR(32) NOT NULL,
+  `match_status` ENUM('matched','unmatched','duplicate','error') NOT NULL DEFAULT 'matched',
+  `note` VARCHAR(255) DEFAULT NULL,
+  `created_by` VARCHAR(32) DEFAULT NULL,
+  `created_at` INT UNSIGNED NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_rse_payment_settlement` (`payment_id`, `settlement_id`),
+  KEY `idx_rse_order` (`order_source`, `order_id`),
+  KEY `idx_rse_settlement` (`settlement_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `referral_payout_batches` (
@@ -298,7 +323,7 @@ CREATE TABLE IF NOT EXISTS `referral_payout_items` (
 
 CREATE TABLE IF NOT EXISTS `referral_ops_queue` (
   `id` VARCHAR(32) NOT NULL,
-  `queue_type` ENUM('missing_fee','unmatched_payment','unmatched_refund','duplicate_notification','held_commission','failed_payout','suspicious_referral') NOT NULL,
+  `queue_type` ENUM('missing_fee','unmatched_payment','unmatched_refund','duplicate_notification','held_commission','failed_payout','suspicious_referral','awaiting_settlement') NOT NULL,
   `dedupe_key` VARCHAR(128) NOT NULL,
   `order_source` VARCHAR(16) DEFAULT NULL,
   `order_id` VARCHAR(64) DEFAULT NULL,

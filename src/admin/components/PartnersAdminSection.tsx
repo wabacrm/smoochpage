@@ -12,10 +12,20 @@ interface OverviewData {
     commission_bps: number;
     attribution_window_seconds: number;
     hold_days: number;
-    payout_cutoff_day: number;
-    payout_day_of_month: number;
+    payout_interval_days: number;
+    payout_anchor_ist: string;
     min_payout_paise: number;
     payouts_enabled: boolean;
+  };
+  policy_summary?: string;
+  next_payout?: {
+    timestamp: number;
+    date: string;
+    label_ist: string;
+    timezone: string;
+    interval_days: number;
+    anchor_ist: string;
+    overdue: boolean;
   };
   counts: {
     partners: number;
@@ -24,6 +34,7 @@ interface OverviewData {
     open_ops: number;
     open_batches: number;
     missing_fees: number;
+    unsettled_orders?: number;
   };
   expense: {
     commission_expense_paise: number;
@@ -70,6 +81,10 @@ interface AttributedOrderRow {
   gateway_fee_paise: number | null;
   gateway_tax_paise: number | null;
   fee_status: string;
+  settlement_status?: string;
+  settlement_id?: string | null;
+  settled_at?: number | null;
+  batch_block_reason?: string | null;
   order_status: string;
   dispute_status: string;
   recognized_commission_paise: number;
@@ -146,12 +161,21 @@ export const PartnersAdminSection: React.FC = () => {
 
   // Policy form
   const [polBps, setPolBps] = useState('3000');
-  const [polHoldDays, setPolHoldDays] = useState('14');
-  const [polCutoff, setPolCutoff] = useState('28');
-  const [polPayDay, setPolPayDay] = useState('5');
-  const [polMinPaise, setPolMinPaise] = useState('50000');
+  const [polHoldDays, setPolHoldDays] = useState('0');
+  const [polIntervalDays, setPolIntervalDays] = useState('2');
+  const [polAnchorIst, setPolAnchorIst] = useState('2026-12-22 09:00:00');
+  const [polMinPaise, setPolMinPaise] = useState('0');
   const [polEnabled, setPolEnabled] = useState(false);
   const [polReason, setPolReason] = useState('');
+
+  // Settlement confirmation form
+  const [setlTarget, setSetlTarget] = useState<AttributedOrderRow | null>(null);
+  const [setlIdInput, setSetlIdInput] = useState('');
+  const [setlUtrInput, setSetlUtrInput] = useState('');
+  const [setlAtInput, setSetlAtInput] = useState('');
+  const [setlFeeInput, setSetlFeeInput] = useState('');
+  const [setlTaxInput, setSetlTaxInput] = useState('');
+  const [setlReasonInput, setSetlReasonInput] = useState('');
 
   const loadAll = useCallback(async () => {
     setLoading(true);
@@ -171,8 +195,8 @@ export const PartnersAdminSection: React.FC = () => {
       setBatches(pb.batches || []);
       setPolBps(String(ov.policy.commission_bps));
       setPolHoldDays(String(ov.policy.hold_days));
-      setPolCutoff(String(ov.policy.payout_cutoff_day));
-      setPolPayDay(String(ov.policy.payout_day_of_month));
+      setPolIntervalDays(String(ov.policy.payout_interval_days ?? 2));
+      setPolAnchorIst(String(ov.policy.payout_anchor_ist ?? '2026-12-22 09:00:00'));
       setPolMinPaise(String(ov.policy.min_payout_paise));
       setPolEnabled(ov.policy.payouts_enabled);
     } catch (e) {
@@ -324,6 +348,56 @@ export const PartnersAdminSection: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleConfirmSettlement = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!setlTarget) return;
+    setMsg(null);
+    setErr(null);
+    try {
+      await apiRequest('/api/referral-admin.php?action=confirm_settlement', {
+        method: 'POST',
+        body: {
+          order_source: setlTarget.order_source,
+          order_id: setlTarget.order_id,
+          payment_id: setlTarget.payment_id || '',
+          settlement_id: setlIdInput.trim(),
+          settlement_utr: setlUtrInput.trim() || null,
+          settled_at: setlAtInput.trim(),
+          fee_paise: setlFeeInput.trim() === '' ? null : Number(setlFeeInput),
+          tax_paise: setlTaxInput.trim() === '' ? null : Number(setlTaxInput),
+          fee_includes_tax: true,
+          reason: setlReasonInput.trim(),
+        },
+      });
+      setSetlTarget(null);
+      setSetlIdInput('');
+      setSetlUtrInput('');
+      setSetlAtInput('');
+      setSetlFeeInput('');
+      setSetlTaxInput('');
+      setSetlReasonInput('');
+      setMsg('Settlement confirmed. If actual fee is known, commission is now immediately available.');
+      await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Settlement confirmation failed.');
+    }
+  };
+
+  const handleSyncRazorpayRecon = async () => {
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await apiRequest<{ ok: boolean; fetched: number; summary: { matched: number; unmatched: number; duplicates: number } }>(
+        '/api/referral-admin.php?action=sync_razorpay_settlements',
+        { method: 'POST', body: {} }
+      );
+      setMsg(`Razorpay Recon synced: ${res.fetched} fetched, ${res.summary.matched} matched, ${res.summary.unmatched} unmatched, ${res.summary.duplicates} duplicates.`);
+      await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Razorpay Settlement Recon sync failed.');
+    }
+  };
+
   const handleSavePolicy = async (e: React.FormEvent) => {
     e.preventDefault();
     setMsg(null);
@@ -334,15 +408,15 @@ export const PartnersAdminSection: React.FC = () => {
         body: {
           commission_bps: Number(polBps),
           hold_days: Number(polHoldDays),
-          payout_cutoff_day: Number(polCutoff),
-          payout_day_of_month: Number(polPayDay),
+          payout_interval_days: Number(polIntervalDays),
+          payout_anchor_ist: polAnchorIst.trim(),
           min_payout_paise: Number(polMinPaise),
           payouts_enabled: polEnabled,
           reason: polReason.trim(),
         },
       });
       setPolReason('');
-      setMsg('Policy updated (applies to future clicks/orders only; past earnings are immutable).');
+      setMsg('Policy updated (applies to future orders only; past earnings are immutable).');
       await loadAll();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Could not update policy.');
@@ -371,6 +445,7 @@ export const PartnersAdminSection: React.FC = () => {
           <div style={{ fontSize: 12.5, color: 'var(--adm2-muted, #6B555D)', marginTop: 2 }}>
             Tracking flag: <strong>{overview?.tracking_enabled ? 'ON' : 'OFF (fail-closed)'}</strong> ·
             Real payouts config: <strong>{overview?.payouts_config_enabled ? 'ON' : 'OFF (safe)'}</strong> ·
+            Next payout run: <strong>{overview?.next_payout?.label_ist ?? '—'}</strong> ·
             Commission expense shown separately from store revenue.
           </div>
         </div>
@@ -483,6 +558,22 @@ export const PartnersAdminSection: React.FC = () => {
               <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => setFeeTarget(null)}>Cancel</button>
             </form>
           )}
+          {setlTarget && (
+            <form onSubmit={(e) => void handleConfirmSettlement(e)} style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', padding: 12, borderRadius: 12, display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <strong style={{ width: '100%', fontSize: 13 }}>Confirm Razorpay settlement for {setlTarget.order_source}:{setlTarget.order_id} (payment: {setlTarget.payment_id || 'missing'})</strong>
+              <input className="adm2-input" style={{ width: 170 }} placeholder="Settlement ID (setl_...)" value={setlIdInput} onChange={(e) => setSetlIdInput(e.target.value)} required />
+              <input className="adm2-input" style={{ width: 150 }} placeholder="UTR (optional)" value={setlUtrInput} onChange={(e) => setSetlUtrInput(e.target.value)} />
+              <input className="adm2-input" style={{ width: 190 }} placeholder="Settled at (YYYY-MM-DD HH:MM:SS)" value={setlAtInput} onChange={(e) => setSetlAtInput(e.target.value)} required />
+              <input className="adm2-input" style={{ width: 130 }} type="number" min={0} placeholder="Fee incl. GST (p)" value={setlFeeInput} onChange={(e) => setSetlFeeInput(e.target.value)} />
+              <input className="adm2-input" style={{ width: 120 }} type="number" min={0} placeholder="GST incl. (p)" value={setlTaxInput} onChange={(e) => setSetlTaxInput(e.target.value)} />
+              <input className="adm2-input" style={{ flex: 1, minWidth: 180 }} placeholder="Required reconciliation note" value={setlReasonInput} onChange={(e) => setSetlReasonInput(e.target.value)} required />
+              <button type="submit" className="adm2-btn adm2-btn-primary adm2-btn-sm">Confirm Settlement</button>
+              <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => setSetlTarget(null)}>Cancel</button>
+            </form>
+          )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void handleSyncRazorpayRecon()}>Sync Razorpay Settlement Recon</button>
+          </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="adm2-table" style={{ width: '100%', fontSize: 12 }}>
               <thead>
@@ -491,26 +582,33 @@ export const PartnersAdminSection: React.FC = () => {
                   <th>Partner / Campaign</th>
                   <th>Captured / Refund</th>
                   <th>Fee (incl. GST)</th>
+                  <th>Settlement</th>
                   <th>Commission</th>
-                  <th>Status</th>
+                  <th>Why not in batch</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {orders.length === 0 && <tr><td colSpan={7} style={{ padding: 14, color: '#6B555D' }}>No attributed orders yet.</td></tr>}
+                {orders.length === 0 && <tr><td colSpan={8} style={{ padding: 14, color: '#6B555D' }}>No attributed orders yet.</td></tr>}
                 {orders.map((o) => (
                   <tr key={`${o.order_source}-${o.order_id}`}>
                     <td style={{ fontFamily: 'monospace' }}>{o.order_source}:{o.order_id}{o.is_test_order ? ' (TEST)' : ''}</td>
                     <td>@{o.instagram_handle}<div style={{ fontSize: 11 }}>{o.campaign_name}</div></td>
                     <td>{fmtInr(o.captured_paise)} {o.refunded_paise > 0 ? `/ −${fmtInr(o.refunded_paise)}` : ''}</td>
                     <td>{o.gateway_fee_paise !== null ? `${fmtInr(o.gateway_fee_paise)}` : 'Awaiting'}</td>
+                    <td>{o.settlement_status === 'settled' ? `settled (${o.settlement_id || 'ref'})` : 'unsettled'}</td>
                     <td>{o.is_eligible ? (o.fee_status === 'reconciled' ? fmtInr(o.recognized_commission_paise) : `~${fmtInr(o.estimated_commission_paise ?? 0)} est`) : `Ineligible (${o.ineligible_reason})`}</td>
-                    <td>{o.order_status} / {o.fee_status}</td>
-                    <td>
+                    <td style={{ fontSize: 11 }}>{o.batch_block_reason || 'Ready for next batch'}</td>
+                    <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                       {o.is_eligible === 1 && o.paid_at !== null && (
-                        <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => { setFeeTarget(o); setFeePaiseInput(o.gateway_fee_paise !== null ? String(o.gateway_fee_paise) : ''); }}>
-                          Reconcile Fee
-                        </button>
+                        <>
+                          <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => { setFeeTarget(o); setFeePaiseInput(o.gateway_fee_paise !== null ? String(o.gateway_fee_paise) : ''); }}>
+                            Fee
+                          </button>
+                          <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => { setSetlTarget(o); setSetlIdInput(o.settlement_id || ''); }}>
+                            Settle
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
@@ -546,9 +644,9 @@ export const PartnersAdminSection: React.FC = () => {
       {subTab === 'payouts' && (
         <div className="adm2-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className="adm2-btn adm2-btn-primary adm2-btn-sm" onClick={() => void handlePrepareBatch(false)}>Prepare Monthly Live Batch</button>
+            <button type="button" className="adm2-btn adm2-btn-primary adm2-btn-sm" onClick={() => void handlePrepareBatch(false)}>Prepare 2-Day Live Batch</button>
             <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void handlePrepareBatch(true)}>Prepare QA Test Batch</button>
-            <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void apiRequest('/api/referral-admin.php?action=run_maintenance', { method: 'POST' }).then(() => loadAll())}>Release Matured Holds</button>
+            <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void apiRequest('/api/referral-admin.php?action=run_maintenance', { method: 'POST' }).then(() => loadAll())}>Promote Settled Entries</button>
           </div>
           <div style={{ overflowX: 'auto' }}>
             <table className="adm2-table" style={{ width: '100%', fontSize: 12.5 }}>
@@ -581,10 +679,10 @@ export const PartnersAdminSection: React.FC = () => {
       {subTab === 'policy' && (
         <form onSubmit={(e) => void handleSavePolicy(e)} className="adm2-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
           <label style={{ fontSize: 12 }}>Commission (bps, 3000 = 30%)<input className="adm2-input" type="number" value={polBps} onChange={(e) => setPolBps(e.target.value)} required /></label>
-          <label style={{ fontSize: 12 }}>Hold Duration (days)<input className="adm2-input" type="number" value={polHoldDays} onChange={(e) => setPolHoldDays(e.target.value)} required /></label>
-          <label style={{ fontSize: 12 }}>Monthly Cutoff Day (UTC)<input className="adm2-input" type="number" value={polCutoff} onChange={(e) => setPolCutoff(e.target.value)} required /></label>
-          <label style={{ fontSize: 12 }}>Payout Day of Month<input className="adm2-input" type="number" value={polPayDay} onChange={(e) => setPolPayDay(e.target.value)} required /></label>
-          <label style={{ fontSize: 12 }}>Minimum Payout (paise)<input className="adm2-input" type="number" value={polMinPaise} onChange={(e) => setPolMinPaise(e.target.value)} required /></label>
+          <label style={{ fontSize: 12 }}>Post-Settlement Hold (days, 0 = none)<input className="adm2-input" type="number" value={polHoldDays} onChange={(e) => setPolHoldDays(e.target.value)} required /></label>
+          <label style={{ fontSize: 12 }}>Payout Cadence (days, 2 = every 2 days)<input className="adm2-input" type="number" value={polIntervalDays} onChange={(e) => setPolIntervalDays(e.target.value)} required /></label>
+          <label style={{ fontSize: 12 }}>Schedule Anchor (Asia/Kolkata)<input className="adm2-input" placeholder="2026-12-22 09:00:00" value={polAnchorIst} onChange={(e) => setPolAnchorIst(e.target.value)} required /></label>
+          <label style={{ fontSize: 12 }}>Minimum Payout (paise, 0 = none)<input className="adm2-input" type="number" value={polMinPaise} onChange={(e) => setPolMinPaise(e.target.value)} required /></label>
           <label style={{ fontSize: 12, display: 'flex', alignItems: 'center', gap: 8, paddingTop: 18 }}>
             <input type="checkbox" checked={polEnabled} onChange={(e) => setPolEnabled(e.target.checked)} /> Enable real manual payouts
           </label>

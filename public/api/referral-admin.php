@@ -36,10 +36,13 @@ try {
         $campaignsCount = (int)$pdo->query('SELECT COUNT(*) FROM referral_campaigns')->fetchColumn();
         $openOps = (int)$pdo->query("SELECT COUNT(*) FROM referral_ops_queue WHERE status = 'open'")->fetchColumn();
         $openBatches = (int)$pdo->query("SELECT COUNT(*) FROM referral_payout_batches WHERE status IN ('prepared','approved','failed')")->fetchColumn();
+        $unsettledOrders = (int)$pdo->query("SELECT COUNT(*) FROM referral_order_attributions WHERE is_eligible = 1 AND is_test_order = 0 AND paid_at IS NOT NULL AND settlement_status <> 'settled'")->fetchColumn();
         jsonSuccess([
             'tracking_enabled' => referralTrackingEnabled(),
             'payouts_config_enabled' => referralPayoutsConfigEnabled(),
             'policy' => $policy,
+            'policy_summary' => REFERRAL_POLICY_SUMMARY,
+            'next_payout' => referralComputeNextPayoutInfo($policy),
             'counts' => [
                 'partners' => $partnersCount,
                 'active_partners' => $activePartners,
@@ -47,6 +50,7 @@ try {
                 'open_ops' => $openOps,
                 'open_batches' => $openBatches,
                 'missing_fees' => $expense['missing_fee_count'],
+                'unsettled_orders' => $unsettledOrders,
             ],
             'expense' => $expense,
         ]);
@@ -70,7 +74,7 @@ try {
 
             $lStmt = $pdo->prepare(
                 "SELECT
-                    COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status IN ('pending_hold','held_dispute','held_admin','available','reserved_payout') THEN amount_paise ELSE 0 END), 0) AS unpaid_paise,
+                    COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status IN ('awaiting_settlement','pending_hold','held_dispute','held_admin','available','reserved_payout') THEN amount_paise ELSE 0 END), 0) AS unpaid_paise,
                     COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status = 'available' THEN amount_paise ELSE 0 END), 0) AS available_paise,
                     COALESCE(SUM(CASE WHEN is_estimate = 0 AND is_test = 0 AND status = 'paid' THEN amount_paise ELSE 0 END), 0) AS paid_paise
                  FROM referral_commission_ledger WHERE partner_id = ?"
@@ -159,7 +163,11 @@ try {
              ORDER BY roa.order_created_at DESC LIMIT 200"
         );
         $stmt->execute($params);
-        jsonSuccess(['orders' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        $ordersOut = array_map(static function (array $o): array {
+            $o['batch_block_reason'] = referralComputeOrderBatchBlockReason($o);
+            return $o;
+        }, $stmt->fetchAll(PDO::FETCH_ASSOC));
+        jsonSuccess(['orders' => $ordersOut]);
     }
 
     if ($action === 'order_detail') {
@@ -356,6 +364,59 @@ try {
         header('X-Content-Type-Options: nosniff');
         echo $csv;
         exit;
+    }
+
+    if ($action === 'confirm_settlement') {
+        requireHttpMethod(['POST']);
+        $body = readJsonBody(16384);
+        $settledRaw = $body['settled_at'] ?? null;
+        $settledAt = is_int($settledRaw) ? $settledRaw : (is_numeric($settledRaw) ? (int)$settledRaw : (is_string($settledRaw) && $settledRaw !== '' ? (int)strtotime($settledRaw) : 0));
+        $res = referralConfirmOrderSettlement($pdo, [
+            'order_source' => sanitizeStringInput((string)($body['order_source'] ?? ''), 16),
+            'order_id' => sanitizeStringInput((string)($body['order_id'] ?? ''), 64),
+            'payment_id' => sanitizeStringInput((string)($body['payment_id'] ?? ''), 64),
+            'settlement_id' => sanitizeStringInput((string)($body['settlement_id'] ?? ''), 64),
+            'settlement_utr' => isset($body['settlement_utr']) ? sanitizeStringInput((string)$body['settlement_utr'], 64) : null,
+            'settled_at' => $settledAt,
+            'fee_paise' => isset($body['fee_paise']) && $body['fee_paise'] !== '' && $body['fee_paise'] !== null ? (int)$body['fee_paise'] : null,
+            'tax_paise' => isset($body['tax_paise']) && $body['tax_paise'] !== '' && $body['tax_paise'] !== null ? (int)$body['tax_paise'] : null,
+            'fee_includes_tax' => !array_key_exists('fee_includes_tax', $body) || (bool)$body['fee_includes_tax'],
+            'source' => 'admin_settlement_report',
+            'admin_user_id' => $adminId,
+            'note' => (string)($body['reason'] ?? $body['note'] ?? ''),
+        ]);
+        jsonSuccess($res);
+    }
+
+    if ($action === 'import_settlement_report') {
+        requireHttpMethod(['POST']);
+        $body = readJsonBody(131072);
+        $rows = is_array($body['rows'] ?? null) ? $body['rows'] : [];
+        $note = sanitizeStringInput((string)($body['note'] ?? 'Admin settlement report import'), 200);
+        if (empty($rows)) {
+            jsonError(400, 'Settlement report rows array is required.', 'empty_report');
+        }
+        $summary = referralImportSettlementReportRows($pdo, $rows, 'admin_settlement_report', $adminId, $note);
+        recordAdminAuditLog($pdo, $adminId, 'referral_settlement_import', 'referral_settlement', 'bulk', $summary);
+        jsonSuccess(['summary' => $summary]);
+    }
+
+    if ($action === 'sync_razorpay_settlements') {
+        requireHttpMethod(['POST']);
+        $body = readJsonBody(4096);
+        $cfg = loadAppConfig();
+        $tz = new DateTimeZone('Asia/Kolkata');
+        $nowDt = (new DateTimeImmutable('now', $tz));
+        $year = isset($body['year']) ? (int)$body['year'] : (int)$nowDt->format('Y');
+        $month = isset($body['month']) ? (int)$body['month'] : (int)$nowDt->format('n');
+        $day = isset($body['day']) && $body['day'] !== '' && $body['day'] !== null ? (int)$body['day'] : null;
+        $recon = referralFetchRazorpaySettlementRecon($cfg, $year, $month, $day);
+        if (empty($recon['ok'])) {
+            jsonError(502, 'Razorpay Settlement Recon API unavailable. Use manual settlement report upload/confirmation.', (string)($recon['error'] ?? 'recon_unavailable'));
+        }
+        $summary = referralImportSettlementReportRows($pdo, $recon['items'], 'razorpay_recon_api', $adminId, "Razorpay Recon {$year}-{$month}" . ($day ? "-{$day}" : ''));
+        recordAdminAuditLog($pdo, $adminId, 'referral_settlement_api_sync', 'referral_settlement', "{$year}-{$month}", $summary);
+        jsonSuccess(['summary' => $summary, 'fetched' => count($recon['items'])]);
     }
 
     if ($action === 'run_maintenance') {

@@ -58,6 +58,10 @@ interface PartnerEarning {
   gateway_fee_paise: number | null;
   gateway_tax_included_paise: number | null;
   fee_status: string;
+  settlement_status: string;
+  settled_at: number | null;
+  payout_state: 'awaiting_settlement_or_fee' | 'available' | 'in_payout_batch' | 'paid' | 'held_dispute';
+  block_reason: string | null;
   order_status: string;
   dispute_status: string;
   is_test_order: boolean;
@@ -67,7 +71,6 @@ interface PartnerEarning {
   estimated_commission_paise: number | null;
   commission_bps: number;
   policy_version: number;
-  hold_until: number | null;
   paid_at: number;
 }
 
@@ -105,10 +108,11 @@ interface PartnerDashboardData {
     commission_bps: number;
     attribution_window_days: number;
     hold_days: number;
-    payout_cutoff_day: number;
-    payout_day_of_month: number;
+    payout_interval_days: number;
+    payout_anchor_ist: string;
     min_payout_paise: number;
     payouts_enabled: boolean;
+    summary: string;
   };
   metrics: {
     raw_requests: number;
@@ -121,6 +125,8 @@ interface PartnerDashboardData {
   };
   balances: {
     estimated_paise: number;
+    awaiting_settlement_paise: number;
+    awaiting_settlement_or_fee_paise: number;
     pending_hold_paise: number;
     held_dispute_paise: number;
     held_admin_paise: number;
@@ -131,6 +137,9 @@ interface PartnerDashboardData {
   };
   next_payout: {
     date: string;
+    label_ist: string;
+    timezone: string;
+    interval_days: number;
     blocking_reason: string | null;
   };
   campaigns: PartnerCampaign[];
@@ -473,24 +482,24 @@ export const PartnerDashboardPage: React.FC = () => {
               <>
                 <div className="prt-grid-4">
                   <div className="prt-kpi">
-                    <span className="prt-kpi-label">Available to Pay</span>
+                    <span className="prt-kpi-label">Awaiting Settlement or Fee</span>
+                    <span className="prt-kpi-val" style={{ color: '#1E40AF' }}>{fmtInr(data.balances.awaiting_settlement_or_fee_paise)}</span>
+                    <span className="prt-kpi-sub">Includes unsettled earnings &amp; estimates pending Razorpay fee reconciliation</span>
+                  </div>
+                  <div className="prt-kpi">
+                    <span className="prt-kpi-label">Available for Next Payout</span>
                     <span className="prt-kpi-val" style={{ color: '#065F46' }}>{fmtInr(data.balances.available_paise)}</span>
-                    <span className="prt-kpi-sub">Fee-reconciled &amp; past {data.policy.hold_days}-day hold</span>
+                    <span className="prt-kpi-sub">Settled &amp; fee-confirmed · no extra hold · no minimum</span>
                   </div>
                   <div className="prt-kpi">
-                    <span className="prt-kpi-label">Pending / On Hold</span>
-                    <span className="prt-kpi-val" style={{ color: '#92400E' }}>{fmtInr(data.balances.pending_total_paise)}</span>
-                    <span className="prt-kpi-sub">In hold window or open dispute review</span>
+                    <span className="prt-kpi-label">Included in Payout Batch</span>
+                    <span className="prt-kpi-val" style={{ color: '#92400E' }}>{fmtInr(data.balances.reserved_payout_paise)}</span>
+                    <span className="prt-kpi-sub">Reserved for manual transfer{data.balances.held_dispute_paise > 0 ? ` · Dispute hold: ${fmtInr(data.balances.held_dispute_paise)}` : ''}</span>
                   </div>
                   <div className="prt-kpi">
-                    <span className="prt-kpi-label">Estimated (Awaiting Fee)</span>
-                    <span className="prt-kpi-val" style={{ color: '#1E40AF' }}>{fmtInr(data.balances.estimated_paise)}</span>
-                    <span className="prt-kpi-sub">Estimate only · not payable until Razorpay fee reconciled</span>
-                  </div>
-                  <div className="prt-kpi">
-                    <span className="prt-kpi-label">Total Paid Out</span>
+                    <span className="prt-kpi-label">Paid Out</span>
                     <span className="prt-kpi-val">{fmtInr(data.balances.paid_paise)}</span>
-                    <span className="prt-kpi-sub">Reserved in active batch: {fmtInr(data.balances.reserved_payout_paise)}</span>
+                    <span className="prt-kpi-sub">Completed transfers with UTR / reference</span>
                   </div>
                 </div>
 
@@ -520,9 +529,9 @@ export const PartnerDashboardPage: React.FC = () => {
                 <section className="prt-card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                     <div>
-                      <strong style={{ fontSize: 14.5 }}>Next Payout Schedule (Manual INR Transfer)</strong>
+                      <strong style={{ fontSize: 14.5 }}>Next Payout Run (Every {data.policy.payout_interval_days} Days · IST)</strong>
                       <div style={{ fontSize: 12.5, color: '#6B555D', marginTop: 2 }}>
-                        Cutoff: {data.policy.payout_cutoff_day}th of month (UTC) · Payout date: <strong>{data.next_payout.date}</strong> · Minimum: {fmtInr(data.policy.min_payout_paise)}
+                        Next processing date: <strong>{data.next_payout.label_ist}</strong> · Minimum payout: <strong>None (₹0.00)</strong>
                       </div>
                     </div>
                     <button type="button" className="prt-btn prt-btn-primary prt-btn-sm" onClick={() => { setTab('campaigns'); setCreatingOpen(true); }}>
@@ -535,7 +544,7 @@ export const PartnerDashboardPage: React.FC = () => {
                     </div>
                   )}
                   <div style={{ fontSize: 12, color: '#7C606A', lineHeight: 1.5 }}>
-                    <strong>How commission works:</strong> You earn {data.partner.commission_percent}% of net captured amount after discounts and actual Razorpay payment fee (which already includes GST). Free publishes, subscriptions, renewals, legacy credit plans, test orders, and self-referrals are excluded. Refunds reverse the corresponding commission share; post-payout refunds appear as deductions on the next statement.
+                    {data.policy.summary || "You earn 30% after payment gateway fees. Once Razorpay settles a payment, we include your available earnings in our every-two-days payout run. There’s no minimum payout."}
                   </div>
                 </section>
               </>
@@ -751,9 +760,10 @@ export const PartnerDashboardPage: React.FC = () => {
                               )}
                             </td>
                             <td>
-                              <span className={`prt-badge ${e.order_status === 'refunded' ? 'prt-badge-bad' : e.order_status === 'disputed' ? 'prt-badge-warn' : 'prt-badge-ok'}`}>
-                                {e.order_status}
+                              <span className={`prt-badge ${e.payout_state === 'paid' ? 'prt-badge-ok' : e.payout_state === 'available' ? 'prt-badge-ok' : e.payout_state === 'held_dispute' ? 'prt-badge-bad' : e.payout_state === 'in_payout_batch' ? 'prt-badge-warn' : 'prt-badge-info'}`}>
+                                {e.payout_state === 'paid' ? 'Paid' : e.payout_state === 'in_payout_batch' ? 'In payout batch' : e.payout_state === 'available' ? 'Available for next payout' : e.payout_state === 'held_dispute' ? 'Dispute exception' : 'Awaiting settlement/fee'}
                               </span>
+                              {e.block_reason && <div style={{ fontSize: 10.5, color: '#7C606A', marginTop: 3 }}>{e.block_reason}</div>}
                             </td>
                           </tr>
                         ))}
@@ -766,10 +776,10 @@ export const PartnerDashboardPage: React.FC = () => {
 
             {tab === 'statements' && (
               <section className="prt-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <h2 style={{ margin: 0, fontSize: 16 }}>Monthly Payout Statements</h2>
+                <h2 style={{ margin: 0, fontSize: 16 }}>Every-Two-Days Payout Statements</h2>
                 {data.statements.length === 0 ? (
                   <p style={{ color: '#7C606A', fontSize: 13 }}>
-                    No payout statements generated yet. Once your available balance meets the {fmtInr(data.policy.min_payout_paise)} minimum and payouts are enabled, monthly statements appear here.
+                    No payout statements generated yet. You earn 30% after payment gateway fees. Once Razorpay settles a payment, we include your available earnings in our every-two-days payout run. There’s no minimum payout.
                   </p>
                 ) : (
                   <div className="prt-table-wrap">
