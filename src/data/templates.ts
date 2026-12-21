@@ -973,6 +973,36 @@ export const TEMPLATES: TemplateConfig[] = [
     },
   },
   {
+    key: 'newyear3d',
+    category: 'celebration',
+    accent: '#F59E0B',
+    badge: '🎆',
+    title: {
+      hinglish: 'New Year 2027 3D Party',
+      english: 'New Year 2027 3D Party',
+    },
+    subtitle: {
+      hinglish: '3D midnight rooftop, 2027 marquee, fireworks & wish lanterns',
+      english: '3D midnight rooftop, 2027 marquee, fireworks & wish lanterns',
+    },
+    envelopeTitle: {
+      hinglish: 'Happy New Year 2027 🎆🥂',
+      english: 'Happy New Year 2027 🎆🥂',
+    },
+    envelopeSubtitle: {
+      hinglish: 'ne tumhare liye ek 3D midnight rooftop party banayi hai.',
+      english: 'built a 3D midnight rooftop party just for you.',
+    },
+    waIntro: {
+      hinglish: 'Happy New Year 2027! Rooftop fireworks aur wishes dekho 🎆🥂👇',
+      english: 'Happy New Year 2027! Open your 3D rooftop party gift 🎆🥂👇',
+    },
+    presets: {
+      hinglish: ['Countdown dekho, lantern udao aur fireworks jalao!'],
+      english: ['Enter the rooftop, launch fireworks & release a wish lantern!'],
+    },
+  },
+  {
     key: 'dreamybday',
     category: 'celebration',
     accent: '#DB2777',

@@ -28,6 +28,7 @@ export type TemplateKey =
   | 'dilsebook'
   | 'museum3d'
   | 'christmas3d'
+  | 'newyear3d'
   | 'dreamybday'
   | 'album3d'
   | 'myhero';
@@ -338,11 +339,21 @@ export interface CardPayload {
   };
   /** TPL-002 Christmas Wonderland 3D structured payload */
   christmas3d?: {
-    theme: 'snowfall' | 'evergreen' | 'midnight';
+    theme: 'snowfall' | 'evergreen' | 'midnight' | 'candycane';
     introLine: string;
     stops: string[];
     letterBody: string;
     musicTrack: 'jingle-bells' | 'soft-piano' | 'silent';
+  };
+  /** New Year 2027 3D Rooftop Party structured payload */
+  newyear3d?: {
+    theme: 'midnight' | 'champagne' | 'aurora';
+    year: string;
+    introLine: string;
+    memories: string[];
+    wishPrompt: string;
+    letterBody: string;
+    musicTrack: 'celebration' | 'soft-piano' | 'silent';
   };
   /** TPL-003 Dreamy 3D Birthday structured payload */
   dreamybday?: {

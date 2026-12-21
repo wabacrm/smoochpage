@@ -338,6 +338,7 @@ export const MyHeroBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle={manifest.name}
+        templatePriceInr={priceInr}
       />
     </div>
   );

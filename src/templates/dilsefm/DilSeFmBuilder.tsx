@@ -420,6 +420,7 @@ export const DilSeFmBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle="Dil Se FM Dedication"
+        templatePriceInr={priceInr}
       />
     </div>
   );

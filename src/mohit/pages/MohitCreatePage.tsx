@@ -1,5 +1,5 @@
 import { TemplateIcon } from '../components/TemplateIcon';
-import { DraftOwner } from '../../templates/runtime';
+import { DraftOwner, useTemplateDraft, useTemplateDraftStatus } from '../../templates/runtime';
 import { MohitAuthModal } from '../components/MohitAuthModal';
 import { stage } from '../../utils/funnel';
 import { useStage } from '../../utils/useStage';
@@ -32,7 +32,6 @@ import type {
   CardPayload,
   CouplePhotoPalette,
   LanguageMode,
-  SavedCardEntry,
   SenderPersona,
 } from '../../types/card';
 import {
@@ -48,7 +47,6 @@ import '../mohit.css';
 import { requestNotificationsRefresh } from '../../lib/notifications';
 import { templatePath } from '../../routes';
 
-const HISTORY_KEY = 'ptrexx_card_history_v1';
 
 const HEARD_FROM = [
   'Instagram ad',
@@ -113,17 +111,53 @@ const CreatorSession: React.FC = () => {
   const tpl = getTemplateByKey(product.templateKey);
   const [draftIframeLoaded, setDraftIframeLoaded] = useState(false);
 
+  type GenericDraft = {
+    lang: LanguageMode;
+    persona: SenderPersona;
+    toName: string;
+    fromName: string;
+    message: string;
+    photoDataUrl?: string;
+    photoPalette?: CouplePhotoPalette;
+  };
+  const emptyGenericDraft = React.useMemo<GenericDraft>(
+    () => ({
+      lang: 'hinglish',
+      persona: 'b',
+      toName: '',
+      fromName: '',
+      message: '',
+    }),
+    []
+  );
+  const classicDraftId = `classic:${product.templateKey}`;
+  const [classicDraft, setClassicDraft, clearClassicDraft] = useTemplateDraft<GenericDraft>(
+    classicDraftId,
+    emptyGenericDraft
+  );
+  const draftStatus = useTemplateDraftStatus(classicDraftId);
+
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [lang, setLang] = useState<LanguageMode>('hinglish');
-  const [persona, setPersona] = useState<SenderPersona>('b');
-  const [toName, setToName] = useState('');
-  const [fromName, setFromName] = useState('');
-  const [message, setMessage] = useState('');
+  const lang = classicDraft.lang;
+  const persona = classicDraft.persona;
+  const toName = classicDraft.toName;
+  const fromName = classicDraft.fromName;
+  const message = classicDraft.message;
+  const photoDataUrl = classicDraft.photoDataUrl;
+  const photoPalette = classicDraft.photoPalette;
+
+  const setLang = (v: LanguageMode) => setClassicDraft((p) => ({ ...p, lang: v }));
+  const setPersona = (v: SenderPersona) => setClassicDraft((p) => ({ ...p, persona: v }));
+  const setToName = (v: string) => setClassicDraft((p) => ({ ...p, toName: v }));
+  const setFromName = (v: string) => setClassicDraft((p) => ({ ...p, fromName: v }));
+  const setMessage = (v: string) => setClassicDraft((p) => ({ ...p, message: v }));
+  const setPhotoDataUrl = (v: string | undefined) => setClassicDraft((p) => ({ ...p, photoDataUrl: v }));
+  const setPhotoPalette = (v: CouplePhotoPalette | undefined) => setClassicDraft((p) => ({ ...p, photoPalette: v }));
+
+  // Passcode is strictly kept in memory and never persisted to drafts.
   const [passcode, setPasscode] = useState('');
 
-  // Photo Upload with 0->100% progress ring
-  const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
-  const [photoPalette, setPhotoPalette] = useState<CouplePhotoPalette | undefined>(undefined);
+  // Photo Upload state
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [stepError, setStepError] = useState<string | null>(null);
@@ -134,6 +168,8 @@ const CreatorSession: React.FC = () => {
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const publishingRef = useRef(false);
+  const pendingPublishAfterLogin = useRef(false);
+  const [paidUnlocked, setPaidUnlocked] = useState(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -190,8 +226,7 @@ const CreatorSession: React.FC = () => {
     try {
       const url = await compressImageToDataUrl(file, 210, 0.56);
       const pal = await extractPaletteFromImage(url);
-      setPhotoDataUrl(url);
-      setPhotoPalette(pal);
+      setClassicDraft((p) => ({ ...p, photoDataUrl: url, photoPalette: pal }));
     } catch {
       setUploadError('Could not process that photo. Please try another image.');
     } finally {
@@ -200,8 +235,12 @@ const CreatorSession: React.FC = () => {
     }
   };
 
-  const finalizePublish = async () => {
-    if (!user) { setLoginOpen(true); return; }
+  const finalizePublish = async (skipClientGate = false) => {
+    if (!user) {
+      pendingPublishAfterLogin.current = true;
+      setLoginOpen(true);
+      return;
+    }
     if (publishingRef.current) return;
     publishingRef.current = true;
     setPublishing(true);
@@ -214,6 +253,7 @@ const CreatorSession: React.FC = () => {
       if (!res.ok) {
         setPublishError(res.error);
         if (res.code === 'no_credits' || (res.code as string) === 'template_purchase_required') {
+          setPaidUnlocked(false);
           setCheckoutOpen(true);
         }
         return;
@@ -221,6 +261,7 @@ const CreatorSession: React.FC = () => {
 
       if (res.source === 'server') {
         void refreshUserEntitlements();
+        clearClassicDraft();
       }
 
       const url = res.url;
@@ -228,24 +269,13 @@ const CreatorSession: React.FC = () => {
       setStep(3);
       setFeedbackOpen(true);
 
-      try {
-        const raw = localStorage.getItem(HISTORY_KEY);
-        const prev: SavedCardEntry[] = raw ? JSON.parse(raw) : [];
-        const safePayload: CardPayload = { ...payload };
-        delete safePayload.pc;
-        delete safePayload.ue;
-        const entry: SavedCardEntry = { id: res.id || payload.i, url, createdAt: Date.now(), payload: safePayload };
-        localStorage.setItem(HISTORY_KEY, JSON.stringify([entry, ...prev].slice(0, 25)));
-
-      } catch {
-        // ignore storage quota errors
-      }
       // The published card now exists server-side: refresh the notification feed (real timestamp, deep link).
       requestNotificationsRefresh();
     } finally {
       publishingRef.current = false;
       setPublishing(false);
     }
+    void skipClientGate;
   };
 
   const isPaidTemplate = Boolean(product.isPro ?? product.price > 0);
@@ -256,18 +286,44 @@ const CreatorSession: React.FC = () => {
   );
   const hasPublishEntitlement =
     !isPaidTemplate ||
+    paidUnlocked ||
     ownsCurrentTemplate ||
     entitlements.has_unlimited ||
     entitlements.credits_remaining > 0;
 
   const handleSharePublish = () => {
-    if (!user) { setLoginOpen(true); return; }
+    if (!user) {
+      pendingPublishAfterLogin.current = true;
+      setLoginOpen(true);
+      return;
+    }
     if (!hasPublishEntitlement) {
       setCheckoutOpen(true);
       return;
     }
-    finalizePublish();
+    void finalizePublish();
   };
+
+  React.useEffect(() => {
+    if (user && pendingPublishAfterLogin.current) {
+      pendingPublishAfterLogin.current = false;
+      void refreshUserEntitlements().then((latest) => {
+        const owns = Boolean(
+          latest.owned_templates?.some(
+            (t) => t.template_slug === product.slug || t.template_key === product.templateKey
+          )
+        );
+        const entitled =
+          !isPaidTemplate || owns || latest.has_unlimited || latest.credits_remaining > 0;
+        if (!entitled) {
+          setCheckoutOpen(true);
+          return;
+        }
+        void finalizePublish(true);
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   const handleSendEmail = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,6 +418,31 @@ const CreatorSession: React.FC = () => {
           {product.title} <TemplateIcon product={product} compact/>
         </span>
       </header>
+      {draftStatus.message && step < 3 && (
+        <div
+          role="status"
+          data-testid="draft-save-status"
+          data-state={draftStatus.state}
+          style={{
+            textAlign: 'center',
+            fontSize: 11.5,
+            fontWeight: 600,
+            padding: '5px 12px',
+            color:
+              draftStatus.state === 'error' || draftStatus.state === 'conflict'
+                ? '#BE123C'
+                : draftStatus.state === 'saved'
+                  ? '#15803D'
+                  : 'var(--m-mute)',
+            background:
+              draftStatus.state === 'error' || draftStatus.state === 'conflict'
+                ? '#FFF1F2'
+                : 'transparent',
+          }}
+        >
+          {draftStatus.message}
+        </div>
+      )}
 
       <main className="m-create-main">
         {/* STEP 1: THE GIFT FORM */}
@@ -799,8 +880,9 @@ const CreatorSession: React.FC = () => {
           void refreshUserEntitlements();
         }}
         onContinue={() => {
+          setPaidUnlocked(true);
           setCheckoutOpen(false);
-          void finalizePublish();
+          void finalizePublish(true);
         }}
       />
     </div>

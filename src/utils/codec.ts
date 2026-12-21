@@ -21,7 +21,28 @@ const VALID_TEMPLATES: TemplateKey[] = [
   'membook',
   'diwali',
   'dinner',
+  'starlight',
+  'boardexam',
+  'openwhen',
+  'photopuzzle',
   'midnightbday',
+  'bdaycountdown',
+  'missionmanana',
+  'bestieworld',
+  'dilsefm',
+  'littleworld',
+  'ourlittleworld',
+  'supposedtobehere',
+  'makeyourown',
+  'oursong',
+  'nightoflights',
+  'dilsebook',
+  'museum3d',
+  'christmas3d',
+  'newyear3d',
+  'dreamybday',
+  'album3d',
+  'myhero',
 ];
 
 const VALID_THEMES: CardTheme[] = ['parchment', 'blush', 'midnight', 'matcha', 'indian', 'photo'];
@@ -292,18 +313,51 @@ export type SmartShareResult =
   | { ok: true; url: string; id?: string; source: 'server' | 'hash' }
   | { ok: false; code: 'no_credits' | 'unauthorized' | 'server_error'; status: number; error: string };
 
+export type SaveCardOptions = {
+  origin?: string;
+  editCardId?: string;
+};
+
 export async function saveCardAndBuildShareUrl(
   payload: CardPayload,
-  origin = typeof window !== 'undefined' ? window.location.origin : 'https://smoochpage.store'
+  originOrOptions?: string | SaveCardOptions
 ): Promise<SmartShareResult> {
+  const defaultOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://smoochpage.store';
+  let origin = defaultOrigin;
+  let editCardId: string | undefined;
+
+  if (typeof originOrOptions === 'string' && originOrOptions.trim() !== '') {
+    const trimmed = originOrOptions.trim();
+    if (/^https?:\/\//i.test(trimmed)) {
+      origin = trimmed.replace(/\/+$/, '');
+    } else {
+      // Backward compatibility for builders passing `editCardId || undefined` as the 2nd arg
+      editCardId = trimmed;
+    }
+  } else if (originOrOptions && typeof originOrOptions === 'object') {
+    if (originOrOptions.origin && /^https?:\/\//i.test(originOrOptions.origin.trim())) {
+      origin = originOrOptions.origin.trim().replace(/\/+$/, '');
+    }
+    if (originOrOptions.editCardId && originOrOptions.editCardId.trim()) {
+      editCardId = originOrOptions.editCardId.trim();
+    }
+  }
+
+  const isUpdate = Boolean(editCardId && /^[a-z0-9]{5,12}$/i.test(editCardId));
+  const requestBody: CardPayload = isUpdate ? { ...payload, i: editCardId!.toLowerCase() } : payload;
+  const endpoint = isUpdate
+    ? `/api/card.php?action=update&id=${encodeURIComponent(editCardId!.toLowerCase())}`
+    : '/api/card.php';
+
   try {
-    const data = await apiRequest<{ id?: string; ok?: boolean }>('/api/card.php', {
-      method: 'POST',
+    const data = await apiRequest<{ id?: string; ok?: boolean }>(endpoint, {
+      method: isUpdate ? 'PUT' : 'POST',
       auth: true,
-      body: payload,
+      body: requestBody,
     });
     if (data.ok && data.id) {
-      stage('published');
+      if (!isUpdate) stage('published');
       return {
         ok: true,
         url: `${origin}/${payload.k}/#c=${data.id}`,

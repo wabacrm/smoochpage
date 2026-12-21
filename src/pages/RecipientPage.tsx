@@ -391,6 +391,36 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
         </Suspense>
       );
     }
+    if (payload.k === 'newyear3d' && payload.newyear3d) {
+      const n3 = payload.newyear3d;
+      return (
+        <Suspense fallback={<PageSkeleton />}>
+          <registeredTemplate.ExperienceComponent
+            manifest={registeredTemplate.manifest}
+            data={{
+              recipientName: payload.t,
+              senderName: payload.f,
+              theme: n3.theme,
+              year: n3.year,
+              introLine: n3.introLine,
+              memories: n3.memories,
+              wishPrompt: n3.wishPrompt,
+              letterBody: n3.letterBody,
+              musicTrack: n3.musicTrack,
+            }}
+            mode="published"
+            cardId={payload.i}
+            onShare={() => {
+              if (typeof navigator !== 'undefined' && navigator.share) {
+                void navigator.share({ title: `Happy New Year ${n3.year || '2027'}, ${payload.t}!`, url: window.location.href }).catch(() => {});
+              } else if (typeof navigator !== 'undefined' && navigator.clipboard) {
+                void navigator.clipboard.writeText(window.location.href);
+              }
+            }}
+          />
+        </Suspense>
+      );
+    }
     if (payload.k === 'museum3d' && payload.museum3d) {
       const m3 = payload.museum3d;
       return (
@@ -432,6 +462,7 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
               theme: dsb.theme,
               originCity: dsb.originCity,
               headline: dsb.headline,
+              photos: dsb.photos,
               songs: dsb.songs,
               chats: dsb.chats,
               dedicationNote: dsb.dedicationNote,

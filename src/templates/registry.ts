@@ -19,6 +19,7 @@ import { NIGHTOFLIGHTS_MANIFEST } from './nightoflights/manifest';
 import { DILSEBOOK_MANIFEST } from './dilsebook/manifest';
 import { MUSEUM3D_MANIFEST } from './museum3d/manifest';
 import { CHRISTMAS3D_MANIFEST } from './christmas3d/manifest';
+import { NEWYEAR3D_MANIFEST } from './newyear3d/manifest';
 import { DREAMYBDAY_MANIFEST } from './dreamybday/manifest';
 import { ALBUM3D_MANIFEST } from './album3d/manifest';
 import { MYHERO_MANIFEST } from './myhero/manifest';
@@ -288,6 +289,18 @@ registerTemplate({
   ExperienceComponent: lazy(() =>
     import('./christmas3d/Christmas3DExperience').then((m) => ({
       default: m.Christmas3DExperience as unknown as ComponentType<TemplateExperienceProps>,
+    }))
+  ),
+});
+
+registerTemplate({
+  manifest: NEWYEAR3D_MANIFEST,
+  BuilderComponent: lazy(() =>
+    import('./newyear3d/NewYear3DBuilder').then((m) => ({ default: m.NewYear3DBuilder }))
+  ),
+  ExperienceComponent: lazy(() =>
+    import('./newyear3d/NewYear3DExperience').then((m) => ({
+      default: m.NewYear3DExperience as unknown as ComponentType<TemplateExperienceProps>,
     }))
   ),
 });

@@ -286,7 +286,7 @@ export const OurLittleWorldBuilder: React.FC<TemplateBuilderProps> = ({
       </div>
 
       <MohitAuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} onSuccess={() => { setAuthModalOpen(false); void refreshUserEntitlements(); }} />
-      <ProUpgradeModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onUnlocked={() => { setCheckoutOpen(false); void refreshUserEntitlements(); }} templateSlug={productSlug} templateTitle="Our Little World" />
+      <ProUpgradeModal open={checkoutOpen} onClose={() => setCheckoutOpen(false)} onUnlocked={() => { setCheckoutOpen(false); void refreshUserEntitlements(); }} templateSlug={productSlug} templateTitle="Our Little World" templatePriceInr={priceInr} />
     </div>
   );
 };

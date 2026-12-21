@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
     'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
-    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'dreamybday', 'album3d', 'myhero',
+    'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'newyear3d', 'dreamybday', 'album3d', 'myhero',
 ];
 
 const ALLOWED_CARD_THEMES = [
@@ -1291,10 +1291,10 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
 
     if ($tplKey === 'christmas3d') {
         $rawC3 = is_array($data['christmas3d'] ?? null) ? $data['christmas3d'] : [];
-        $allowedThemes = ['snowfall', 'evergreen', 'midnight'];
+        $allowedThemes = ['snowfall', 'evergreen', 'midnight', 'candycane'];
         $c3Theme = (string)($rawC3['theme'] ?? 'snowfall');
         if (!in_array($c3Theme, $allowedThemes, true)) $c3Theme = 'snowfall';
-        $introLine = sanitizeStringInput($rawC3['introLine'] ?? 'A snowy little wonderland built just for your December.', 180);
+        $introLine = sanitizeStringInput($rawC3['introLine'] ?? 'A snowy little wonderland built just for your December.', 200);
         $letterBody = sanitizeStringInput($rawC3['letterBody'] ?? 'Merry Christmas!', 800);
         if (mb_strlen($letterBody, 'UTF-8') < 5) {
             $onError(400, 'Christmas letter must be at least 5 characters', 'invalid_christmas3d_letter');
@@ -1316,6 +1316,43 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
             'theme' => $c3Theme,
             'introLine' => $introLine,
             'stops' => $stops,
+            'letterBody' => $letterBody,
+            'musicTrack' => $musicTrack,
+        ];
+    }
+
+    if ($tplKey === 'newyear3d') {
+        $rawN3 = is_array($data['newyear3d'] ?? null) ? $data['newyear3d'] : [];
+        $allowedThemes = ['midnight', 'champagne', 'aurora'];
+        $n3Theme = (string)($rawN3['theme'] ?? 'midnight');
+        if (!in_array($n3Theme, $allowedThemes, true)) $n3Theme = 'midnight';
+        $year = preg_replace('/[^0-9]/', '', (string)($rawN3['year'] ?? '2027'));
+        if (strlen($year) !== 4) $year = '2027';
+        $introLine = sanitizeStringInput($rawN3['introLine'] ?? 'Step onto our private midnight rooftop for 2027.', 200);
+        $wishPrompt = sanitizeStringInput($rawN3['wishPrompt'] ?? 'More laughter, bold dreams & nights under city lights together.', 180);
+        $letterBody = sanitizeStringInput($rawN3['letterBody'] ?? 'Happy New Year 2027!', 800);
+        if (mb_strlen($letterBody, 'UTF-8') < 5) {
+            $onError(400, 'New Year letter must be at least 5 characters', 'invalid_newyear3d_letter');
+        }
+        $rawMems = is_array($rawN3['memories'] ?? null) ? $rawN3['memories'] : [];
+        $memories = [];
+        foreach (array_slice($rawMems, 0, 3) as $mm) {
+            $mv = sanitizeStringInput($mm, 140);
+            if ($mv !== '') $memories[] = $mv;
+        }
+        if (count($memories) === 0) {
+            $memories = ['Cheers to every memory we made this year'];
+        }
+        $allowedTracks = ['celebration', 'soft-piano', 'silent'];
+        $musicTrack = (string)($rawN3['musicTrack'] ?? 'celebration');
+        if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'celebration';
+        $clean['m'] = mb_substr($letterBody, 0, 400, 'UTF-8');
+        $clean['newyear3d'] = [
+            'theme' => $n3Theme,
+            'year' => $year,
+            'introLine' => $introLine,
+            'memories' => $memories,
+            'wishPrompt' => $wishPrompt,
             'letterBody' => $letterBody,
             'musicTrack' => $musicTrack,
         ];

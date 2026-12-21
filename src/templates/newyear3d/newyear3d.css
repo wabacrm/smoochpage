@@ -1,0 +1,364 @@
+.ny3d-root {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  min-height: 540px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  background: #060918;
+  color: #f8fafc;
+}
+
+.ny3d-stage {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 540px;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.ny3d-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.ny3d-hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(3, 5, 17, 0.78), transparent);
+}
+
+.ny3d-hud-top > * {
+  pointer-events: auto;
+}
+
+.ny3d-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.68);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fef9c3;
+  max-width: 65%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ny3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ny3d-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 10, 26, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ny3d-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ny3d-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 18px;
+  background: radial-gradient(circle at 50% 40%, rgba(28, 36, 79, 0.16), rgba(3, 5, 17, 0.6));
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+}
+
+.ny3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.12);
+  color: #fde047;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+}
+
+.ny3d-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(30px, 6.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.06;
+  margin: 0 0 10px;
+}
+
+.ny3d-title em {
+  font-style: italic;
+  color: #fde047;
+}
+
+.ny3d-sub {
+  margin: 0 0 16px;
+  max-width: 420px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(248, 250, 252, 0.88);
+}
+
+.ny3d-countdown {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(56px, 72px));
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.ny3d-cd-box {
+  padding: 10px 6px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.ny3d-cd-num {
+  font-size: 22px;
+  font-weight: 800;
+  color: #fef08a;
+  line-height: 1.1;
+}
+
+.ny3d-cd-lbl {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.78;
+  margin-top: 2px;
+}
+
+.ny3d-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  border: none;
+  color: #0b0e1f;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(245, 158, 11, 0.35);
+}
+
+.ny3d-hud-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(3, 5, 17, 0.85), transparent);
+}
+
+.ny3d-hud-bottom > * {
+  pointer-events: auto;
+}
+
+.ny3d-caption {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.ny3d-dock {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(6, 10, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  scrollbar-width: none;
+}
+
+.ny3d-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.ny3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ny3d-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ny3d-btn.is-active {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #0b0e1f;
+}
+
+.ny3d-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(3, 5, 17, 0.78);
+  backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ny3d-card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 22px;
+  padding: 22px;
+  background: linear-gradient(155deg, #111834, #1e1639);
+  border: 1px solid rgba(250, 204, 21, 0.3);
+  color: #f8fafc;
+  position: relative;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.ny3d-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ny3d-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 14px;
+  background: #fffdf8;
+  color: #1f1720;
+  margin: 12px 0;
+}
+
+.ny3d-strip-frame {
+  padding: 14px 12px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #1a1f45, #431b46);
+  color: #fef9c3;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.ny3d-wish-input {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  padding: 10px 12px;
+  font-size: 16px;
+  margin: 10px 0 12px;
+}
+
+.ny3d-side-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 94px;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ny3d-polaroid {
+  width: 100%;
+  max-width: 310px;
+  padding: 12px 12px 18px;
+  border-radius: 8px;
+  background: #fff;
+  color: #1a1520;
+  text-align: center;
+  transform: rotate(1.5deg);
+}
+
+.ny3d-polaroid img {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  margin-bottom: 10px;
+}

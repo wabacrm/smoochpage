@@ -441,6 +441,7 @@ export const BestieWorldBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle="Bestie World Friendship"
+        templatePriceInr={priceInr}
       />
     </div>
   );

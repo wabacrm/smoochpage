@@ -1,53 +1,431 @@
 .x3d-root {
-  min-height: 100%;
+  position: relative;
   width: 100%;
   max-width: 100%;
+  height: 100%;
+  min-height: 540px;
   display: flex;
   flex-direction: column;
-  overflow-x: clip;
-  font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  background: #091426;
+  color: #f8fafc;
 }
 
-.x3d-hud {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 14px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.x3d-canvas-wrap {
-  width: 100%;
-  height: 350px;
-  min-height: 300px;
+.x3d-canvas-stage {
   position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 540px;
+  overflow: hidden;
+  touch-action: none;
 }
 
-.x3d-controls {
+.x3d-canvas-stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* Top HUD bar */
+.x3d-hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
   padding: 12px 14px;
-  justify-content: center;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgba(6, 13, 30, 0.72), transparent);
 }
 
-.x3d-btn {
+.x3d-hud-top > * {
+  pointer-events: auto;
+}
+
+.x3d-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 12px;
   border-radius: 999px;
-  padding: 7px 14px;
+  background: rgba(8, 17, 36, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  max-width: 65%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.x3d-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.x3d-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(8, 17, 36, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  transition: transform 0.15s ease, background 0.15s ease;
 }
 
-.x3d-card {
-  margin: 0 14px 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.09);
+.x3d-icon-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.18);
+}
+
+/* Intro / Welcome Overlay */
+.x3d-intro {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 20px;
+  background: radial-gradient(circle at 50% 42%, rgba(12, 26, 52, 0.14), rgba(5, 11, 24, 0.56));
+  backdrop-filter: blur(1px);
+  -webkit-backdrop-filter: blur(1px);
+}
+
+.x3d-intro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.x3d-intro-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 700;
+  line-height: 1.08;
+  margin: 0 0 10px;
+  text-shadow: 0 6px 26px rgba(0, 0, 0, 0.55);
+}
+
+.x3d-intro-title em {
+  font-style: italic;
+  color: #fde047;
+}
+
+.x3d-intro-sub {
+  margin: 0 0 22px;
+  max-width: 420px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(248, 250, 252, 0.9);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.x3d-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 28px;
+  border-radius: 999px;
+  border: none;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.x3d-cta:hover {
+  transform: translateY(-2px) scale(1.02);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48);
+}
+
+/* Bottom Stop Bar + Caption */
+.x3d-hud-bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  pointer-events: none;
+  background: linear-gradient(to top, rgba(6, 13, 30, 0.8), transparent);
+}
+
+.x3d-hud-bottom > * {
+  pointer-events: auto;
+}
+
+.x3d-stop-caption {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(8, 17, 36, 0.66);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  text-align: center;
+}
+
+.x3d-dock {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(8, 17, 36, 0.64);
   border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  scrollbar-width: none;
+}
+
+.x3d-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.x3d-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.x3d-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.x3d-btn.is-active {
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+/* Virtual Walk Joystick (bottom-left above dock) */
+.x3d-joy {
+  position: absolute;
+  left: 14px;
+  bottom: 94px;
+  z-index: 21;
+  width: 72px;
+  height: 72px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  user-select: none;
+}
+
+.x3d-joy-knob {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+/* Right zoom controls */
+.x3d-side-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 96px;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Modal overlays (Letter / Polaroid Snapshot) */
+.x3d-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  background: rgba(4, 10, 22, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.x3d-letter-card {
+  width: 100%;
+  max-width: 400px;
+  border-radius: 22px;
+  padding: 22px;
+  background: linear-gradient(155deg, #fffdf8, #fff3e9);
+  color: #26191e;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  position: relative;
+}
+
+.x3d-letter-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #b91c1c;
+}
+
+.x3d-letter-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 24px;
+  margin: 4px 0 12px;
+  color: #1f1417;
+}
+
+.x3d-letter-body {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  color: #4a373d;
+  white-space: pre-wrap;
+}
+
+.x3d-letter-sign {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-style: italic;
+  font-size: 16px;
+  color: #7f1d1d;
+  margin-bottom: 14px;
+}
+
+.x3d-polaroid {
+  width: 100%;
+  max-width: 310px;
+  padding: 12px 12px 20px;
+  border-radius: 8px;
+  background: #fff;
+  color: #23181b;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.52);
+  text-align: center;
+  transform: rotate(-1.5deg);
+}
+
+.x3d-polaroid img {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  margin-bottom: 10px;
+}
+
+.x3d-polaroid-cap {
+  font-family: 'Caveat', 'Playfair Display', cursive;
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.x3d-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  background: #fff;
+  color: #23181b;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.x3d-fallback {
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  gap: 10px;
+}
+
+.x3d-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  background: #fff;
+  pointer-events: none;
+  animation: x3dFlash 0.45s ease-out forwards;
+}
+
+@keyframes x3dFlash {
+  0% { opacity: 0.92; }
+  100% { opacity: 0; }
+}
+
+@media (max-width: 520px) {
+  .x3d-joy {
+    width: 60px;
+    height: 60px;
+    bottom: 88px;
+  }
+  .x3d-joy-knob {
+    width: 24px;
+    height: 24px;
+  }
+  .x3d-side-controls {
+    bottom: 90px;
+  }
+  .x3d-canvas-stage {
+    min-height: 500px;
+  }
 }

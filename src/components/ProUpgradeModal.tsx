@@ -13,6 +13,7 @@ import {
   type PlanId,
   type ProLicense,
   type SubscriptionPlanId,
+  type UserEntitlements,
 } from '../utils/payment';
 import { sound } from '../utils/sound';
 import { authPath } from '../routes';
@@ -25,7 +26,7 @@ interface ProUpgradeModalProps {
   templateTitle?: string;
   templatePriceInr?: number;
   onClose: () => void;
-  onUnlocked: (license: ProLicense) => void;
+  onUnlocked: (license: ProLicense, entitlements?: UserEntitlements) => void;
   onContinue?: () => void;
 }
 
@@ -188,19 +189,19 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
       customerName: (user.name || '').trim(),
       customerEmail: (user.email || '').trim(),
       customerPhone: cleanPhone,
-      onSuccess: (license) => {
+      onSuccess: (license, latestEntitlements) => {
         setLoading(false);
         setReceipt(license);
         sound.playCelebration();
-        onUnlocked(license);
+        onUnlocked(license, latestEntitlements);
       },
       onCancel: () => {
         setLoading(false);
-        setError('Payment was cancelled. No amount was charged.');
+        setError('Payment was cancelled. No amount was charged — your draft is still saved.');
       },
       onError: (msg) => {
         setLoading(false);
-        setError(msg || 'Payment verification failed. Please contact support if charged.');
+        setError(msg || 'Payment verification failed. Your draft is saved — please do not pay again if an amount was debited.');
       },
     });
   };

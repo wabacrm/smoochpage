@@ -323,6 +323,7 @@ export const Museum3DBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle={manifest.name}
+        templatePriceInr={priceInr}
       />
     </div>
   );

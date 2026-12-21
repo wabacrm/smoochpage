@@ -11,7 +11,7 @@ import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
 import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
-import { useTemplateDraft } from '../runtime';
+import { useTemplateDraft, useTemplateDraftStatus } from '../runtime';
 import type { TemplateBuilderProps } from '../types';
 import { MidnightBdayExperience } from './MidnightBdayExperience';
 import {
@@ -32,6 +32,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   const [searchParams] = useSearchParams();
   const entitlements = useEntitlements();
   const [draft, setDraft, clearDraft] = useTemplateDraft<MidnightBdayData>(manifest.id, MIDNIGHTBDAY_DEFAULT_DATA);
+  const draftStatus = useTemplateDraftStatus(manifest.id);
   const [editPending, setEditPending] = useState(searchParams.has('edit'));
   const [openStep, setOpenStep] = useState<number>(1);
   const [previewDevice, setPreviewDevice] = useState<'phone' | 'desktop'>('phone');
@@ -42,6 +43,9 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const publishingRef = React.useRef(false);
+  const pendingPublishAfterLogin = React.useRef(false);
+  const paidUnlockRef = React.useRef(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -122,7 +126,8 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
     }
   };
 
-  const finalizePublish = async () => {
+  const finalizePublish = async (skipClientGate = false) => {
+    if (publishingRef.current) return;
     setPublishError(null);
     for (const s of [1, 2, 3]) {
       const err = validateMidnightBdayStep(s, draft);
@@ -135,14 +140,16 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
     setStepError(null);
 
     if (!user) {
+      pendingPublishAfterLogin.current = true;
       setAuthModalOpen(true);
       return;
     }
-    if (!canPublish) {
+    if (!skipClientGate && !paidUnlockRef.current && !canPublish) {
       setCheckoutOpen(true);
       return;
     }
 
+    publishingRef.current = true;
     setPublishing(true);
     try {
       const payload: CardPayload = {
@@ -171,9 +178,10 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         },
       };
 
-      const res = await saveCardAndBuildShareUrl(payload, editCardId || undefined);
+      const res = await saveCardAndBuildShareUrl(payload, editCardId ? { editCardId } : undefined);
       if (!res.ok) {
         if (res.status === 402 || res.code === 'no_credits') {
+          paidUnlockRef.current = false;
           setCheckoutOpen(true);
         }
         setPublishError(res.error || 'Could not publish Midnight Birthday Bash.');
@@ -184,10 +192,25 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         return;
       }
       setPublishedUrl(res.url);
+      if (!editCardId) {
+        clearDraft();
+      }
+      void refreshUserEntitlements();
     } finally {
+      publishingRef.current = false;
       setPublishing(false);
     }
   };
+
+  useEffect(() => {
+    if (user && pendingPublishAfterLogin.current) {
+      pendingPublishAfterLogin.current = false;
+      void refreshUserEntitlements().then(() => {
+        void finalizePublish();
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user]);
 
   return (
     <div className="mbd-builder" style={{ minHeight: '100dvh', background: '#FAF7F5', color: '#1D223B' }}>
@@ -212,10 +235,31 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         >
           <ArrowLeft size={16} /> Back
         </Link>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>Midnight Birthday Bash</div>
+        <div style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
+          <div style={{ fontWeight: 800, fontSize: 15 }}>Midnight Birthday Bash</div>
+          {draftStatus.message && (
+            <span
+              role="status"
+              data-testid="draft-save-status"
+              data-state={draftStatus.state}
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color:
+                  draftStatus.state === 'error' || draftStatus.state === 'conflict'
+                    ? '#BE123C'
+                    : draftStatus.state === 'saved'
+                      ? '#15803D'
+                      : '#64748B',
+              }}
+            >
+              {draftStatus.message}
+            </span>
+          )}
+        </div>
         <button
           type="button"
-          onClick={finalizePublish}
+          onClick={() => void finalizePublish()}
           disabled={publishing || uploadingIdx !== null || editPending}
           style={{
             background: '#F43F5E',
@@ -550,11 +594,12 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         open={checkoutOpen}
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
+          paidUnlockRef.current = true;
           void refreshUserEntitlements();
         }}
         onContinue={() => {
           setCheckoutOpen(false);
-          void finalizePublish();
+          void finalizePublish(true);
         }}
         templateSlug={productSlug}
         templateTitle="Midnight Birthday Bash"

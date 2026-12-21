@@ -48,6 +48,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
   const { products, loading: catalogLoading, source: catalogSource } = useCatalog();
   const ready = !catalogLoading || catalogSource !== 'fallback';
   const product = getMohitProduct(slug, products);
+  const createLabel = product.price > 0 ? 'Create now' : 'Start free';
   const entitlements = useEntitlements();
   const ownsProduct = Boolean(
     entitlements.owned_templates?.some(
@@ -305,7 +306,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
             <div ref={heroCtaRef} className="m-loveflix-actions">
               <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
                 {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-                <span>Start free</span>
+                <span>{createLabel}</span>
                 <ArrowRight size={15} />
               </button>
               <a
@@ -368,7 +369,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
           </div>
           <button type="button" className="m-loveflix-btn" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={handleUseTemplate}>
             {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-            <span>Start free</span>
+            <span>{createLabel}</span>
             <ArrowRight size={15} />
           </button>
         </div>
@@ -532,7 +533,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
                 onClick={handleUseTemplate}
               >
                 {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-                <span>Start free</span>
+                <span>{createLabel}</span>
                 <ArrowRight size={16} />
               </button>
               <Link
@@ -878,7 +879,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
               onClick={handleUseTemplate}
             >
               {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-              <span>Start free</span>
+              <span>{createLabel}</span>
               <ArrowRight size={16} />
             </button>
             {product.price > 0 && !ownsProduct && (
@@ -968,7 +969,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
             onClick={handleUseTemplate}
           >
             {creatingNav && <span className="m-btn-spinner" aria-hidden="true" />}
-            <span>Start free</span>
+            <span>{createLabel}</span>
             <ArrowRight size={15} />
           </button>
         </div>
@@ -1007,7 +1008,7 @@ const MohitProductPageContent: React.FC<{ slug?: string }> = ({ slug }) => {
                   handleUseTemplate();
                 }}
               >
-                <span>Start free</span>
+                <span>{createLabel}</span>
                 <ArrowRight size={15} />
               </button>
             </div>

@@ -27,7 +27,7 @@ export const RECIPIENT_KEY_PREFIXES = [
   'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld',
   'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere',
   'makeyourown', 'oursong', 'nightoflights', 'dilsebook',
-  'museum3d', 'christmas3d', 'dreamybday', 'album3d', 'myhero',
+  'museum3d', 'christmas3d', 'newyear3d', 'dreamybday', 'album3d', 'myhero',
 ] as const;
 
 export type RouteIndexRule = 'index' | 'noindex' | 'redirect' | '404';

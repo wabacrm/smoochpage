@@ -88,18 +88,19 @@ export const Christmas3DBuilder: React.FC<TemplateBuilderProps> = ({
     musicTrack,
   };
 
-  const handlePublish = async () => {
+  const handlePublish = async (skipClientGate = false) => {
     setStatusMsg(null);
     if (!user) {
       setAuthModalOpen(true);
       return;
     }
-    if (!canPublish) {
+    if (!skipClientGate && !canPublish) {
       setShowUpgrade(true);
       return;
     }
     setSaving(true);
     try {
+      const cardId = editCardId || undefined;
       const payload: CardPayload = {
         k: 'christmas3d',
         t: currentData.recipientName,
@@ -119,7 +120,7 @@ export const Christmas3DBuilder: React.FC<TemplateBuilderProps> = ({
           musicTrack: currentData.musicTrack,
         },
       };
-      const res = await saveCardAndBuildShareUrl(payload, editCardId || undefined);
+      const res = await saveCardAndBuildShareUrl(payload, cardId ? { editCardId: cardId } : undefined);
       if (!res.ok || !res.url) {
         setStatusMsg(!res.ok && res.error ? res.error : 'Could not publish Christmas Wonderland.');
         return;
@@ -306,12 +307,15 @@ export const Christmas3DBuilder: React.FC<TemplateBuilderProps> = ({
         open={showUpgrade}
         onClose={() => setShowUpgrade(false)}
         onUnlocked={() => {
-          setShowUpgrade(false);
           void refreshUserEntitlements();
-          void handlePublish();
+        }}
+        onContinue={() => {
+          setShowUpgrade(false);
+          void handlePublish(true);
         }}
         templateSlug={productSlug}
         templateTitle={manifest.name}
+        templatePriceInr={priceInr}
       />
     </div>
   );

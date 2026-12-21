@@ -450,6 +450,7 @@ export const BdayCountdownBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle="Birthday Countdown"
+        templatePriceInr={priceInr}
       />
     </div>
   );

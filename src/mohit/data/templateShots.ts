@@ -29,7 +29,8 @@ const scenes: Record<string, string> = {
   oursong: 'Song dedication',
   dilsebook: 'The Sunday paper and chai menu',
   museum3d: 'Inside the gallery',
-  christmas3d: 'The Christmas tree',
+  christmas3d: 'The snowy 3D village',
+  newyear3d: 'Midnight rooftop fireworks',
   album3d: 'First album spread',
   myhero: 'Award ceremony',
 };

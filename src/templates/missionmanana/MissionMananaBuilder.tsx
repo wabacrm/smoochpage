@@ -423,6 +423,7 @@ export const MissionMananaBuilder: React.FC<TemplateBuilderProps> = ({
         }}
         templateSlug={productSlug}
         templateTitle="Mission Manana Apology"
+        templatePriceInr={priceInr}
       />
     </div>
   );

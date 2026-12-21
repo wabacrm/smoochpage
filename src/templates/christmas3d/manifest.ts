@@ -1,6 +1,6 @@
 import type { TemplateManifest } from '../types';
 
-export type Christmas3DTheme = 'snowfall' | 'evergreen' | 'midnight';
+export type Christmas3DTheme = 'snowfall' | 'evergreen' | 'midnight' | 'candycane';
 export type Christmas3DMusicTrack = 'jingle-bells' | 'soft-piano' | 'silent';
 
 export interface Christmas3DData {
@@ -17,48 +17,91 @@ export const CHRISTMAS3D_DEFAULT_DATA: Christmas3DData = {
   recipientName: 'Aanya',
   senderName: 'Kabir',
   theme: 'snowfall',
-  introLine: 'A snowy little wonderland built just for your December.',
+  introLine:
+    'Step into a glowing snowy village with a circling express train, flying reindeer sleigh, cozy cabins & a letter made just for you.',
   stops: [
     'North Pole Station · Hot Cocoa',
     'Pinewood Square · Glowing Tree',
-    'Starlight Bridge · Midnight Snow',
-    'Santa’s Rooftop · Final Gift',
+    'Starlight Sky · Santa’s Sleigh',
+    'Memory Pavilion · Our Story',
   ],
   letterBody:
-    'May your winter be warm, your cocoa always sweet, and every December memory shine brighter than the tree lights. Merry Christmas!',
+    'May your winter stay warm, your cocoa stay sweet, and every December memory shine brighter than the lights on the tree. Thank you for being my favourite part of the year. Merry Christmas!',
   musicTrack: 'jingle-bells',
 };
 
 export const CHRISTMAS3D_THEME_TOKENS: Record<
   Christmas3DTheme,
-  { label: string; bg: string; sky: string; snow: string; tree: string; accent: string; ink: string }
+  {
+    label: string;
+    bg: string;
+    skyTop: string;
+    skyHorizon: string;
+    auroraA: string;
+    auroraB: string;
+    snow: string;
+    tree: string;
+    accent: string;
+    gold: string;
+    ink: string;
+    fog: string;
+  }
 > = {
   snowfall: {
     label: 'Winter Snowfall',
-    bg: '#0F1E33',
-    sky: '#162C47',
-    snow: '#F1F5F9',
-    tree: '#15803D',
-    accent: '#DC2626',
+    bg: '#091426',
+    skyTop: '#060D1E',
+    skyHorizon: '#1C365C',
+    auroraA: '#22D3EE',
+    auroraB: '#34D399',
+    snow: '#EEF4FB',
+    tree: '#145A38',
+    accent: '#D92B3A',
+    gold: '#F5C451',
     ink: '#F8FAFC',
+    fog: '#152A47',
   },
   evergreen: {
     label: 'Evergreen Gold',
-    bg: '#0B2419',
-    sky: '#133828',
+    bg: '#071B13',
+    skyTop: '#04120D',
+    skyHorizon: '#17402F',
+    auroraA: '#6EE7B7',
+    auroraB: '#FCD34D',
     snow: '#ECFDF5',
-    tree: '#166534',
+    tree: '#0F4F32',
     accent: '#D97706',
+    gold: '#FDE047',
     ink: '#F0FDF4',
+    fog: '#103124',
   },
   midnight: {
     label: 'Silent Night',
-    bg: '#131129',
-    sky: '#1E1B4B',
-    snow: '#E2E8F0',
-    tree: '#0F766E',
+    bg: '#0E0A24',
+    skyTop: '#07051A',
+    skyHorizon: '#281F5C',
+    auroraA: '#A78BFA',
+    auroraB: '#F472B6',
+    snow: '#E6E9F5',
+    tree: '#0E5C5B',
     accent: '#E11D48',
+    gold: '#FBBF24',
     ink: '#F8FAFC',
+    fog: '#1E1848',
+  },
+  candycane: {
+    label: 'Candy Cane Rose',
+    bg: '#230C1B',
+    skyTop: '#160612',
+    skyHorizon: '#4D1935',
+    auroraA: '#FB7185',
+    auroraB: '#FDE68A',
+    snow: '#FFF1F4',
+    tree: '#15604A',
+    accent: '#E11D48',
+    gold: '#FCD34D',
+    ink: '#FFF5F7',
+    fog: '#3A1328',
   },
 };
 
@@ -68,19 +111,19 @@ export const CHRISTMAS3D_MANIFEST: TemplateManifest = {
   templateKey: 'christmas3d',
   name: 'Christmas Wonderland 3D',
   description:
-    'Walkable 3D snowy town with a circling train, glowing Christmas tree, Santa sleigh, festive crackers & Christmas hug-back.',
+    'Walkable 3D snowy village with an aurora sky, glowing Christmas tree, steam express train on rails, cozy cabins, flying Santa sleigh, gallery pavilion, fireworks & letter reveal.',
   category: 'festive',
-  version: '1.0.0',
+  version: '2.0.0',
   steps: [
     {
       id: 'town',
       order: 1,
-      title: 'Snowy Town & Stops',
+      title: 'Snowy Village & Stops',
       subtitle: 'Personalize the recipient, sender & 4 Wonderland stops',
       fields: [
         { key: 'recipientName', label: 'Recipient Name', type: 'text', required: true, maxLength: 40 },
         { key: 'senderName', label: 'Sender Name', type: 'text', required: true, maxLength: 40 },
-        { key: 'introLine', label: 'Wonderland Greeting', type: 'text', required: true, maxLength: 160 },
+        { key: 'introLine', label: 'Wonderland Greeting', type: 'text', required: true, maxLength: 200 },
       ],
     },
     {
@@ -95,9 +138,11 @@ export const CHRISTMAS3D_MANIFEST: TemplateManifest = {
   ],
   scenes: [
     { id: 'gift', order: 1, title: 'Open Your Gift' },
-    { id: 'town', order: 2, title: '3D Snowy Town' },
-    { id: 'crackers', order: 3, title: 'Festive Crackers' },
-    { id: 'letter', order: 4, title: 'Christmas Letter & Hug' },
+    { id: 'town', order: 2, title: '3D Snowy Village' },
+    { id: 'train', order: 3, title: 'Wonderland Express' },
+    { id: 'gallery', order: 4, title: 'Memory Pavilion' },
+    { id: 'crackers', order: 5, title: 'Sky Fireworks' },
+    { id: 'letter', order: 6, title: 'Christmas Letter & Hug' },
   ],
   mediaRequirements: {
     maxCustomerPhotos: 0,

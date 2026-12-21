@@ -33,6 +33,9 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const pendingPublish = useRef<Draft | null>(null);
+  const pendingLoginPublish = useRef<Draft | null>(null);
+  const publishingRef = useRef(false);
+  const paidUnlockRef = useRef(false);
 
   useEffect(() => {
     if (guest) return;
@@ -95,9 +98,14 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
   const publish = useCallback(
     async (payload: Draft): Promise<PublishResult> => {
       if (!user) {
+        pendingLoginPublish.current = payload;
         setLogin(true);
-        return { ok: false, code: 'login_required', error: 'After signing in, press continue again to publish.' };
+        return { ok: false, code: 'login_required', error: 'Sign in to publish your gift.' };
       }
+      if (publishingRef.current) {
+        return { ok: false, code: 'busy', error: 'Publishing already in progress.' };
+      }
+      publishingRef.current = true;
       setNotice(null);
       try {
         const resolved = guest ? await guest.resolve(payload, onUpload) : payload;
@@ -111,11 +119,13 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         stage('published');
         setPublishedUrl(url);
         pendingPublish.current = null;
+        pendingLoginPublish.current = null;
         void refreshUserEntitlements();
         if (!guest) void apiRequest('/api/template-drafts.php?action=delete', { method: 'POST', auth: true, body: { template_id: templateId } }).catch(() => undefined);
         return { ok: true, url };
       } catch (err) {
         if (err instanceof ApiError && (err.status === 402 || err.code === 'template_purchase_required' || err.code === 'no_credits')) {
+          paidUnlockRef.current = false;
           pendingPublish.current = payload;
           setCheckoutOpen(true);
           return { ok: false, code: 'purchase_required', error: 'Complete checkout to publish your surprise.' };
@@ -123,10 +133,22 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         const message = err instanceof ApiError ? err.message : 'Could not publish. Please try again.';
         setNotice(message);
         return { ok: false, code: err instanceof ApiError ? err.code : 'error', error: message };
+      } finally {
+        publishingRef.current = false;
       }
     },
     [product.templateKey, templateId, user, guest, onUpload]
   );
+
+  useEffect(() => {
+    if (user && pendingLoginPublish.current) {
+      const p = pendingLoginPublish.current;
+      pendingLoginPublish.current = null;
+      void refreshUserEntitlements().then(() => {
+        void publish(p);
+      });
+    }
+  }, [user, publish]);
 
   const copy = async () => {
     if (!publishedUrl) return;
@@ -206,6 +228,7 @@ export const PackageCreate: React.FC<{ product: MohitProduct }> = ({ product }) 
         templatePriceInr={product.price}
         onClose={() => setCheckoutOpen(false)}
         onUnlocked={() => {
+          paidUnlockRef.current = true;
           void refreshUserEntitlements();
         }}
         onContinue={() => {
