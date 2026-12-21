@@ -15,8 +15,20 @@ import {
 } from 'lucide-react';
 import './partner.css';
 import { ApiError, apiRequest, getFreshIdToken } from '../lib/api';
-import { logout, useAuth } from '../lib/auth';
-import { ROUTES, authPath } from '../routes';
+import { loginWithEmail, loginWithGoogle, logout, useAuth } from '../lib/auth';
+import { ROUTES } from '../routes';
+
+interface PendingInviteInfo {
+  display_name: string;
+  instagram_handle: string;
+  bio_url: string;
+  invite_email: string;
+  signed_in_email: string;
+  email_matches: boolean;
+  expired: boolean;
+  commission_percent: number;
+  summary: string;
+}
 
 type PartnerTab = 'overview' | 'campaigns' | 'earnings' | 'statements';
 
@@ -176,6 +188,14 @@ export const PartnerDashboardPage: React.FC = () => {
   const [tab, setTab] = useState<PartnerTab>('overview');
   const [dates, setDates] = useState(defaultDates);
   const [data, setData] = useState<PartnerDashboardData | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<PendingInviteInfo | null>(null);
+  const [inviteToken] = useState<string>(() => new URLSearchParams(window.location.search).get('invite') || '');
+  const [acceptBusy, setAcceptBusy] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
   const [destinations, setDestinations] = useState<DestinationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -203,17 +223,25 @@ export const PartnerDashboardPage: React.FC = () => {
         from: dates.from,
         to: dates.to,
       });
-      const [dashRes, destRes] = await Promise.all([
-        apiRequest<PartnerDashboardData & { ok: boolean }>(`/api/partner.php?${qs.toString()}`),
-        apiRequest<{ ok: boolean; destinations: DestinationItem[] }>('/api/partner.php?action=destinations'),
-      ]);
-      setData(dashRes);
+      if (inviteToken) qs.set('invite', inviteToken);
+      const dashRes = await apiRequest<(PartnerDashboardData & { ok: boolean }) | { ok: boolean; state: 'invite_pending'; invite: PendingInviteInfo }>(
+        `/api/partner.php?${qs.toString()}`
+      );
+      if ('state' in dashRes && dashRes.state === 'invite_pending') {
+        setData(null);
+        setPendingInvite(dashRes.invite);
+        return;
+      }
+      setPendingInvite(null);
+      setData(dashRes as PartnerDashboardData);
+      const destRes = await apiRequest<{ ok: boolean; destinations: DestinationItem[] }>('/api/partner.php?action=destinations');
       setDestinations(destRes.destinations || []);
       if (destRes.destinations?.length && !destRes.destinations.some((d) => d.path === newDest)) {
         setNewDest(destRes.destinations[0].path);
       }
     } catch (err) {
       setData(null);
+      setPendingInvite(null);
       if (err instanceof ApiError) {
         setError(err.message);
         setErrorCode(err.code);
@@ -223,7 +251,52 @@ export const PartnerDashboardPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user, dates.from, dates.to, newDest]);
+  }, [user, dates.from, dates.to, newDest, inviteToken]);
+
+  const handleAcceptInvite = async () => {
+    setAcceptBusy(true);
+    setError(null);
+    try {
+      await apiRequest('/api/partner.php?action=accept_invite', {
+        method: 'POST',
+        body: { invite: inviteToken },
+      });
+      setPendingInvite(null);
+      if (window.location.search.includes('invite=')) {
+        window.history.replaceState({}, '', ROUTES.partner);
+      }
+      await loadDashboard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not accept invitation.');
+    } finally {
+      setAcceptBusy(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      await loginWithGoogle();
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const handleEmailLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      await loginWithEmail({ email: loginEmail.trim(), password: loginPassword });
+    } catch (err) {
+      setLoginError(err instanceof Error ? err.message : 'Sign-in failed.');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -323,19 +396,100 @@ export const PartnerDashboardPage: React.FC = () => {
   if (!user) {
     return (
       <div className="prt-page">
-        <div className="prt-main" style={{ maxWidth: 460, paddingTop: 64 }}>
+        <div className="prt-main" style={{ maxWidth: 440, paddingTop: 56 }}>
           <div className="prt-card" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'inline-flex', margin: '0 auto', padding: 12, borderRadius: 16, background: '#FCE7EE', color: '#9F1239' }}>
               <Link2 size={24} />
             </div>
             <h1 style={{ margin: 0, fontSize: 20 }}>Instagram Partner Portal</h1>
             <p style={{ margin: 0, fontSize: 13.5, color: '#6B555D', lineHeight: 1.5 }}>
-              Sign in with your approved partner account to copy your bio link, create reel links, and track earnings.
+              {inviteToken
+                ? 'Sign in with the email address your invitation was sent to in order to review and accept.'
+                : 'Sign in with your invited Google or email account to copy your bio link, create reel links, and track earnings.'}
             </p>
-            <Link to={authPath({ next: ROUTES.partner, back: ROUTES.home })} className="prt-btn prt-btn-primary">
-              Sign in to Partner Portal
-            </Link>
+            {loginError && <div className="prt-banner prt-banner-err" role="alert">{loginError}</div>}
+            <button
+              type="button"
+              className="prt-btn prt-btn-primary"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => void handleGoogleLogin()}
+              disabled={loginBusy}
+            >
+              {loginBusy ? 'Signing in…' : 'Continue with Google'}
+            </button>
+            <button
+              type="button"
+              className="prt-btn prt-btn-outline"
+              style={{ width: '100%', justifyContent: 'center' }}
+              onClick={() => setShowEmailLogin((v) => !v)}
+            >
+              {showEmailLogin ? 'Hide email sign-in' : 'Sign in with email & password'}
+            </button>
+            {showEmailLogin && (
+              <form onSubmit={(e) => void handleEmailLogin(e)} style={{ display: 'flex', flexDirection: 'column', gap: 10, textAlign: 'left' }}>
+                <input
+                  type="email"
+                  className="prt-input"
+                  placeholder="Invited email address"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  required
+                />
+                <input
+                  type="password"
+                  className="prt-input"
+                  placeholder="Password"
+                  value={loginPassword}
+                  onChange={(e) => setLoginPassword(e.target.value)}
+                  required
+                />
+                <button type="submit" className="prt-btn prt-btn-primary" disabled={loginBusy}>
+                  {loginBusy ? 'Signing in…' : 'Sign in'}
+                </button>
+              </form>
+            )}
             <Link to={ROUTES.home} style={{ fontSize: 12.5, color: '#7C606A' }}>Back to SmoochPage</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (pendingInvite) {
+    return (
+      <div className="prt-page">
+        <div className="prt-main" style={{ maxWidth: 480, paddingTop: 56 }}>
+          <div className="prt-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <span className="prt-badge prt-badge-warn" style={{ alignSelf: 'flex-start' }}>Invitation pending acceptance</span>
+            <h1 style={{ margin: 0, fontSize: 20 }}>Join SmoochPage Partners</h1>
+            <p style={{ margin: 0, fontSize: 13.5, color: '#6B555D', lineHeight: 1.5 }}>
+              <strong>{pendingInvite.display_name}</strong> (@{pendingInvite.instagram_handle})
+              <br />
+              Bio link: <code style={{ color: '#7A1424' }}>{pendingInvite.bio_url}</code>
+            </p>
+            <div style={{ fontSize: 12.5, background: '#FFF5F7', border: '1px solid #F4CED9', borderRadius: 10, padding: 12, lineHeight: 1.5 }}>
+              {pendingInvite.summary}
+            </div>
+            {error && <div className="prt-banner prt-banner-err" role="alert">{error}</div>}
+            {pendingInvite.expired ? (
+              <div className="prt-banner prt-banner-err">This invitation link has expired. Ask SmoochPage admin to resend it.</div>
+            ) : !pendingInvite.email_matches ? (
+              <div className="prt-banner prt-banner-warn">
+                This invite is for <strong>{pendingInvite.invite_email}</strong>, but you are signed in as <strong>{pendingInvite.signed_in_email}</strong>.
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="prt-btn prt-btn-primary"
+                onClick={() => void handleAcceptInvite()}
+                disabled={acceptBusy}
+              >
+                {acceptBusy ? 'Activating…' : 'Accept Invitation & Open Dashboard'}
+              </button>
+            )}
+            <button type="button" className="prt-btn prt-btn-outline" onClick={() => void logout()}>
+              <LogOut size={14} /> Sign out / switch account
+            </button>
           </div>
         </div>
       </div>

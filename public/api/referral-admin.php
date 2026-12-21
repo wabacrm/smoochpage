@@ -93,7 +93,44 @@ try {
         requireHttpMethod(['POST']);
         $body = readJsonBody(16384);
         $created = referralCreatePartner($pdo, $adminId, $body);
-        jsonSuccess(['partner' => $created], 201);
+        $inviteEmailResult = null;
+        if (($created['status'] ?? '') === 'invited' && !empty($created['invite_email'])) {
+            $inv = referralIssuePartnerInvite($pdo, (string)$created['id']);
+            $inviteEmailResult = referralSendPartnerInviteEmail($pdo, $created, $inv['invite_url']);
+            $created['invite_sent_at'] = $inv['sent_at'];
+            $created['invite_expires_at'] = $inv['expires_at'];
+            $created['invite_url'] = $inv['invite_url'];
+        }
+        jsonSuccess(['partner' => $created, 'invite_email' => $inviteEmailResult], 201);
+    }
+
+    if ($action === 'resend_invite') {
+        requireHttpMethod(['POST']);
+        $body = readJsonBody(4096);
+        $partnerId = sanitizeStringInput($body['id'] ?? '', 32);
+        if ($partnerId === '') {
+            jsonError(400, 'Partner ID is required.', 'missing_partner_id');
+        }
+        $pStmt = $pdo->prepare('SELECT * FROM referral_partners WHERE id = ? LIMIT 1');
+        $pStmt->execute([$partnerId]);
+        $row = $pStmt->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            jsonError(404, 'Partner not found.', 'partner_not_found');
+        }
+        if ((string)$row['status'] !== 'invited') {
+            jsonError(409, 'Partner has already accepted their invitation.', 'already_accepted');
+        }
+        $dto = referralPublicPartnerDto($row);
+        if (empty($dto['invite_email'])) {
+            jsonError(400, 'Partner has no invite email configured.', 'missing_email');
+        }
+        $inv = referralIssuePartnerInvite($pdo, $partnerId);
+        $emailRes = referralSendPartnerInviteEmail($pdo, $dto, $inv['invite_url']);
+        recordAdminAuditLog($pdo, $adminId, 'referral_invite_resent', 'referral_partner', $partnerId, [
+            'invite_email' => $dto['invite_email'],
+            'email_ok' => !empty($emailRes['ok']),
+        ]);
+        jsonSuccess(['ok' => true, 'invite_sent_at' => $inv['sent_at'], 'invite_url' => $inv['invite_url'], 'invite_email' => $emailRes]);
     }
 
     if ($action === 'update_partner') {

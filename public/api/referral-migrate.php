@@ -128,6 +128,10 @@ $ensureCol($pdo, 'referral_order_attributions', 'settlement_utr', 'VARCHAR(64) D
 $ensureCol($pdo, 'referral_order_attributions', 'settled_at', 'INT UNSIGNED DEFAULT NULL');
 $ensureCol($pdo, 'referral_order_attributions', 'settlement_source', 'VARCHAR(32) DEFAULT NULL');
 $ensureCol($pdo, 'referral_order_attributions', 'settlement_note', 'VARCHAR(255) DEFAULT NULL');
+$ensureCol($pdo, 'referral_partners', 'invite_token_hash', 'VARCHAR(64) DEFAULT NULL');
+$ensureCol($pdo, 'referral_partners', 'invite_sent_at', 'INT UNSIGNED DEFAULT NULL');
+$ensureCol($pdo, 'referral_partners', 'invite_expires_at', 'INT UNSIGNED DEFAULT NULL');
+$ensureCol($pdo, 'referral_partners', 'invite_accepted_at', 'INT UNSIGNED DEFAULT NULL');
 
 // Ensure ledger & ops_queue enums accept new settlement-gated values
 $pdo->exec("ALTER TABLE `referral_commission_ledger` MODIFY COLUMN `status` ENUM('pending_fee','awaiting_settlement','pending_hold','held_dispute','held_admin','available','reserved_payout','paid','void') NOT NULL DEFAULT 'awaiting_settlement'");

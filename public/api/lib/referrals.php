@@ -727,35 +727,154 @@ function referralGetPartnerByUser(PDO $pdo, array $user): ?array {
     if ($userId === '') {
         return null;
     }
-    $stmt = $pdo->prepare('SELECT * FROM referral_partners WHERE user_id = ? LIMIT 1');
+    $stmt = $pdo->prepare("SELECT * FROM referral_partners WHERE user_id = ? AND status <> 'invited' LIMIT 1");
     $stmt->execute([$userId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if ($row) {
-        return $row;
+    return $row ?: null;
+}
+
+function referralFindPendingInvite(PDO $pdo, array $user, ?string $inviteToken = null): ?array {
+    $email = strtolower(trim((string)($user['email'] ?? '')));
+    $cleanToken = is_string($inviteToken) ? trim($inviteToken) : '';
+
+    if ($cleanToken !== '' && preg_match('/^[a-f0-9]{48,64}$/', $cleanToken) === 1) {
+        $hash = hash('sha256', $cleanToken);
+        $stmt = $pdo->prepare("SELECT * FROM referral_partners WHERE invite_token_hash = ? AND status = 'invited' LIMIT 1");
+        $stmt->execute([$hash]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return $row;
+        }
     }
 
-    // Bind pre-invited partner ONLY if user email matches verified invite_email
-    $email = strtolower(trim((string)($user['email'] ?? '')));
     if ($email !== '') {
-        $inv = $pdo->prepare("SELECT * FROM referral_partners WHERE invite_email = ? AND user_id IS NULL AND status IN ('invited','active') LIMIT 1");
-        $inv->execute([$email]);
-        $invited = $inv->fetch(PDO::FETCH_ASSOC);
-        if ($invited) {
-            try {
-                $nextStatus = $invited['status'] === 'invited' ? 'active' : (string)$invited['status'];
-                $upd = $pdo->prepare('UPDATE referral_partners SET user_id = ?, status = ?, updated_at = ? WHERE id = ? AND user_id IS NULL');
-                $upd->execute([$userId, $nextStatus, time(), $invited['id']]);
-                if ($upd->rowCount() > 0) {
-                    $re = $pdo->prepare('SELECT * FROM referral_partners WHERE id = ? LIMIT 1');
-                    $re->execute([$invited['id']]);
-                    return $re->fetch(PDO::FETCH_ASSOC) ?: null;
-                }
-            } catch (Throwable $e) {
-                return null;
-            }
+        $stmt = $pdo->prepare("SELECT * FROM referral_partners WHERE LOWER(invite_email) = ? AND status = 'invited' LIMIT 1");
+        $stmt->execute([$email]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row) {
+            return $row;
         }
     }
     return null;
+}
+
+function referralIssuePartnerInvite(PDO $pdo, string $partnerId, ?int $now = null): array {
+    $ts = $now ?? time();
+    $rawToken = bin2hex(random_bytes(24)); // 48 hex chars
+    $tokenHash = hash('sha256', $rawToken);
+    $expiresAt = $ts + 7 * 86400;
+
+    $pdo->prepare(
+        'UPDATE referral_partners
+         SET invite_token_hash = ?, invite_sent_at = ?, invite_expires_at = ?, updated_at = ?
+         WHERE id = ?'
+    )->execute([$tokenHash, $ts, $expiresAt, $ts, $partnerId]);
+
+    return [
+        'token' => $rawToken,
+        'invite_url' => 'https://smoochpage.store/partner?invite=' . $rawToken,
+        'sent_at' => $ts,
+        'expires_at' => $expiresAt,
+    ];
+}
+
+function referralSendPartnerInviteEmail(PDO $pdo, array $partnerDto, string $inviteUrl): array {
+    $to = strtolower(trim((string)($partnerDto['invite_email'] ?? '')));
+    if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return ['ok' => false, 'error' => 'No valid invite email address on partner'];
+    }
+    require_once __DIR__ . '/mailer.php';
+    $name = htmlspecialchars((string)($partnerDto['display_name'] ?? 'Partner'), ENT_QUOTES, 'UTF-8');
+    $handle = htmlspecialchars((string)($partnerDto['instagram_handle'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $bioUrl = htmlspecialchars((string)($partnerDto['bio_url'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $safeLink = htmlspecialchars($inviteUrl, ENT_QUOTES, 'UTF-8');
+    $pct = (string)($partnerDto['commission_percent'] ?? 30);
+
+    $html = "<div style=\"font-family:Poppins,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fff;border:1px solid #f0dfe4;border-radius:14px;color:#1a0a0f\">"
+        . "<h2 style=\"margin:0 0 8px;color:#9f1239\">You're invited to SmoochPage Partners</h2>"
+        . "<p style=\"font-size:14px;line-height:1.5\">Hi {$name} (@{$handle}),</p>"
+        . "<p style=\"font-size:14px;line-height:1.5\">You have been invited as an official SmoochPage Instagram Partner. Once you accept, your permanent bio link will be:</p>"
+        . "<p style=\"font-family:monospace;font-size:13px;background:#fff5f7;padding:10px 12px;border-radius:8px;color:#7a1424\">{$bioUrl}</p>"
+        . "<p style=\"font-size:14px;line-height:1.5\">You earn <strong>{$pct}% after payment gateway fees</strong>. Once Razorpay settles a payment, we include your available earnings in our every-two-days payout run. There’s no minimum payout.</p>"
+        . "<p style=\"margin:22px 0\"><a href=\"{$safeLink}\" style=\"display:inline-block;background:#c8385a;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:999px;font-size:14px\">Accept Invitation &amp; Open Portal</a></p>"
+        . "<p style=\"font-size:12px;color:#6b555d\">Please sign in using <strong>" . htmlspecialchars($to, ENT_QUOTES, 'UTF-8') . "</strong> to accept. This invitation link expires in 7 days.</p>"
+        . "</div>";
+    $text = "Hi {$partnerDto['display_name']} (@{$partnerDto['instagram_handle']}),\n\n"
+        . "You are invited to SmoochPage Instagram Partners ({$partnerDto['commission_percent']}% after payment gateway fees, paid every two days after settlement, no minimum payout).\n"
+        . "Accept your invitation and open your portal: {$inviteUrl}\n"
+        . "Sign in with {$to}. This link expires in 7 days.\n";
+
+    try {
+        return sendSmtpEmail($pdo, [
+            'to' => $to,
+            'subject' => 'You are invited to SmoochPage Instagram Partners',
+            'html' => $html,
+            'text' => $text,
+            'template_type' => 'partner_invite',
+        ]);
+    } catch (Throwable $e) {
+        logApiError('partner_invite_email_failed', $e, ['partner_id' => $partnerDto['id'] ?? '']);
+        return ['ok' => false, 'error' => 'SMTP error while sending invite email'];
+    }
+}
+
+function referralAcceptPartnerInvite(PDO $pdo, array $user, ?string $inviteToken = null, ?int $now = null): array {
+    $ts = $now ?? time();
+    $userId = (string)($user['id'] ?? '');
+    $userEmail = strtolower(trim((string)($user['email'] ?? '')));
+    if ($userId === '' || $userEmail === '') {
+        throw new ReferralException('Please sign in with a verified email to accept.', 401, 'auth_required');
+    }
+
+    // Check if user is already linked to another active partner
+    $ownChk = $pdo->prepare("SELECT id, status FROM referral_partners WHERE user_id = ? AND status <> 'invited' LIMIT 1");
+    $ownChk->execute([$userId]);
+    if ($ownChk->fetch(PDO::FETCH_ASSOC)) {
+        throw new ReferralException('Your account is already linked to a partner profile.', 409, 'user_already_partner');
+    }
+
+    $invite = referralFindPendingInvite($pdo, $user, $inviteToken);
+    if (!$invite) {
+        throw new ReferralException('No pending invitation found for this link or email address.', 404, 'invite_not_found');
+    }
+    $invitedEmail = strtolower(trim((string)($invite['invite_email'] ?? '')));
+    if ($invitedEmail !== '' && $invitedEmail !== $userEmail) {
+        throw new ReferralException(
+            "This invitation is for {$invitedEmail}. You are currently signed in as {$userEmail}. Please sign out and sign in with {$invitedEmail}.",
+            403,
+            'invite_email_mismatch'
+        );
+    }
+    if (!empty($invite['invite_expires_at']) && $ts > (int)$invite['invite_expires_at']) {
+        throw new ReferralException('This invitation link has expired. Ask SmoochPage admin to resend your invite.', 410, 'invite_expired');
+    }
+
+    $partnerId = (string)$invite['id'];
+    $nextVersion = ((int)$invite['version']) + 1;
+    $pdo->beginTransaction();
+    try {
+        $upd = $pdo->prepare(
+            "UPDATE referral_partners
+             SET user_id = ?, status = 'active', invite_accepted_at = ?, invite_token_hash = NULL, version = ?, updated_at = ?
+             WHERE id = ? AND status = 'invited'"
+        );
+        $upd->execute([$userId, $ts, $nextVersion, $ts, $partnerId]);
+        if ($upd->rowCount() === 0) {
+            $pdo->rollBack();
+            throw new ReferralException('Invitation was already accepted or revoked.', 409, 'invite_already_used');
+        }
+        $re = $pdo->prepare('SELECT * FROM referral_partners WHERE id = ? LIMIT 1');
+        $re->execute([$partnerId]);
+        $updated = $re->fetch(PDO::FETCH_ASSOC);
+        referralRecordHistory($pdo, 'partner', $partnerId, $nextVersion, 'Partner accepted invitation', referralPublicPartnerDto($updated), $userId, $ts);
+        $pdo->commit();
+        return referralPublicPartnerDto($updated);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
 }
 
 function referralPublicPartnerDto(array $row): array {
@@ -763,6 +882,9 @@ function referralPublicPartnerDto(array $row): array {
         'id' => (string)$row['id'],
         'user_id' => $row['user_id'],
         'invite_email' => (string)($row['invite_email'] ?? ''),
+        'invite_sent_at' => isset($row['invite_sent_at']) && $row['invite_sent_at'] !== null ? (int)$row['invite_sent_at'] : null,
+        'invite_expires_at' => isset($row['invite_expires_at']) && $row['invite_expires_at'] !== null ? (int)$row['invite_expires_at'] : null,
+        'invite_accepted_at' => isset($row['invite_accepted_at']) && $row['invite_accepted_at'] !== null ? (int)$row['invite_accepted_at'] : null,
         'instagram_handle' => (string)$row['instagram_handle'],
         'display_name' => (string)$row['display_name'],
         'slug' => (string)$row['slug'],
@@ -795,13 +917,15 @@ function referralCreatePartner(PDO $pdo, string $adminUserId, array $input, ?int
         throw new ReferralException('Invalid partner email address.', 400, 'invalid_email');
     }
     $userId = trim((string)($input['user_id'] ?? ''));
-    if ($userId === '' && $inviteEmail !== '') {
-        $uStmt = $pdo->prepare('SELECT id FROM users WHERE LOWER(email) = ? LIMIT 1');
-        $uStmt->execute([$inviteEmail]);
-        $foundUserId = $uStmt->fetchColumn();
-        if ($foundUserId) {
-            $userId = (string)$foundUserId;
-        }
+    $defaultDest = referralValidateDestinationPath($pdo, (string)($input['default_destination'] ?? '/templates'));
+    $policy = referralGetPolicy($pdo);
+    // Keep invited partners in 'invited' status until they explicitly click their email link & accept!
+    $status = ($inviteEmail !== '' && empty($input['skip_invite'])) ? 'invited' : ($userId !== '' ? 'active' : 'invited');
+    if (!empty($input['status']) && in_array($input['status'], ['invited', 'active', 'paused'], true)) {
+        $status = (string)$input['status'];
+    }
+    if ($status === 'invited') {
+        $userId = ''; // Link user_id only when partner accepts the invite
     }
     if ($userId !== '') {
         $chkU = $pdo->prepare('SELECT id FROM referral_partners WHERE user_id = ? LIMIT 1');
@@ -809,13 +933,6 @@ function referralCreatePartner(PDO $pdo, string $adminUserId, array $input, ?int
         if ($chkU->fetchColumn()) {
             throw new ReferralException('That user account is already linked to a partner.', 409, 'user_already_partner');
         }
-    }
-
-    $defaultDest = referralValidateDestinationPath($pdo, (string)($input['default_destination'] ?? '/templates'));
-    $policy = referralGetPolicy($pdo);
-    $status = $userId !== '' ? 'active' : 'invited';
-    if (!empty($input['status']) && in_array($input['status'], ['invited', 'active', 'paused'], true)) {
-        $status = (string)$input['status'];
     }
     $payoutMethod = in_array($input['payout_method'] ?? 'unspecified', ['upi', 'bank_transfer', 'unspecified'], true)
         ? (string)($input['payout_method'] ?? 'unspecified')

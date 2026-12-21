@@ -150,13 +150,26 @@ $partnerA = referralCreatePartner($pdo, 'adm_1', [
     'invite_email' => 'partnera@example.com', 'default_destination' => '/templates/midnight-birthday-bash',
     'payout_method' => 'upi', 'payout_detail' => 'ishq@okaxis',
 ], $T0);
+assertSame('invited', $partnerA['status'], 'Invited partner starts in invited state (not auto-active)');
+assertTrue($partnerA['user_id'] === null, 'Invited partner user_id stays null until accepted');
+$invA = referralIssuePartnerInvite($pdo, $partnerA['id'], $T0);
+assertTrue(referralGetPartnerByUser($pdo, ['id' => 'usr_a', 'email' => 'partnera@example.com']) === null, 'Invited partner is NOT silently auto-activated on login');
+assertThrowsCode(
+    fn() => referralAcceptPartnerInvite($pdo, ['id' => 'usr_bob', 'email' => 'bob@example.com'], $invA['token'], $T0 + 10),
+    'invite_email_mismatch',
+    'Wrong email cannot accept partner invite'
+);
+$partnerA = referralAcceptPartnerInvite($pdo, ['id' => 'usr_a', 'email' => 'partnera@example.com'], $invA['token'], $T0 + 10);
+assertSame('active', $partnerA['status'], 'Accepted partner becomes active');
+assertSame('usr_a', $partnerA['user_id'], 'Accepted partner links to verified user_id');
+
 $partnerB = referralCreatePartner($pdo, 'adm_1', [
     'instagram_handle' => 'pyarreels', 'display_name' => 'Pyar Reels', 'slug' => 'pyarreels',
-    'invite_email' => 'partnerb@example.com', 'default_destination' => '/bouquet',
+    'invite_email' => 'partnerb@example.com', 'default_destination' => '/bouquet', 'status' => 'active',
 ], $T0);
 $partnerTiny = referralCreatePartner($pdo, 'adm_1', [
     'instagram_handle' => 'tinyreels', 'display_name' => 'Tiny Reels', 'slug' => 'tinyreels',
-    'invite_email' => 'tiny@example.com', 'default_destination' => '/templates/midnight-birthday-bash',
+    'invite_email' => 'tiny@example.com', 'default_destination' => '/templates/midnight-birthday-bash', 'status' => 'active',
 ], $T0);
 
 assertThrowsCode(fn() => referralCreatePartner($pdo, 'adm_1', ['instagram_handle' => 'x', 'display_name' => 'X', 'slug' => 'admin'], $T0), 'reserved_slug', 'Reserved slug blocked');

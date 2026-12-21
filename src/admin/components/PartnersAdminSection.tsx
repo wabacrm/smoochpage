@@ -48,6 +48,8 @@ interface PartnerRow {
   id: string;
   user_id: string | null;
   invite_email: string;
+  invite_sent_at?: number | null;
+  invite_accepted_at?: number | null;
   instagram_handle: string;
   display_name: string;
   slug: string;
@@ -215,26 +217,56 @@ export const PartnersAdminSection: React.FC = () => {
     setMsg(null);
     setErr(null);
     try {
-      await apiRequest('/api/referral-admin.php?action=create_partner', {
-        method: 'POST',
-        body: {
-          instagram_handle: handle,
-          display_name: displayName,
-          slug: slug.trim() || undefined,
-          invite_email: inviteEmail.trim(),
-          payout_method: payoutMethod,
-          payout_detail: payoutDetail.trim(),
-        },
-      });
+      const res = await apiRequest<{ ok: boolean; partner: { invite_url?: string }; invite_email?: { ok: boolean; error?: string } | null }>(
+        '/api/referral-admin.php?action=create_partner',
+        {
+          method: 'POST',
+          body: {
+            instagram_handle: handle,
+            display_name: displayName,
+            slug: slug.trim() || undefined,
+            invite_email: inviteEmail.trim(),
+            payout_method: payoutMethod,
+            payout_detail: payoutDetail.trim(),
+          },
+        }
+      );
       setHandle('');
       setDisplayName('');
       setSlug('');
       setInviteEmail('');
       setPayoutDetail('');
-      setMsg('Partner created and bio link reserved.');
+      if (res.invite_email) {
+        setMsg(
+          res.invite_email.ok
+            ? 'Invitation email sent (pending partner acceptance).'
+            : `Partner created (pending acceptance), but email failed: ${res.invite_email.error || 'SMTP error'}. You can copy/resend the invite.`
+        );
+      } else {
+        setMsg('Partner created and bio link reserved.');
+      }
       await loadAll();
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Failed to create partner.');
+    }
+  };
+
+  const handleResendInvite = async (p: PartnerRow) => {
+    setMsg(null);
+    setErr(null);
+    try {
+      const res = await apiRequest<{ ok: boolean; invite_email?: { ok: boolean; error?: string }; invite_url?: string }>(
+        '/api/referral-admin.php?action=resend_invite',
+        { method: 'POST', body: { id: p.id } }
+      );
+      setMsg(
+        res.invite_email?.ok
+          ? `Invitation email resent to ${p.invite_email}.`
+          : `Could not send email (${res.invite_email?.error || 'SMTP error'}).`
+      );
+      await loadAll();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Failed to resend invitation.');
     }
   };
 
@@ -523,12 +555,24 @@ export const PartnersAdminSection: React.FC = () => {
                   <tr key={p.id}>
                     <td><strong>{p.display_name}</strong><div style={{ fontSize: 11 }}>@{p.instagram_handle} · {p.invite_email || p.user_id || 'unlinked'}</div></td>
                     <td style={{ fontFamily: 'monospace', fontSize: 11.5 }}>{p.bio_url}</td>
-                    <td>{p.status} (v{p.version})</td>
+                    <td>
+                      {p.status === 'invited' ? (
+                        <span style={{ color: '#92400E', fontWeight: 600 }}>
+                          Invitation sent (not accepted yet)
+                        </span>
+                      ) : p.status === 'active' ? (
+                        <span style={{ color: '#065F46', fontWeight: 600 }}>Accepted &amp; active (v{p.version})</span>
+                      ) : (
+                        <span>{p.status} (v{p.version})</span>
+                      )}
+                    </td>
                     <td>{p.commission_percent}%</td>
                     <td>{p.payout_label_masked || '—'}</td>
                     <td>{fmtInr(p.available_paise)} / {fmtInr(p.paid_paise)}</td>
                     <td style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      {p.status === 'active' ? (
+                      {p.status === 'invited' ? (
+                        <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void handleResendInvite(p)}>Resend Invite</button>
+                      ) : p.status === 'active' ? (
                         <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void handleTogglePartnerStatus(p, 'paused')}>Pause</button>
                       ) : (
                         <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => void handleTogglePartnerStatus(p, 'active')}>Activate</button>

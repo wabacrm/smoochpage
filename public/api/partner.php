@@ -19,15 +19,56 @@ if (!referralTablesExist($pdo)) {
     jsonError(503, 'Partner referral system is not initialized yet.', 'referrals_not_initialized');
 }
 
+$action = sanitizeStringInput($_GET['action'] ?? 'dashboard', 40);
+$inviteToken = sanitizeStringInput((string)($_GET['invite'] ?? ''), 80);
+
 $partner = referralGetPartnerByUser($pdo, $user);
+
+// Explicit invitation acceptance endpoint (works BEFORE partner is linked!)
+if ($action === 'accept_invite') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(4096);
+    $tok = sanitizeStringInput((string)($body['invite'] ?? $inviteToken), 80);
+    try {
+        $accepted = referralAcceptPartnerInvite($pdo, $user, $tok !== '' ? $tok : null);
+        jsonSuccess(['accepted' => true, 'partner' => $accepted]);
+    } catch (ReferralException $e) {
+        jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
+    }
+}
+
 if (!$partner) {
-    jsonError(403, 'This account is not registered as an approved Instagram partner.', 'not_a_partner');
+    $pending = referralFindPendingInvite($pdo, $user, $inviteToken !== '' ? $inviteToken : null);
+    if ($pending) {
+        $invitedEmail = strtolower(trim((string)($pending['invite_email'] ?? '')));
+        $userEmail = strtolower(trim((string)($user['email'] ?? '')));
+        $emailMatches = ($invitedEmail === '' || $invitedEmail === $userEmail);
+        $expired = !empty($pending['invite_expires_at']) && time() > (int)$pending['invite_expires_at'];
+        jsonResponse(200, [
+            'ok' => true,
+            'state' => 'invite_pending',
+            'invite' => [
+                'display_name' => (string)$pending['display_name'],
+                'instagram_handle' => (string)$pending['instagram_handle'],
+                'bio_url' => 'https://smoochpage.store/r/' . (string)$pending['slug'],
+                'invite_email' => $invitedEmail,
+                'signed_in_email' => $userEmail,
+                'email_matches' => $emailMatches,
+                'expired' => $expired,
+                'commission_percent' => round(((int)$pending['commission_bps']) / 100, 2),
+                'summary' => REFERRAL_POLICY_SUMMARY,
+            ],
+        ]);
+    }
+    jsonError(
+        403,
+        'No partner invitation or account found for ' . (string)($user['email'] ?? 'this account') . '. Please sign in with your invited email.',
+        'not_a_partner'
+    );
 }
 if ((string)$partner['status'] === 'suspended') {
     jsonError(403, 'This partner account is currently suspended. Please contact SmoochPage support.', 'partner_suspended');
 }
-
-$action = sanitizeStringInput($_GET['action'] ?? 'dashboard', 40);
 
 try {
     if ($action === 'dashboard') {
