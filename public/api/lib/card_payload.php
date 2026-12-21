@@ -1236,7 +1236,17 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
         $musicTrack = (string)($rawDsb['musicTrack'] ?? 'vintage-vinyl');
         if (!in_array($musicTrack, $allowedTracks, true)) $musicTrack = 'vintage-vinyl';
         $clean['m'] = mb_substr($dedicationNote, 0, 400, 'UTF-8');
+        $photos = $rawDsb['photos'] ?? [];
+        if (!is_array($photos) || count($photos) > 4) {
+            $onError(400, 'Choose up to four book photos.', 'invalid_dilsebook_photos');
+        }
+        foreach ($photos as $photo) {
+            if (!isSafeImageDataUrl($photo)) {
+                $onError(400, 'Invalid book photo.', 'invalid_dilsebook_photo');
+            }
+        }
         $clean['dilsebook'] = [
+            'photos' => array_values($photos),
             'theme' => $dsbTheme,
             'originCity' => $originCity !== '' ? $originCity : 'Jaipur',
             'headline' => $headline !== '' ? $headline : 'A Love Story in 12 Pages',

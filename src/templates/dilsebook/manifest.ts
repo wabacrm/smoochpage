@@ -4,6 +4,7 @@ export type DilSeBookTheme = 'crimson' | 'royal' | 'marigold';
 export type DilSeBookMusicTrack = 'vintage-vinyl' | 'soft-piano' | 'silent';
 
 export interface DilSeBookData {
+  photos?: string[];
   recipientName: string;
   senderName: string;
   theme: DilSeBookTheme;
@@ -75,7 +76,7 @@ export const DILSEBOOK_MANIFEST: TemplateManifest = {
   templateKey: 'dilsebook',
   name: 'Dil Se Book (Vol. 1)',
   description:
-    'A 12-page vintage Indian editorial magazine starring your favourite person — featuring a Love Passport, Train Ticket, Newspaper Front Page, Mixtape, 2 AM Chats, Kundli & Love Bill.',
+    'A twelve-page keepsake with personal photos, a city postcard, a playlist and a handwritten-style dedication.',
   category: 'romance',
   version: '1.0.0',
   steps: [
@@ -112,9 +113,9 @@ export const DILSEBOOK_MANIFEST: TemplateManifest = {
     { id: 'bill', order: 8, title: 'Love Bill & Hug' },
   ],
   mediaRequirements: {
-    maxCustomerPhotos: 0,
-    maxFileSizeBytes: 0,
-    acceptedMimeTypes: [],
+    maxCustomerPhotos: 4,
+    maxFileSizeBytes: 5242880,
+    acceptedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
     captionMaxLength: 0,
   },
   systemAssets: [],

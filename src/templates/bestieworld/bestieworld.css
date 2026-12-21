@@ -1,16 +1,41 @@
+/* Scoped styles for Bestie World Friendship — Desk Drawer & Friendship Band */
 .bw-root {
+  min-height: 100vh;
   min-height: 100dvh;
   width: 100%;
   box-sizing: border-box;
-  font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  color: #302a2c;
+  overflow-x: clip;
+  position: relative;
+  font-family: 'DM Sans', 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #2b2226;
+}
+
+.bw-topbar {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  z-index: 20;
+}
+
+.bw-icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(43, 34, 38, 0.14);
+  background: rgba(255, 255, 255, 0.86);
+  color: #2b2226;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 
 .bw-stage {
+  min-height: 100vh;
   min-height: 100dvh;
-  max-width: 540px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 24px 16px 40px;
+  padding: max(58px, env(safe-area-inset-top)) 16px max(88px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -20,84 +45,477 @@
 
 .bw-stage.is-preview {
   min-height: 100%;
-  padding: 18px 14px 28px;
+  padding: 54px 12px 76px;
 }
 
 .bw-card {
   width: 100%;
-  background: rgba(255, 255, 255, 0.96);
-  border-radius: 26px;
-  padding: 24px 20px;
-  box-shadow: 0 20px 44px rgba(148, 86, 130, 0.16);
-  border: 2px solid #ffffff;
+  background: rgba(255, 253, 250, 0.96);
+  border-radius: 24px;
+  padding: 22px 18px;
+  box-shadow: 0 20px 44px rgba(102, 54, 88, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.95);
   box-sizing: border-box;
   text-align: center;
 }
 
+.bw-heading {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 28px;
+  line-height: 1.15;
+  margin: 0 0 6px;
+  color: #2b2226;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- GATE: Ticket & Pullable Thread ---------- */
+.bw-ticket-stage {
+  position: relative;
+  width: 100%;
+  max-width: 300px;
+  margin: 12px auto 14px;
+  padding-bottom: 24px;
+  touch-action: pan-y;
+}
+
+.bw-ticket {
+  position: relative;
+  background: #fffdf5;
+  border: 2px dashed rgba(43, 34, 38, 0.25);
+  border-radius: 14px;
+  padding: 22px 18px 26px;
+  box-shadow: 0 18px 34px rgba(84, 42, 70, 0.16);
+  text-align: center;
+}
+
+.bw-ticket-hole {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #f1e6ee;
+  border: 1.5px solid rgba(43, 34, 38, 0.2);
+  margin: 0 auto 10px;
+}
+
+.bw-thread-track {
+  position: relative;
+  width: 240px;
+  height: 52px;
+  margin: 14px auto 0;
+  border-radius: 999px;
+  background: rgba(43, 34, 38, 0.06);
+  border: 1px dashed rgba(43, 34, 38, 0.22);
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  box-sizing: border-box;
+  touch-action: none;
+  user-select: none;
+}
+
+.bw-thread-line {
+  position: absolute;
+  left: 24px;
+  top: 50%;
+  height: 5px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--bw-accent, #ec4899);
+  pointer-events: none;
+}
+
+.bw-thread-knob {
+  position: relative;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: var(--bw-accent, #ec4899);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 16px;
+  cursor: grab;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.2);
+  touch-action: none;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bw-thread-knob.is-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.bw-thread-knob.is-hinting {
+  animation: bwThreadNudge 2.1s ease-in-out infinite;
+}
+
+@keyframes bwThreadNudge {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(12px); }
+}
+
+.bw-thread-label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-left: 34px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #475569;
+  pointer-events: none;
+}
+
+/* ---------- Persistent Friendship Band Progress Cue ---------- */
+.bw-band-dock {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(360px, calc(100% - 28px));
+  background: rgba(255, 253, 250, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(43, 34, 38, 0.12);
+  border-radius: 999px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: 0 10px 24px rgba(43, 34, 38, 0.14);
+  z-index: 25;
+  box-sizing: border-box;
+}
+
+.bw-stage.is-preview ~ .bw-band-dock {
+  position: sticky;
+  bottom: 8px;
+  left: auto;
+  transform: none;
+  margin: 0 auto 10px;
+}
+
+.bw-band-braid {
+  flex: 1;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+  position: relative;
+}
+
+.bw-band-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--bw-accent, #ec4899) 0px,
+    var(--bw-accent, #ec4899) 8px,
+    #fff 8px,
+    #fff 12px,
+    #fbbf24 12px,
+    #fbbf24 18px
+  );
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bw-band-text {
+  font-size: 11px;
+  font-weight: 800;
+  color: #475569;
+  white-space: nowrap;
+}
+
+/* ---------- Overlapping Ticket Stubs ---------- */
+.bw-stub-stack {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 16px;
+  text-align: left;
+}
+
+.bw-stub {
+  position: relative;
+  width: 100%;
+  background: #fffdf5;
+  border: 1.5px solid rgba(43, 34, 38, 0.14);
+  border-left: 6px solid var(--bw-accent, #ec4899);
+  border-radius: 12px;
+  padding: 12px 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  box-shadow: 0 6px 14px rgba(43, 34, 38, 0.08);
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.bw-stub:nth-child(odd) { transform: rotate(-0.8deg); }
+.bw-stub:nth-child(even) { transform: rotate(0.9deg); }
+
+.bw-stub.is-open {
+  transform: rotate(0deg) scale(1.015);
+  box-shadow: 0 14px 26px rgba(43, 34, 38, 0.14);
+  background: #fff;
+  z-index: 2;
+}
+
+.bw-stub-date {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--bw-accent, #ec4899);
+}
+
+.bw-stub-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1e293b;
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.bw-stub-note {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(43, 34, 38, 0.18);
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #334155;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Quiz Stamp Game ---------- */
+.bw-quiz-opt {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  padding: 12px 46px 12px 14px;
+  border-radius: 12px;
+  border: 1.5px solid #e2e8f0;
+  background: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.12s ease;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.bw-quiz-opt:active {
+  transform: scale(0.98);
+}
+
+.bw-quiz-opt.is-correct {
+  border-color: #059669;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.bw-quiz-opt.is-miss {
+  border-color: #d97706;
+  background: #fffbeb;
+  color: #92400e;
+}
+
+.bw-stamp-mark {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%) rotate(-12deg) scale(1);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 3px 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  animation: bwStampPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes bwStampPop {
+  from { transform: translateY(-50%) rotate(-20deg) scale(1.65); opacity: 0; }
+  to { transform: translateY(-50%) rotate(-12deg) scale(1); opacity: 1; }
+}
+
+/* ---------- Thank-You Jar & Rotating Lid ---------- */
+.bw-jar-wrap {
+  position: relative;
+  width: 148px;
+  margin: 12px auto 14px;
+}
+
+.bw-jar-lid-btn {
+  width: 106px;
+  height: 44px;
+  margin: 0 auto -6px;
+  border-radius: 10px 10px 4px 4px;
+  border: 2px solid #92400e;
+  background: linear-gradient(180deg, #fcd34d 0%, #d97706 100%);
+  color: #451a03;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: grab;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 3;
+  touch-action: none;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  box-shadow: 0 4px 10px rgba(69, 26, 3, 0.24);
+}
+
+.bw-jar-lid-btn.is-open {
+  transform: translate(28px, -18px) rotate(22deg);
+}
+
+.bw-jar-body {
+  width: 132px;
+  height: 124px;
+  margin: 0 auto;
+  border-radius: 22px 22px 32px 32px;
+  border: 2.5px solid rgba(43, 34, 38, 0.22);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(252, 231, 243, 0.72) 100%);
+  box-shadow: inset 0 -10px 22px rgba(236, 72, 153, 0.12), 0 14px 26px rgba(43, 34, 38, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 8px;
+  box-sizing: border-box;
+  position: relative;
+}
+
+.bw-jar-chits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 92px;
+}
+
+.bw-chit {
+  width: 24px;
+  height: 14px;
+  border-radius: 3px;
+  background: #fde68a;
+  border: 1px solid #d97706;
+  transform: rotate(-8deg);
+}
+
+.bw-chit:nth-child(2n) { background: #fbcfe8; border-color: #db2777; transform: rotate(9deg); }
+.bw-chit:nth-child(3n) { background: #bae6fd; border-color: #0284c7; transform: rotate(-14deg); }
+
+/* Folded note -> unfold gesture */
+.bw-note-card {
+  background: #fffbeb;
+  border: 1.5px dashed #d97706;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px auto 14px;
+  text-align: left;
+  transition: transform 0.26s ease;
+  overflow-wrap: anywhere;
+}
+
+.bw-note-folded {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 13px;
+  color: #92400e;
+}
+
+.bw-note-text {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #1e293b;
+  white-space: pre-wrap;
+}
+
+/* Buttons */
 .bw-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 12px 22px;
+  gap: 7px;
+  min-height: 44px;
+  padding: 10px 18px;
   border-radius: 999px;
   border: none;
-  background: #ec4899;
-  color: #ffffff;
+  background: var(--bw-accent, #ec4899);
+  color: #fff;
   font-weight: 700;
-  font-size: 14px;
+  font-size: 13.5px;
   cursor: pointer;
-  box-shadow: 0 6px 0 rgba(190, 24, 93, 0.28);
-  transition: transform 0.15s ease;
+  transition: transform 0.12s ease;
 }
 
-.bw-btn:hover {
-  transform: translateY(-1px);
+.bw-btn:active {
+  transform: scale(0.96);
 }
 
 .bw-btn.is-ghost {
-  background: #f8fafc;
-  color: #334155;
-  border: 1px solid #e2e8f0;
-  box-shadow: none;
+  background: rgba(43, 34, 38, 0.08);
+  color: #2b2226;
 }
 
-.bw-mem-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0;
-  text-align: left;
+.bw-btn:focus-visible,
+.bw-stub:focus-visible,
+.bw-quiz-opt:focus-visible,
+.bw-jar-lid-btn:focus-visible,
+.bw-jar-body:focus-visible,
+.bw-thread-knob:focus-visible,
+.bw-icon-btn:focus-visible {
+  outline: 3px solid #2b2226;
+  outline-offset: 2px;
 }
 
-@media (max-width: 420px) {
-  .bw-mem-grid {
-    grid-template-columns: 1fr;
+.bw-controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 10px;
+}
+
+.bw-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-thread-knob,
+  .bw-thread-knob.is-hinting,
+  .bw-band-fill,
+  .bw-stub,
+  .bw-stamp-mark,
+  .bw-jar-lid-btn {
+    animation: none !important;
+    transition: none !important;
   }
-}
-
-.bw-mem-card {
-  background: #fff5f9;
-  border: 1px solid #fbcfe8;
-  border-radius: 16px;
-  padding: 12px;
-}
-
-.bw-quiz-opt {
-  width: 100%;
-  text-align: left;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  font-size: 13.5px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.bw-quiz-opt.is-picked {
-  border-color: #ec4899;
-  background: #fdf2f8;
-  color: #9d174d;
 }

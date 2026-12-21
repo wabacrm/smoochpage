@@ -76,5 +76,20 @@ try {
 }
 checkDsb($rejected, 'Rejects dilsebook payload with short dedication');
 
+$photo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';
+$withPhotos = $validPayload;
+$withPhotos['dilsebook']['photos'] = [$photo];
+$throwError = static function (int $status, string $msg, string $code): void { throw new RuntimeException($code); };
+$result = sanitizeCardPayloadWithCallback($withPhotos, $throwError);
+checkDsb($result['dilsebook']['photos'] === [$photo], 'Book photo survives card sanitization');
+foreach ([['https://example.com/photo.jpg'], array_fill(0, 5, $photo)] as $invalid) {
+    $withPhotos['dilsebook']['photos'] = $invalid;
+    try {
+        sanitizeCardPayloadWithCallback($withPhotos, $throwError);
+        checkDsb(false, 'Invalid book photos rejected');
+    } catch (RuntimeException $e) {
+        checkDsb(str_starts_with($e->getMessage(), 'invalid_dilsebook_photo'), 'Invalid book photos rejected');
+    }
+}
 echo "Summary: {$passed} passed, {$failed} failed\n";
 if ($failed > 0) exit(1);

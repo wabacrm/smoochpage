@@ -349,53 +349,163 @@ export const DiwaliGame: React.FC<WorldProps> = ({ lang, onComplete }) => {
 /* 11. CANDLELIGHT DINNER: Light Candles, Cake & Slow Dance                   */
 /* -------------------------------------------------------------------------- */
 export const DinnerGame: React.FC<WorldProps> = ({ toName, lang, onComplete }) => {
-  const [stage, setStage] = useState<'candles' | 'dance'>('candles');
+  const [lit, setLit] = useState<boolean[]>([false, false, false]);
+  const [flowerMoved, setFlowerMoved] = useState(false);
+  const completedRef = React.useRef(false);
+  const litCount = lit.filter(Boolean).length;
+  const allLit = litCount === 3;
+
+  const lightCandle = (idx: number) => {
+    setLit((prev) => {
+      if (prev[idx]) return prev;
+      const next = [...prev];
+      next[idx] = true;
+      sound.playWaxBreak();
+      return next;
+    });
+  };
+
+  const handleOpenNote = () => {
+    if (completedRef.current) return;
+    completedRef.current = true;
+    sound.playCelebration();
+    onComplete();
+  };
 
   return (
-    <div className="game-card dinner-card">
-      {stage === 'candles' ? (
-        <>
-          <div style={{ fontSize: 42 }}>🕯️ 🌹 🥂</div>
-          <h2 className="game-title">
-            {lang === 'hinglish' ? `${toName} ke liye Table Sajayi Hai` : `Table for Two, ${toName}`}
-          </h2>
-          <p className="game-sub">
-            {lang === 'hinglish'
-              ? 'Candles jalao aur dessert serve karo ✨'
-              : 'Light the candles & serve the heart cake ✨'}
-          </p>
-          <button
-            type="button"
-            className="btn primary full"
-            onClick={() => {
-              sound.playWaxBreak();
-              setStage('dance');
-            }}
-          >
-            {lang === 'hinglish' ? 'Candles Jalao 🕯️' : 'Light the Candles 🕯️'}
-          </button>
-        </>
-      ) : (
-        <>
-          <div className="slow-dance-emoji">💃 🕺</div>
-          <h2 className="game-title">
-            {lang === 'hinglish' ? 'Ek Slow Dance? 💖' : 'May I Have This Slow Dance? 💖'}
-          </h2>
-          <p className="game-sub">
-            {lang === 'hinglish' ? 'Ab tumhara special note khulega…' : 'Unlocking your dinner note…'}
-          </p>
-          <button
-            type="button"
-            className="btn primary full"
-            onClick={() => {
-              sound.playCelebration();
-              onComplete();
-            }}
-          >
-            {lang === 'hinglish' ? 'Note Padho 💌' : 'Read Dinner Note 💌'}
-          </button>
-        </>
+    <div
+      className="game-card dinner-card"
+      data-testid="dinner-experience"
+      style={{
+        background: `radial-gradient(circle at 50% 35%, rgba(251, 191, 36, ${0.08 + litCount * 0.1}), rgba(30, 15, 22, 0.96) 72%)`,
+        color: '#FFF8F0',
+        border: '1px solid rgba(251, 191, 36, 0.35)',
+        textAlign: 'center',
+      }}
+    >
+      <div
+        style={{
+          display: 'inline-block',
+          padding: '4px 12px',
+          border: '1px solid rgba(251, 191, 36, 0.5)',
+          borderRadius: 6,
+          fontSize: 11,
+          letterSpacing: '0.16em',
+          textTransform: 'uppercase',
+          color: '#FDE68A',
+          marginBottom: 10,
+        }}
+      >
+        {lang === 'hinglish' ? `Reserved: ${toName}` : `Place Card · ${toName}`}
+      </div>
+
+      <h2 className="game-title" style={{ color: '#FFF8F0' }}>
+        {lang === 'hinglish' ? `${toName} ke liye Table Sajayi Hai` : `Table for Two, ${toName}`}
+      </h2>
+      <p className="game-sub" style={{ color: '#F3E5D8' }}>
+        {!allLit
+          ? lang === 'hinglish'
+            ? `Har candle pe tap karke roshni jalao (${litCount}/3)`
+            : `Tap each wick to wake the table (${litCount}/3 lit)`
+          : !flowerMoved
+            ? lang === 'hinglish'
+              ? 'Ab phool ko chhoo kar petal rakh do'
+              : 'Touch the flower to leave a petal by the note'
+            : lang === 'hinglish'
+              ? 'Note taiyaar hai — padhne ke liye tap karo'
+              : 'Your folded note is ready to open'}
+      </p>
+
+      {/* Interactive 3-candle table */}
+      <div style={{ display: 'flex', justifyContent: 'center', gap: 22, margin: '18px 0 16px' }}>
+        {[0, 1, 2].map((idx) => {
+          const isLit = lit[idx];
+          return (
+            <button
+              key={idx}
+              type="button"
+              data-testid={`dinner-candle-${idx}`}
+              aria-label={`Candle ${idx + 1} ${isLit ? 'lit' : 'unlit'}`}
+              onClick={() => lightCandle(idx)}
+              style={{
+                width: 56,
+                minHeight: 96,
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                padding: 4,
+              }}
+            >
+              <span
+                style={{
+                  width: 14,
+                  height: 22,
+                  borderRadius: '50% 50% 50% 50% / 68% 68% 32% 32%',
+                  background: isLit
+                    ? 'radial-gradient(circle, #FFFBEB 20%, #FBBF24 65%, #EA580C 100%)'
+                    : 'rgba(255,255,255,0.2)',
+                  boxShadow: isLit ? '0 0 18px 6px rgba(251, 191, 36, 0.7)' : 'none',
+                  marginBottom: 4,
+                  transition: 'all 0.25s ease',
+                }}
+              />
+              <span style={{ width: 3, height: 8, background: '#1C1917' }} />
+              <span
+                style={{
+                  width: 24,
+                  height: 46,
+                  borderRadius: '6px 6px 3px 3px',
+                  background: 'linear-gradient(180deg, #FFF7ED 0%, #E7D8C3 100%)',
+                  boxShadow: isLit ? '0 0 12px rgba(251, 191, 36, 0.35)' : 'none',
+                }}
+              />
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Flower gesture leaving a petal beside the folded note */}
+      {allLit && !flowerMoved && (
+        <button
+          type="button"
+          className="btn ghost full"
+          data-testid="dinner-flower-btn"
+          onClick={() => {
+            setFlowerMoved(true);
+            sound.playFlip();
+          }}
+          style={{
+            marginBottom: 10,
+            background: 'rgba(255, 248, 240, 0.14)',
+            border: '1.5px solid rgba(251, 191, 36, 0.7)',
+            color: '#FFF8F0',
+            minHeight: 44,
+          }}
+        >
+          {lang === 'hinglish' ? 'Rose petal rakh do →' : 'Place a rose petal by the note →'}
+        </button>
       )}
+
+      {/* Always-accessible note open button once ready (fires onComplete strictly once) */}
+      <button
+        type="button"
+        className="btn primary full"
+        data-testid="dinner-open-note"
+        onClick={handleOpenNote}
+        style={{ minHeight: 44, background: allLit && flowerMoved ? '#BE185D' : '#8E2F43' }}
+      >
+        {allLit && flowerMoved
+          ? lang === 'hinglish'
+            ? 'Folded Note Kholo'
+            : 'Open Folded Note'
+          : lang === 'hinglish'
+            ? 'Seedha Note Padho'
+            : 'Read Note Directly'}
+      </button>
     </div>
   );
 };

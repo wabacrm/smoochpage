@@ -7,7 +7,7 @@ import { useAuth } from '../../lib/auth';
 import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
-import { generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
+import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
 import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import type { TemplateBuilderProps } from '../types';
 import { DilSeBookExperience } from './DilSeBookExperience';
@@ -42,6 +42,8 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
     DILSEBOOK_DEFAULT_DATA.musicTrack
   );
   const [passcode, setPasscode] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [processingPhotos, setProcessingPhotos] = useState(false);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
@@ -59,6 +61,7 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
       .then((res) => {
         if (cancelled || !res.card?.dilsebook) return;
         const d = res.card.dilsebook;
+        setPhotos(d.photos ?? []);
         setRecipientName(res.card.t || DILSEBOOK_DEFAULT_DATA.recipientName);
         setSenderName(res.card.f || DILSEBOOK_DEFAULT_DATA.senderName);
         setTheme(d.theme || 'crimson');
@@ -90,6 +93,7 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
     .slice(0, 5);
 
   const currentData: DilSeBookData = {
+    photos,
     recipientName: recipientName.trim() || 'Aanya',
     senderName: senderName.trim() || 'Kabir',
     theme,
@@ -102,6 +106,7 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
   };
 
   const handlePublish = async () => {
+    if (processingPhotos) return;
     setStatusMsg(null);
     if (!user) {
       setAuthModalOpen(true);
@@ -125,6 +130,7 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
         lg: 'english',
         ...(passcode.trim() ? { pc: passcode.trim() } : {}),
         dilsebook: {
+          photos,
           theme: currentData.theme,
           originCity: currentData.originCity,
           headline: currentData.headline,
@@ -330,6 +336,29 @@ export const DilSeBookBuilder: React.FC<TemplateBuilderProps> = ({
               />
             </label>
 
+            <label style={{ fontSize: 13, fontWeight: 700 }}>
+              Book photos ({photos.length}/4)
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={processingPhotos || photos.length >= 4}
+                onChange={async event => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = '';
+                  if (photos.length + files.length > 4 || files.some(f => f.size > 5242880 || !['image/jpeg','image/png','image/webp'].includes(f.type))) {
+                    setStatusMsg('Choose up to four JPG, PNG or WebP photos, each under 5 MB.');
+                    return;
+                  }
+                  setProcessingPhotos(true);
+                  try {
+                    const images = await Promise.all(files.map(f => compressImageToDataUrl(f, 520, .7)));
+                    if (images.some(src => src.length > 450000)) throw new Error();
+                    setPhotos(previous => [...previous, ...images]);
+                    setStatusMsg(null);
+                  } catch { setStatusMsg('Could not prepare that photo. Try a smaller image.'); }
+                  finally { setProcessingPhotos(false); }
+                }} />
+            </label>
+            {photos.map((photo, i) => <button key={i} type="button" onClick={() => setPhotos(items => items.filter((_, index) => index !== i))}>
+              <img src={photo} width="44" height="44" style={{objectFit:'contain'}} alt="" /> Remove photo {i + 1}
+            </button>)}
             <label style={{ fontSize: 13, fontWeight: 700 }}>
               Back-Cover Dedication Note
               <textarea

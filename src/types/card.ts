@@ -320,6 +320,7 @@ export interface CardPayload {
   };
   /** TPL-019 Dil Se Book (Vol. 1) structured payload */
   dilsebook?: {
+    photos?: string[];
     theme: 'crimson' | 'royal' | 'marigold';
     originCity: string;
     headline: string;
