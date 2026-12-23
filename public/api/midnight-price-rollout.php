@@ -31,15 +31,24 @@ if (fstat($marker)['size'] > 0) {
 }
 
 $pdo = requireDbConnection();
+$phase = 'begin';
 try {
     $pdo->beginTransaction();
-    $stmt = $pdo->prepare('SELECT slug, template_key, price_inr, mrp_inr, discount_pct FROM templates WHERE slug = ? AND template_key = ? FOR UPDATE');
-    $stmt->execute(['midnight-birthday-bash', 'midnightbday']);
+    $phase = 'lookup';
+    $stmt = $pdo->prepare('SELECT slug, template_key, price_inr, mrp_inr, discount_pct FROM templates WHERE slug = ? FOR UPDATE');
+    $stmt->execute(['midnight-birthday-bash']);
     $before = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$before || !in_array((int)$before['price_inr'], [49, 99], true)) {
+    if ($before && ((string)$before['template_key'] !== 'midnightbday' || !in_array((int)$before['price_inr'], [49, 99], true))) {
         throw new RuntimeException('Unexpected template row or price; rollout stopped');
     }
-    if ((int)$before['price_inr'] === 49) {
+    if (!$before) {
+        // New canonical templates can be served from PHP defaults before a DB row exists.
+        // Insert only this exact template so checkout and Admin use the same price.
+        $phase = 'insert';
+        $insert = $pdo->prepare('INSERT INTO templates (slug, template_key, title, category, price_inr, mrp_inr, discount_pct, is_pro, is_active, sort_order, created_at, updated_at) VALUES (?, ?, ?, ?, 99, 499, 80, 1, 1, 16, ?, ?)');
+        $insert->execute(['midnight-birthday-bash', 'midnightbday', 'Midnight Birthday Bash', 'birthday', time(), time()]);
+    } elseif ((int)$before['price_inr'] === 49) {
+        $phase = 'update';
         $update = $pdo->prepare('UPDATE templates SET price_inr = 99, discount_pct = ?, updated_at = ? WHERE slug = ? AND template_key = ? AND price_inr = 49');
         $mrp = (int)$before['mrp_inr'];
         $discount = $mrp > 99 ? (int)round((($mrp - 99) / $mrp) * 100) : 0;
@@ -48,7 +57,9 @@ try {
             throw new RuntimeException('Price row changed during rollout');
         }
     }
+    $phase = 'commit';
     $pdo->commit();
+    $phase = 'record';
     $record = json_encode(['applied_at' => gmdate('c'), 'previous' => $before, 'new_price_inr' => 99], JSON_THROW_ON_ERROR);
     if (fwrite($marker, $record) !== strlen($record) || !fflush($marker)) {
         throw new RuntimeException('Price changed but rollout record could not be written');
@@ -58,6 +69,6 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    logApiError('midnight_price_rollout', $error);
-    jsonError(500, 'Price rollout failed; review server log before retrying', 'price_rollout_failed');
+    logApiError('midnight_price_rollout', $error, ['phase' => $phase]);
+    jsonError(500, 'Price rollout failed; review server log before retrying', 'price_rollout_failed_' . $phase);
 }
