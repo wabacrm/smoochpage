@@ -560,9 +560,9 @@ export const MOHIT_PRODUCTS: MohitProduct[] = [
     categoryLabel: 'Birthday · Interactive Party',
     tagline:
       'A winged heart, blooming birthday tree, popping wish balloons, candle cake, Polaroid memories, prize wheel, and tap-the-sky fireworks.',
-    price: 49,
+    price: 99,
     mrp: 499,
-    discountPct: 90,
+    discountPct: 80,
     isPro: true,
     comingSoon: false,
     rating: 0,

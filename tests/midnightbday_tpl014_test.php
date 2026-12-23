@@ -29,7 +29,7 @@ foreach ($defaults as $row) {
         break;
     }
 }
-checkMb(is_array($mb) && $mb['slug'] === 'midnight-birthday-bash' && (int)$mb['price_inr'] === 49 && !empty($mb['is_pro']), 'midnight-birthday-bash registered as ₹49 Pro template');
+checkMb(is_array($mb) && $mb['slug'] === 'midnight-birthday-bash' && (int)$mb['price_inr'] === 99 && !empty($mb['is_pro']), 'midnight-birthday-bash registered as ₹99 Pro template');
 
 $validPayload = sanitizeCardPayloadWithCallback([
     'k' => 'midnightbday',

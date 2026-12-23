@@ -108,7 +108,8 @@ jobs:
             "dist/api/migrations/instagram-partner-referral-migration.sql:api/migrations/instagram-partner-referral-migration.sql" \
             "dist/api/config.php:api/config.php" \
             "dist/api/bouquet-migrate.php:api/bouquet-migrate.php" \
-            "dist/api/referral-migrate.php:api/referral-migrate.php"; do
+            "dist/api/referral-migrate.php:api/referral-migrate.php" \
+            "dist/api/midnight-price-rollout.php:api/midnight-price-rollout.php"; do
             SRC="${pair%%:*}"
             DST="${pair#*:}"
             curl --ftp-create-dirs --silent --show-error --fail \
@@ -165,6 +166,24 @@ jobs:
           fi
           echo "$JSON_BODY" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (empty($d["ok"])) { exit(1); }'
 
+      - name: Set Midnight Birthday Bash price to INR 99
+        env:
+          TEMPLATE_SIGNING_SECRET: ${{ secrets.TEMPLATE_SIGNING_SECRET }}
+        run: |
+          TS=$(date +%s)
+          BODY="{}"
+          SIG=$(TS="$TS" BODY="$BODY" php -r 'echo hash_hmac("sha256", getenv("TS") . ":" . getenv("BODY"), getenv("TEMPLATE_SIGNING_SECRET"));')
+          RESP=$(curl -sS -w "\n%{http_code}" -X POST "https://smoochpage.store/api/midnight-price-rollout.php" \
+            -H "Content-Type: application/json" \
+            -H "X-Deploy-Timestamp: ${TS}" \
+            -H "X-Deploy-Signature: ${SIG}" \
+            -d "$BODY")
+          HTTP_CODE=$(echo "$RESP" | tail -n1)
+          JSON_BODY=$(echo "$RESP" | sed '$d')
+          echo "Midnight price rollout HTTP ${HTTP_CODE}: ${JSON_BODY}"
+          test "$HTTP_CODE" = "200"
+          echo "$JSON_BODY" | php -r '$d = json_decode(stream_get_contents(STDIN), true); if (empty($d["ok"]) || (int)($d["price_inr"] ?? 99) !== 99) exit(1);'
+
       - name: Reset FTP sync state (one-time, after removing stale /bouquet folder)
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -203,6 +222,7 @@ jobs:
 
       - name: Verify production routes, APIs & storage protection
         run: |
+          curl -fsSL "https://smoochpage.store/api/templates.php" | php -r '$d = json_decode(stream_get_contents(STDIN), true); $rows = $d["templates"] ?? []; foreach ($rows as $row) { if (($row["slug"] ?? "") === "midnight-birthday-bash" && (int)($row["price_inr"] ?? 0) === 99) { echo "Midnight Birthday Bash catalog price: INR 99\n"; exit(0); } } exit(1);'
           for route in "/" "/bouquet" "/bouquet/create" "/bouquet/preview/session" "/bouquet/checkout/session" "/b/demo-slug" "/admin"; do
             CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://smoochpage.store${route}")
             echo "GET ${route} -> ${CODE}"
