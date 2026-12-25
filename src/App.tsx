@@ -161,6 +161,7 @@ const BouquetCreatePage = lazyWithRetry(() => import('./bouquet/pages/BouquetCre
 const BouquetPreviewPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetPreviewPage })));
 const BouquetCheckoutPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetCheckoutPage })));
 const BouquetRecipientPage = lazyWithRetry(() => import('./bouquet/pages/BouquetSecondaryPages').then((m) => ({ default: m.BouquetRecipientPage })));
+const ClaimGiftPage = lazyWithRetry(() => import('./pages/ClaimGiftPage').then((m) => ({ default: m.ClaimGiftPage })));
 const PartnerDashboardPage = lazyWithRetry(() => import('./partner/PartnerDashboardPage').then((m) => ({ default: m.PartnerDashboardPage })));
 
 /**
@@ -226,6 +227,7 @@ export const App: React.FC = () => {
           <Route path="/auth" element={<MohitAuthPage mode="auth" />} />
           <Route path="/start" element={<MohitAuthPage mode="start" />} />
           <Route path="/account" element={<MohitAccountPage />} />
+          <Route path="/claim" element={<ClaimGiftPage />} />
           <Route path="/partner" element={<PartnerDashboardPage />} />
           <Route path="/analytics/:id" element={<MohitAnalyticsPage />} />
           <Route path="/notifications" element={<MohitNotificationsPage />} />

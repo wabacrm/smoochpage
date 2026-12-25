@@ -1,16 +1,32 @@
 import { DevicePreview } from '../../components/DevicePreview';
 import React, { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowLeft, Check, ChevronDown, ChevronUp, Copy, Lock, RotateCcw, Sparkles } from 'lucide-react';
-import { ProUpgradeModal } from '../../components/ProUpgradeModal';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  Lock,
+  Mail,
+  Phone,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Tag,
+} from 'lucide-react';
 import { apiRequest, getFreshIdToken } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { compressImageToDataUrl, generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
-import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
+import {
+  canPublishTemplate,
+  loadRazorpayScript,
+  refreshUserEntitlements,
+  useEntitlements,
+} from '../../utils/payment';
 import { useTemplateDraft, useTemplateDraftStatus } from '../runtime';
 import type { TemplateBuilderProps } from '../types';
 import { MidnightBdayExperience } from './MidnightBdayExperience';
@@ -23,34 +39,95 @@ import {
 } from './manifest';
 import './midnightbday.css';
 
+declare global {
+  interface Window {
+    Razorpay?: new (options: Record<string, unknown>) => { open: () => void };
+  }
+}
+
+const WIZARD_STEPS = [
+  { id: 1, title: 'Who is this for?', subtitle: 'Names, age & the midnight reveal line' },
+  { id: 2, title: 'Mood & Soundtrack', subtitle: 'Pick the sky vibe and background music' },
+  { id: 3, title: 'Balloon Wishes', subtitle: 'Write wishes they will pop to reveal' },
+  { id: 4, title: 'Your Birthday Letter', subtitle: 'A heartfelt note for when the clock hits 12' },
+  { id: 5, title: 'Memories, Wheel & PIN', subtitle: 'Polaroids, prizes & optional lock PIN' },
+];
+
 export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   manifest,
   productSlug,
   priceInr,
 }) => {
   const { user } = useAuth();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const entitlements = useEntitlements();
   const [draft, setDraft, clearDraft] = useTemplateDraft<MidnightBdayData>(manifest.id, MIDNIGHTBDAY_DEFAULT_DATA);
   const draftStatus = useTemplateDraftStatus(manifest.id);
+
+  const editCardId = searchParams.get('edit');
   const [editPending, setEditPending] = useState(searchParams.has('edit'));
-  const [openStep, setOpenStep] = useState<number>(1);
+
+  // Two-phase flow: focused multi-step wizard FIRST, then full generated preview + checkout
+  const [viewMode, setViewMode] = useState<'wizard' | 'preview'>(editCardId ? 'preview' : 'wizard');
+  const [wizardStep, setWizardStep] = useState<number>(1);
   const [previewDevice, setPreviewDevice] = useState<'phone' | 'desktop'>('phone');
   const [previewKey, setPreviewKey] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
 
-  const [authModalOpen, setAuthModalOpen] = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  // Guest-first checkout state (mandatory email + mobile number)
+  const [buyerEmail, setBuyerEmail] = useState('');
+  const [buyerPhone, setBuyerPhone] = useState('');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; type: 'percent' | 'flat'; value: number } | null>(null);
+  const [couponMsg, setCouponMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [couponBusy, setCouponBusy] = useState(false);
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [paidClaim, setPaidClaim] = useState<{
+    order_id: string;
+    email: string;
+    email_sent: boolean;
+    claim_url: string;
+  } | null>(null);
+
+  // Authenticated publish state (for users who already own or claimed the template)
   const [publishing, setPublishing] = useState(false);
   const publishingRef = React.useRef(false);
-  const pendingPublishAfterLogin = React.useRef(false);
-  const paidUnlockRef = React.useRef(false);
   const [publishError, setPublishError] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const editCardId = searchParams.get('edit');
+  const checkoutRef = React.useRef<HTMLDivElement | null>(null);
+  const hydratedClaimRef = React.useRef(false);
+
+  useEffect(() => {
+    if (user?.email && !buyerEmail) {
+      setBuyerEmail(user.email);
+    }
+    if (user?.phone && !buyerPhone) {
+      setBuyerPhone(user.phone.replace(/\D+/g, '').slice(-10));
+    }
+  }, [user, buyerEmail, buyerPhone]);
+
+  // Hydrate claimed draft payload when arriving from /claim?token=...
+  useEffect(() => {
+    if (hydratedClaimRef.current) return;
+    const statePayload = (location.state as { claimedPayload?: Record<string, unknown> } | null)?.claimedPayload;
+    if (statePayload && typeof statePayload === 'object') {
+      hydratedClaimRef.current = true;
+      setDraft((prev) => ({
+        ...prev,
+        ...(statePayload as Partial<MidnightBdayData>),
+      }));
+      setViewMode('preview');
+    }
+  }, [location.state, setDraft]);
+
+  useEffect(() => {
+    void loadRazorpayScript();
+  }, []);
 
   useEffect(() => {
     if (!editCardId) return;
@@ -91,6 +168,53 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
 
   const canPublish = canPublishTemplate(entitlements, productSlug, manifest.templateKey, priceInr);
 
+  const finalPrice = appliedCoupon
+    ? appliedCoupon.type === 'percent'
+      ? Math.max(1, Math.round(priceInr * (1 - appliedCoupon.value / 100)))
+      : Math.max(1, priceInr - appliedCoupon.value)
+    : priceInr;
+
+  const validateCurrentWizardStep = (step: number): string | null => {
+    if (step === 1) return validateMidnightBdayStep(1, draft);
+    if (step === 3) {
+      if (draft.wishes.filter((w) => w.trim()).length < 3) {
+        return 'Please add at least 3 balloon wishes.';
+      }
+    }
+    if (step === 4) {
+      if (draft.letterBody.trim().length < 5) {
+        return 'Please write a short birthday letter (at least 5 characters).';
+      }
+    }
+    if (step === 5) return validateMidnightBdayStep(3, draft);
+    return null;
+  };
+
+  const handleNextStep = () => {
+    const err = validateCurrentWizardStep(wizardStep);
+    if (err) {
+      setStepError(err);
+      return;
+    }
+    setStepError(null);
+    if (wizardStep < WIZARD_STEPS.length) {
+      setWizardStep((s) => s + 1);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      // Submit -> Generate Preview!
+      for (const s of [1, 2, 3]) {
+        const allErr = validateMidnightBdayStep(s, draft);
+        if (allErr) {
+          setStepError(allErr);
+          return;
+        }
+      }
+      setPreviewKey((k) => k + 1);
+      setViewMode('preview');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const handleMemoryPhotoUpload = async (idx: number, file: File | null) => {
     if (!file) return;
     setUploadingIdx(idx);
@@ -126,29 +250,188 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
     }
   };
 
-  const finalizePublish = async (skipClientGate = false) => {
+  const handleApplyCoupon = async () => {
+    if (checkoutBusy || couponBusy) return;
+    const code = couponInput.toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 32);
+    if (!code) {
+      setCouponMsg({ text: 'Enter a promo code first.', ok: false });
+      return;
+    }
+    setCouponBusy(true);
+    setCouponMsg(null);
+    try {
+      const res = await fetch('/api/admin.php?action=validate_coupon', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, amount_inr: priceInr }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.valid && data?.coupon) {
+        setAppliedCoupon(data.coupon);
+        setCouponMsg({ text: `${data.coupon.code} applied!`, ok: true });
+      } else {
+        setAppliedCoupon(null);
+        setCouponMsg({ text: data?.error || 'Invalid or inactive coupon code.', ok: false });
+      }
+    } catch {
+      setAppliedCoupon(null);
+      setCouponMsg({ text: 'Could not validate coupon.', ok: false });
+    } finally {
+      setCouponBusy(false);
+    }
+  };
+
+  const handleGuestBuyNow = async () => {
+    if (checkoutBusy) return;
+    setCheckoutError(null);
+
+    const email = buyerEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setCheckoutError('Please enter a valid email ID — we will send your gift access link there.');
+      return;
+    }
+    const cleanPhone = buyerPhone.replace(/\D+/g, '').slice(-10);
+    if (cleanPhone.length !== 10) {
+      setCheckoutError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+
+    setCheckoutBusy(true);
+    try {
+      const scriptOk = await loadRazorpayScript();
+      if (!scriptOk || !window.Razorpay) {
+        setCheckoutError('Could not load Razorpay checkout. Please check your connection and try again.');
+        setCheckoutBusy(false);
+        return;
+      }
+
+      const orderRes = await fetch('/api/guest-template-checkout.php?action=create_order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          phone: cleanPhone,
+          template_slug: productSlug,
+          coupon: appliedCoupon?.code || '',
+          payload: draft,
+        }),
+      });
+      const order = (await orderRes.json().catch(() => null)) as {
+        claim_id?: string;
+        order_id?: string;
+        amount?: number;
+        currency?: string;
+        key_id?: string;
+        label?: string;
+        error?: string;
+      } | null;
+
+      if (!orderRes.ok || !order?.order_id || !order?.key_id || !order?.claim_id) {
+        setCheckoutError(order?.error || 'Could not start checkout. Please try again.');
+        setCheckoutBusy(false);
+        return;
+      }
+
+      const claimId = order.claim_id;
+      const rzp = new window.Razorpay({
+        key: order.key_id,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        name: 'SmoochPage',
+        description: order.label || 'Midnight Birthday Bash',
+        order_id: order.order_id,
+        prefill: {
+          email,
+          contact: cleanPhone,
+          name: draft.senderName.trim() || undefined,
+        },
+        readonly: {
+          email: true,
+          contact: true,
+        },
+        config: {
+          display: {
+            blocks: {
+              upi: {
+                name: 'Pay via UPI / QR',
+                instruments: [{ method: 'upi' }],
+              },
+            },
+            sequence: ['block.upi'],
+            preferences: {
+              show_default_blocks: true,
+            },
+          },
+        },
+        theme: { color: '#C8385A' },
+        handler: async (response: {
+          razorpay_order_id: string;
+          razorpay_payment_id: string;
+          razorpay_signature: string;
+        }) => {
+          try {
+            const vRes = await fetch('/api/guest-template-checkout.php?action=verify_payment', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                claim_id: claimId,
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
+            const vData = (await vRes.json().catch(() => null)) as {
+              verified?: boolean;
+              order_id?: string;
+              email?: string;
+              email_sent?: boolean;
+              claim_url?: string;
+              error?: string;
+            } | null;
+
+            if (!vRes.ok || !vData?.verified) {
+              setCheckoutError(
+                vData?.error || 'Payment verification failed. Please do not pay again if an amount was debited.'
+              );
+              return;
+            }
+            setPaidClaim({
+              order_id: vData.order_id || order.order_id || '',
+              email: vData.email || email,
+              email_sent: Boolean(vData.email_sent),
+              claim_url: vData.claim_url || '',
+            });
+            clearDraft();
+          } catch {
+            setCheckoutError('Network error while confirming payment. Please contact support with your Order ID.');
+          } finally {
+            setCheckoutBusy(false);
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setCheckoutBusy(false);
+          },
+        },
+      });
+      rzp.open();
+    } catch {
+      setCheckoutError('Could not connect to payment server. Please try again.');
+      setCheckoutBusy(false);
+    }
+  };
+
+  const finalizePublish = async () => {
     if (publishingRef.current) return;
     setPublishError(null);
     for (const s of [1, 2, 3]) {
       const err = validateMidnightBdayStep(s, draft);
       if (err) {
         setStepError(err);
-        setOpenStep(s);
+        setViewMode('wizard');
         return;
       }
     }
-    setStepError(null);
-
-    if (!user) {
-      pendingPublishAfterLogin.current = true;
-      setAuthModalOpen(true);
-      return;
-    }
-    if (!skipClientGate && !paidUnlockRef.current && !canPublish) {
-      setCheckoutOpen(true);
-      return;
-    }
-
     publishingRef.current = true;
     setPublishing(true);
     try {
@@ -177,13 +460,8 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           musicTrack: draft.musicTrack,
         },
       };
-
       const res = await saveCardAndBuildShareUrl(payload, editCardId ? { editCardId } : undefined);
       if (!res.ok) {
-        if (res.status === 402 || res.code === 'no_credits') {
-          paidUnlockRef.current = false;
-          setCheckoutOpen(true);
-        }
         setPublishError(res.error || 'Could not publish Midnight Birthday Bash.');
         return;
       }
@@ -192,9 +470,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         return;
       }
       setPublishedUrl(res.url);
-      if (!editCardId) {
-        clearDraft();
-      }
+      if (!editCardId) clearDraft();
       void refreshUserEntitlements();
     } finally {
       publishingRef.current = false;
@@ -202,15 +478,8 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
     }
   };
 
-  useEffect(() => {
-    if (user && pendingPublishAfterLogin.current) {
-      pendingPublishAfterLogin.current = false;
-      void refreshUserEntitlements().then(() => {
-        void finalizePublish();
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+  const activeMeta = WIZARD_STEPS[wizardStep - 1];
+  const progressPct = Math.round((wizardStep / WIZARD_STEPS.length) * 100);
 
   return (
     <div className="mbd-builder" style={{ minHeight: '100dvh', background: '#FAF7F5', color: '#1D223B' }}>
@@ -229,205 +498,260 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           gap: 12,
         }}
       >
-        <Link
-          to={templatePath(productSlug)}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#1D223B', textDecoration: 'none', fontWeight: 700, fontSize: 13.5 }}
-        >
-          <ArrowLeft size={16} /> Back
-        </Link>
+        {viewMode === 'preview' ? (
+          <button
+            type="button"
+            onClick={() => setViewMode('wizard')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              color: '#1D223B',
+              background: 'transparent',
+              border: 'none',
+              fontWeight: 700,
+              fontSize: 13.5,
+              cursor: 'pointer',
+            }}
+          >
+            <ArrowLeft size={16} /> Edit Answers
+          </button>
+        ) : (
+          <Link
+            to={templatePath(productSlug)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              color: '#1D223B',
+              textDecoration: 'none',
+              fontWeight: 700,
+              fontSize: 13.5,
+            }}
+          >
+            <ArrowLeft size={16} /> Back
+          </Link>
+        )}
+
         <div style={{ display: 'grid', justifyItems: 'center', gap: 2 }}>
           <div style={{ fontWeight: 800, fontSize: 15 }}>Midnight Birthday Bash</div>
           {draftStatus.message && (
             <span
               role="status"
               data-testid="draft-save-status"
-              data-state={draftStatus.state}
               style={{
                 fontSize: 11,
                 fontWeight: 600,
-                color:
-                  draftStatus.state === 'error' || draftStatus.state === 'conflict'
-                    ? '#BE123C'
-                    : draftStatus.state === 'saved'
-                      ? '#15803D'
-                      : '#64748B',
+                color: draftStatus.state === 'saved' ? '#15803D' : '#64748B',
               }}
             >
               {draftStatus.message}
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void finalizePublish()}
-          disabled={publishing || uploadingIdx !== null || editPending}
-          style={{
-            background: '#F43F5E',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 999,
-            padding: '9px 18px',
-            fontWeight: 700,
-            fontSize: 13.5,
-            cursor: 'pointer',
-          }}
-        >
-          {publishing ? 'Publishing...' : canPublish ? 'Publish Gift' : `Unlock ₹${priceInr}`}
-        </button>
-      </header>
 
-      <div
-        style={{
-          maxWidth: 1180,
-          margin: '0 auto',
-          padding: '20px 16px 48px',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))',
-          gap: 24,
-          alignItems: 'start',
-        }}
-      >
-        <div style={{ display: 'grid', gap: 14 }}>
-          {stepError && (
-            <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13.5, fontWeight: 600 }}>
-              {stepError}
-            </div>
-          )}
-          {publishError && (
-            <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13.5, fontWeight: 600 }}>
-              {publishError}
-            </div>
-          )}
-
-          {publishedUrl && (
-            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 16, padding: 16, textAlign: 'center' }}>
-              <div style={{ fontWeight: 800, color: '#065F46', marginBottom: 8 }}>Published! Share at 11:59 PM</div>
-              <div style={{ display: 'inline-block', padding: 10, background: '#fff', borderRadius: 12, marginBottom: 10 }}>
-                <QRCodeSVG value={publishedUrl} size={130} />
-              </div>
-              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try { await navigator.clipboard.writeText(publishedUrl); }
-                    catch { setPublishError('Could not copy automatically. Select and copy the link above.'); return; }
-                    setPublishError(null);
-                    setCopied(true);
-                    window.setTimeout(() => setCopied(false), 1800);
-                  }}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '8px 14px', borderRadius: 999, border: 'none', background: '#059669', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
-                >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? 'Copied' : 'Copy Link'}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Step 1 */}
-          <section style={{ background: '#fff', borderRadius: 18, border: '1px solid #EDE6EA', overflow: 'hidden' }}>
+        {viewMode === 'preview' ? (
+          canPublish ? (
             <button
               type="button"
-              onClick={() => setOpenStep(openStep === 1 ? 0 : 1)}
-              style={{ width: '100%', padding: '14px 16px', background: 'transparent', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, fontSize: 14.5, cursor: 'pointer' }}
+              onClick={() => void finalizePublish()}
+              disabled={publishing || editPending}
+              style={{
+                background: '#C8385A',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 999,
+                padding: '9px 18px',
+                fontWeight: 700,
+                fontSize: 13.5,
+                cursor: 'pointer',
+              }}
             >
-              <span>1. Names &amp; Midnight Sky</span>
-              {openStep === 1 ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+              {publishing ? 'Publishing…' : 'Publish Gift'}
             </button>
-            {openStep === 1 && (
-              <div style={{ padding: '0 16px 16px', display: 'grid', gap: 12 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+          ) : (
+            <button
+              type="button"
+              onClick={() => checkoutRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+              style={{
+                background: '#C8385A',
+                color: '#fff',
+                border: 'none',
+                borderRadius: 999,
+                padding: '9px 18px',
+                fontWeight: 700,
+                fontSize: 13.5,
+                cursor: 'pointer',
+              }}
+            >
+              Buy Now · ₹{finalPrice}
+            </button>
+          )
+        ) : (
+          <span style={{ fontSize: 12.5, fontWeight: 700, color: '#C8385A' }}>
+            Step {wizardStep}/{WIZARD_STEPS.length}
+          </span>
+        )}
+      </header>
+
+      {/* ==================== PHASE 1: FOCUSED MULTI-STEP WIZARD ==================== */}
+      {viewMode === 'wizard' && (
+        <div style={{ maxWidth: 640, margin: '0 auto', padding: '24px 16px 64px' }}>
+          {/* Progress Bar */}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
+              <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#C8385A' }}>
+                Step {wizardStep} of {WIZARD_STEPS.length}
+              </span>
+              <span style={{ fontSize: 12, fontWeight: 700, color: '#64748B' }}>{progressPct}% Complete</span>
+            </div>
+            <div style={{ width: '100%', height: 8, background: '#EDE1E6', borderRadius: 999, overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${progressPct}%`,
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #C8385A, #F43F5E)',
+                  borderRadius: 999,
+                  transition: 'width 0.3s ease',
+                }}
+              />
+            </div>
+          </div>
+
+          <div
+            style={{
+              background: '#fff',
+              borderRadius: 22,
+              border: '1px solid #EDE1E6',
+              boxShadow: '0 16px 46px rgba(29,34,59,0.06)',
+              padding: '26px 22px',
+              display: 'grid',
+              gap: 18,
+            }}
+          >
+            <div>
+              <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', color: '#1D223B' }}>{activeMeta.title}</h1>
+              <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>{activeMeta.subtitle}</p>
+            </div>
+
+            {stepError && (
+              <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13.5, fontWeight: 600 }}>
+                {stepError}
+              </div>
+            )}
+
+            {/* STEP 1 */}
+            {wizardStep === 1 && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Recipient&apos;s Name
                   <input
                     type="text"
                     value={draft.recipientName}
-                    placeholder="Recipient name"
                     maxLength={40}
+                    placeholder="e.g. Riya"
                     onChange={(e) => setDraft((p) => ({ ...p, recipientName: e.target.value }))}
-                    style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Your Name
                   <input
                     type="text"
                     value={draft.senderName}
-                    placeholder="Your name"
                     maxLength={40}
+                    placeholder="e.g. Aarav"
                     onChange={(e) => setDraft((p) => ({ ...p, senderName: e.target.value }))}
-                    style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '100px 1fr', gap: 10 }}>
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Age They&apos;re Turning
                   <input
                     type="text"
                     value={draft.age}
-                    placeholder="Age"
                     maxLength={6}
+                    placeholder="e.g. 22"
                     onChange={(e) => setDraft((p) => ({ ...p, age: e.target.value }))}
-                    style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Opening Midnight Reveal Line
                   <input
                     type="text"
                     value={draft.alarmSubtitle}
-                    placeholder="Midnight reveal line"
                     maxLength={120}
+                    placeholder="A little magic for your midnight."
                     onChange={(e) => setDraft((p) => ({ ...p, alarmSubtitle: e.target.value }))}
-                    style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
+                </label>
+              </div>
+            )}
+
+            {/* STEP 2 */}
+            {wizardStep === 2 && (
+              <div style={{ display: 'grid', gap: 18 }}>
+                <div style={{ display: 'grid', gap: 10 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700 }}>Choose the Midnight Sky Theme</div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                    {(Object.keys(MIDNIGHTBDAY_THEMES) as MidnightBdayTheme[]).map((k) => {
+                      const t = MIDNIGHTBDAY_THEMES[k];
+                      const selected = draft.theme === k;
+                      return (
+                        <button
+                          key={k}
+                          type="button"
+                          onClick={() => setDraft((p) => ({ ...p, theme: k }))}
+                          style={{
+                            padding: '16px 14px',
+                            borderRadius: 14,
+                            border: selected ? '3px solid #C8385A' : '1px solid #CBD5E1',
+                            background: t.bg,
+                            color: t.isDark ? '#fff' : '#1E1B4B',
+                            fontSize: 14,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            textAlign: 'left',
+                          }}
+                        >
+                          {selected ? '✓ ' : ''}
+                          {t.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                  <label htmlFor="song">Soundtrack</label>
-                  <select id="song" value={draft.musicTrack} onChange={e=>setDraft({...draft,musicTrack:e.target.value as MidnightBdayData['musicTrack']})}>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Background Soundtrack
+                  <select
+                    value={draft.musicTrack}
+                    onChange={(e) =>
+                      setDraft((p) => ({ ...p, musicTrack: e.target.value as MidnightBdayData['musicTrack'] }))
+                    }
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16, background: '#fff' }}
+                  >
                     <option value="blue">blue — yung kai</option>
                     <option value="midnight-chime">Midnight chime</option>
                     <option value="party-sparkle">Party sparkle</option>
                     <option value="silent">Silent</option>
                   </select>
-                </div>
-                <div style={{ display:'flex',gap:8,flexWrap:'wrap' }}>
-                  {(Object.keys(MIDNIGHTBDAY_THEMES) as MidnightBdayTheme[]).map((k) => {
-                    const t = MIDNIGHTBDAY_THEMES[k];
-                    return (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => setDraft((p) => ({ ...p, theme: k }))}
-                        style={{
-                          padding: '7px 12px',
-                          borderRadius: 999,
-                          border: draft.theme === k ? '2px solid #F43F5E' : '1px solid #CBD5E1',
-                          background: t.bg,
-                          color: t.isDark ? '#fff' : '#1E1B4B',
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        {t.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                </label>
               </div>
             )}
-          </section>
 
-          {/* Step 2 */}
-          <section style={{ background: '#fff', borderRadius: 18, border: '1px solid #EDE6EA', overflow: 'hidden' }}>
-            <button
-              type="button"
-              onClick={() => setOpenStep(openStep === 2 ? 0 : 2)}
-              style={{ width: '100%', padding: '14px 16px', background: 'transparent', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, fontSize: 14.5, cursor: 'pointer' }}
-            >
-              <span>2. Balloon Wishes &amp; Letter</span>
-              {openStep === 2 ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-            {openStep === 2 && (
-              <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
-                <label htmlFor="wish-first">What little thing do they do that makes you smile?</label>
+            {/* STEP 3 */}
+            {wizardStep === 3 && (
+              <div style={{ display: 'grid', gap: 10 }}>
+                <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 4px' }}>
+                  What little things do they do that make you smile? (Add at least 3)
+                </p>
                 {draft.wishes.map((w, idx) => (
                   <input
                     key={idx}
                     type="text"
-                    id={idx===0?'wish-first':undefined}
-                    aria-label={'Wish '+(idx+1)}
+                    aria-label={`Wish ${idx + 1}`}
                     value={w}
                     maxLength={140}
                     placeholder={`Balloon wish #${idx + 1}`}
@@ -436,42 +760,44 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                       next[idx] = e.target.value;
                       setDraft((p) => ({ ...p, wishes: next }));
                     }}
-                    style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }}
+                    style={{ padding: '11px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
                 ))}
-                <input
-                  type="text"
-                  value={draft.letterTitle}
-                  placeholder="Letter heading"
-                  maxLength={80}
-                  onChange={(e) => setDraft((p) => ({ ...p, letterTitle: e.target.value }))}
-                  style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
-                />
-                <textarea
-                  rows={4}
-                  value={draft.letterBody}
-                  placeholder="Birthday letter"
-                  maxLength={1000}
-                  onChange={(e) => setDraft((p) => ({ ...p, letterBody: e.target.value }))}
-                  style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 15 }}
-                />
               </div>
             )}
-          </section>
 
-          {/* Step 3 */}
-          <section style={{ background: '#fff', borderRadius: 18, border: '1px solid #EDE6EA', overflow: 'hidden' }}>
-            <button
-              type="button"
-              onClick={() => setOpenStep(openStep === 3 ? 0 : 3)}
-              style={{ width: '100%', padding: '14px 16px', background: 'transparent', border: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 800, fontSize: 14.5, cursor: 'pointer' }}
-            >
-              <span>3. Polaroids, Prize Wheel &amp; PIN</span>
-              {openStep === 3 ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-            </button>
-            {openStep === 3 && (
-              <div style={{ padding: '0 16px 16px', display: 'grid', gap: 10 }}>
-                <label>What happened just after each photo?</label>
+            {/* STEP 4 */}
+            {wizardStep === 4 && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Letter Heading
+                  <input
+                    type="text"
+                    value={draft.letterTitle}
+                    maxLength={80}
+                    placeholder="A midnight note for you"
+                    onChange={(e) => setDraft((p) => ({ ...p, letterTitle: e.target.value }))}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                  />
+                </label>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Your Birthday Letter
+                  <textarea
+                    rows={6}
+                    value={draft.letterBody}
+                    maxLength={1000}
+                    placeholder="Write something they'll want to screenshot and keep forever..."
+                    onChange={(e) => setDraft((p) => ({ ...p, letterBody: e.target.value }))}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16, lineHeight: 1.5 }}
+                  />
+                </label>
+              </div>
+            )}
+
+            {/* STEP 5 */}
+            {wizardStep === 5 && (
+              <div style={{ display: 'grid', gap: 14 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>3 Polaroid Memories</div>
                 {draft.memories.map((mem, idx) => (
                   <div key={mem.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}>
                     <input
@@ -484,10 +810,21 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                         next[idx] = { ...mem, caption: e.target.value };
                         setDraft((p) => ({ ...p, memories: next }));
                       }}
-                      style={{ padding: '9px 12px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }}
+                      style={{ padding: '11px 12px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                     />
-                    <label style={{ padding: '8px 12px', borderRadius: 10, background: '#F1F5F9', fontSize: 12.5, fontWeight: 700, cursor: 'pointer' }}>
-                      {uploadingIdx === idx ? 'Uploading...' : 'Photo'}
+                    <label
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 12,
+                        background: '#FFF1F5',
+                        color: '#C8385A',
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {uploadingIdx === idx ? 'Uploading…' : 'Upload Photo'}
                       <input
                         type="file"
                         accept="image/*"
@@ -498,7 +835,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                   </div>
                 ))}
 
-                <label>What would you love to do together this year?</label>
+                <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>Birthday Prize Wheel (at least 4)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   {draft.prizes.map((p, idx) => (
                     <input
@@ -512,22 +849,33 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                         next[idx] = e.target.value;
                         setDraft((prev) => ({ ...prev, prizes: next }));
                       }}
-                      style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }}
+                      style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                     />
                   ))}
                 </div>
 
-                <label htmlFor="birthday-ending">A parting thought</label>
-                <textarea id="birthday-ending" value={draft.finaleNote} maxLength={240} onChange={e=>setDraft({...draft, finaleNote:e.target.value})}/>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600 }}>
-                  <Lock size={14} /> Optional 4-digit PIN
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                  Final Fireworks Note
+                  <textarea
+                    rows={2}
+                    value={draft.finaleNote}
+                    maxLength={240}
+                    onChange={(e) => setDraft((p) => ({ ...p, finaleNote: e.target.value }))}
+                    style={{ padding: '10px 12px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, fontSize: 13, fontWeight: 700 }}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                    <Lock size={14} /> Optional 4-digit Secret PIN
+                  </span>
                   <input
                     type="text"
                     value={draft.passcode}
                     maxLength={12}
                     placeholder="Optional"
                     onChange={(e) => setDraft((p) => ({ ...p, passcode: e.target.value }))}
-                    style={{ marginLeft: 'auto', width: 120, padding: '8px 10px', borderRadius: 10, border: '1px solid #CBD5E1', fontSize: 14 }}
+                    style={{ width: 130, padding: '10px 12px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
                   />
                 </label>
 
@@ -543,68 +891,368 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                 </button>
               </div>
             )}
-          </section>
-        </div>
 
-        {/* Live Preview */}
-        <div className="mbd-live" style={{ position: 'sticky', top: 76 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <span style={{ fontSize: 12.5, fontWeight: 700, color: '#64748B', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-              <Sparkles size={14} color="#F43F5E" /> Live Interactive Preview
-            </span>
+            {/* Wizard Navigation Buttons */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginTop: 6 }}>
+              <button
+                type="button"
+                disabled={wizardStep === 1}
+                onClick={() => {
+                  setStepError(null);
+                  setWizardStep((s) => Math.max(1, s - 1));
+                }}
+                style={{
+                  padding: '12px 20px',
+                  borderRadius: 999,
+                  border: '1px solid #CBD5E1',
+                  background: '#fff',
+                  color: wizardStep === 1 ? '#CBD5E1' : '#1D223B',
+                  fontWeight: 700,
+                  fontSize: 14,
+                  cursor: wizardStep === 1 ? 'default' : 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+              >
+                <ArrowLeft size={15} /> Back
+              </button>
+
+              <button
+                type="button"
+                onClick={handleNextStep}
+                disabled={uploadingIdx !== null}
+                style={{
+                  padding: '13px 26px',
+                  borderRadius: 999,
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #C8385A, #F43F5E)',
+                  color: '#fff',
+                  fontWeight: 800,
+                  fontSize: 14.5,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  boxShadow: '0 10px 26px rgba(200,56,90,0.28)',
+                }}
+              >
+                {wizardStep < WIZARD_STEPS.length ? (
+                  <>
+                    Next Step <ArrowRight size={16} />
+                  </>
+                ) : (
+                  <>
+                    <Sparkles size={16} /> Submit &amp; Preview Gift
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== PHASE 2: FULL GENERATED PREVIEW & CHECKOUT ==================== */}
+      {viewMode === 'preview' && (
+        <div style={{ maxWidth: 920, margin: '0 auto', padding: '24px 16px 72px', display: 'grid', gap: 24 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#C8385A', textTransform: 'uppercase', letterSpacing: '0.06em', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Sparkles size={13} /> Your Personalized Preview Is Ready
+              </span>
+              <h2 style={{ margin: '2px 0 0', fontSize: 22, fontWeight: 800 }}>
+                For {draft.recipientName || 'Someone Special'}
+              </h2>
+            </div>
             <div style={{ display: 'flex', gap: 6 }}>
               <button
                 type="button"
                 onClick={() => setPreviewDevice('phone')}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: previewDevice === 'phone' ? '#1D223B' : '#fff', color: previewDevice === 'phone' ? '#fff' : '#1D223B', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #CBD5E1',
+                  background: previewDevice === 'phone' ? '#1D223B' : '#fff',
+                  color: previewDevice === 'phone' ? '#fff' : '#1D223B',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
               >
                 Phone
               </button>
               <button
                 type="button"
                 onClick={() => setPreviewDevice('desktop')}
-                style={{ padding: '5px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: previewDevice === 'desktop' ? '#1D223B' : '#fff', color: previewDevice === 'desktop' ? '#fff' : '#1D223B', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                style={{
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  border: '1px solid #CBD5E1',
+                  background: previewDevice === 'desktop' ? '#1D223B' : '#fff',
+                  color: previewDevice === 'desktop' ? '#fff' : '#1D223B',
+                  fontSize: 12.5,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
               >
                 Wide
               </button>
             </div>
           </div>
 
-          <DevicePreview device={previewDevice}>
-            <MidnightBdayExperience
-              key={previewKey}
-              manifest={manifest}
-              data={draft as unknown as Record<string, unknown>}
-              mode="preview"
-            />
-          </DevicePreview>
+          <div style={{ display: 'flex', justifyContent: 'center' }}>
+            <DevicePreview device={previewDevice}>
+              <MidnightBdayExperience
+                key={previewKey}
+                manifest={manifest}
+                data={draft as unknown as Record<string, unknown>}
+                mode="preview"
+              />
+            </DevicePreview>
+          </div>
+
+          {publishError && (
+            <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '12px 16px', borderRadius: 14, fontSize: 13.5, fontWeight: 600 }}>
+              {publishError}
+            </div>
+          )}
+
+          {publishedUrl && (
+            <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: 20, padding: 22, textAlign: 'center' }}>
+              <div style={{ fontWeight: 800, fontSize: 17, color: '#065F46', marginBottom: 10 }}>
+                Published! Share at 11:59 PM 🎉
+              </div>
+              <div style={{ display: 'inline-block', padding: 12, background: '#fff', borderRadius: 14, marginBottom: 12 }}>
+                <QRCodeSVG value={publishedUrl} size={140} />
+              </div>
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(publishedUrl);
+                      setCopied(true);
+                      window.setTimeout(() => setCopied(false), 1800);
+                    } catch {
+                      setPublishError('Could not copy automatically.');
+                    }
+                  }}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '10px 18px', borderRadius: 999, border: 'none', background: '#059669', color: '#fff', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {copied ? <Check size={15} /> : <Copy size={15} />}
+                  {copied ? 'Copied!' : 'Copy Share Link'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Guest Payment & Email Claim Success State */}
+          {paidClaim ? (
+            <div
+              ref={checkoutRef}
+              style={{
+                background: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+                borderRadius: 22,
+                padding: '28px 22px',
+                textAlign: 'center',
+                display: 'grid',
+                gap: 12,
+                justifyItems: 'center',
+              }}
+            >
+              <CheckCircle2 size={44} color="#059669" />
+              <h3 style={{ margin: 0, fontSize: 21, fontWeight: 800, color: '#065F46' }}>
+                Payment Confirmed! Check Your Email
+              </h3>
+              <p style={{ margin: 0, maxWidth: 480, fontSize: 14, color: '#065F46', lineHeight: 1.55 }}>
+                Order <strong>{paidClaim.order_id}</strong> is unlocked for <strong>{paidClaim.email}</strong>.{' '}
+                {paidClaim.email_sent
+                  ? 'We sent your private gift access & account link to your email.'
+                  : 'Use the button below to accept your gift and link your account right now.'}
+              </p>
+              {paidClaim.claim_url && (
+                <a
+                  href={paidClaim.claim_url}
+                  style={{
+                    background: '#059669',
+                    color: '#fff',
+                    textDecoration: 'none',
+                    fontWeight: 800,
+                    fontSize: 14.5,
+                    padding: '13px 26px',
+                    borderRadius: 999,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginTop: 4,
+                  }}
+                >
+                  Accept &amp; Create Account Now <ArrowRight size={16} />
+                </a>
+              )}
+            </div>
+          ) : canPublish ? (
+            <div
+              ref={checkoutRef}
+              style={{
+                background: '#fff',
+                borderRadius: 22,
+                border: '1px solid #EDE1E6',
+                padding: '24px 22px',
+                textAlign: 'center',
+                display: 'grid',
+                gap: 12,
+                justifyItems: 'center',
+              }}
+            >
+              <h3 style={{ margin: 0, fontSize: 19, fontWeight: 800 }}>Ready to send your surprise?</h3>
+              <p style={{ margin: 0, fontSize: 13.5, color: '#64748B' }}>
+                This template is unlocked on your account. Publish now to get your shareable link &amp; QR code.
+              </p>
+              <button
+                type="button"
+                onClick={() => void finalizePublish()}
+                disabled={publishing || editPending}
+                style={{
+                  background: '#C8385A',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '14px 32px',
+                  fontWeight: 800,
+                  fontSize: 15,
+                  cursor: 'pointer',
+                }}
+              >
+                {publishing ? 'Publishing…' : 'Publish Gift & Get Link'}
+              </button>
+            </div>
+          ) : (
+            <div
+              ref={checkoutRef}
+              style={{
+                background: '#fff',
+                borderRadius: 22,
+                border: '1px solid #F0DCE3',
+                boxShadow: '0 20px 52px rgba(200,56,90,0.08)',
+                padding: '26px 22px',
+                maxWidth: 540,
+                width: '100%',
+                margin: '0 auto',
+                display: 'grid',
+                gap: 16,
+              }}
+            >
+              <div>
+                <h3 style={{ margin: '0 0 4px', fontSize: 20, fontWeight: 800, color: '#1D223B' }}>
+                  Unlock &amp; Send Your Midnight Gift
+                </h3>
+                <p style={{ margin: 0, fontSize: 13, color: '#64748B', lineHeight: 1.5 }}>
+                  No password needed — enter your email ID &amp; mobile number below to pay directly via UPI / QR. After
+                  payment, we&apos;ll email your one-click <strong>Access Now</strong> link (or use a 6-digit Email OTP
+                  anytime to log in).
+                </p>
+              </div>
+
+              {checkoutError && (
+                <div style={{ background: '#FFF1F2', color: '#BE123C', padding: '10px 14px', borderRadius: 12, fontSize: 13, fontWeight: 600 }}>
+                  {checkoutError}
+                </div>
+              )}
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Mail size={14} color="#C8385A" /> Email ID <span style={{ color: '#C8385A' }}>*</span>
+                </span>
+                <input
+                  type="email"
+                  required
+                  value={buyerEmail}
+                  placeholder="you@example.com"
+                  onChange={(e) => setBuyerEmail(e.target.value)}
+                  style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                />
+              </label>
+
+              <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Phone size={14} color="#C8385A" /> Mobile Number <span style={{ color: '#C8385A' }}>*</span>
+                </span>
+                <input
+                  type="tel"
+                  required
+                  inputMode="numeric"
+                  maxLength={10}
+                  value={buyerPhone}
+                  placeholder="10-digit WhatsApp / mobile number"
+                  onChange={(e) => setBuyerPhone(e.target.value.replace(/\D+/g, '').slice(0, 10))}
+                  style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                />
+              </label>
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ position: 'relative', flex: 1 }}>
+                  <Tag size={14} color="#64748B" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+                  <input
+                    type="text"
+                    value={couponInput}
+                    placeholder="Promo code (optional)"
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    style={{ width: '100%', padding: '10px 12px 10px 34px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 15 }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleApplyCoupon()}
+                  disabled={couponBusy}
+                  style={{
+                    padding: '10px 16px',
+                    borderRadius: 12,
+                    border: '1px solid #CBD5E1',
+                    background: '#FAF7F5',
+                    fontWeight: 700,
+                    fontSize: 13,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {couponBusy ? '…' : 'Apply'}
+                </button>
+              </div>
+              {couponMsg && (
+                <div style={{ fontSize: 12.5, fontWeight: 700, color: couponMsg.ok ? '#059669' : '#BE123C', marginTop: -8 }}>
+                  {couponMsg.text}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => void handleGuestBuyNow()}
+                disabled={checkoutBusy}
+                style={{
+                  width: '100%',
+                  background: 'linear-gradient(135deg, #C8385A, #F43F5E)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 999,
+                  padding: '15px 24px',
+                  fontWeight: 800,
+                  fontSize: 16,
+                  cursor: checkoutBusy ? 'wait' : 'pointer',
+                  boxShadow: '0 12px 30px rgba(200,56,90,0.3)',
+                }}
+              >
+                {checkoutBusy ? 'Opening Razorpay…' : `Result Buy Now · ₹${finalPrice}`}
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontSize: 12, color: '#64748B' }}>
+                <ShieldCheck size={14} color="#059669" />
+                Secure Razorpay checkout · One-time payment · Link emailed instantly
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-
-      <MohitAuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => {
-          setAuthModalOpen(false);
-          void refreshUserEntitlements();
-        }}
-      />
-
-      <ProUpgradeModal
-        open={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
-        onUnlocked={() => {
-          paidUnlockRef.current = true;
-          void refreshUserEntitlements();
-        }}
-        onContinue={() => {
-          setCheckoutOpen(false);
-          void finalizePublish(true);
-        }}
-        templateSlug={productSlug}
-        templateTitle="Midnight Birthday Bash"
-        templatePriceInr={priceInr}
-      />
+      )}
     </div>
   );
 };
