@@ -114,7 +114,7 @@ if ($action === 'create_order') {
         jsonError(500, 'Payment gateway is not configured on server', 'razorpay_not_configured');
     }
 
-    $body = readJsonBody(262144);
+    $body = readJsonBody(2097152);
     $rawEmail = strtolower(trim((string)($body['email'] ?? '')));
     $email = filter_var($rawEmail, FILTER_VALIDATE_EMAIL);
     if (!$email) {
@@ -135,7 +135,7 @@ if ($action === 'create_order') {
     $payloadJson = null;
     if (is_array($payloadRaw)) {
         $encoded = json_encode($payloadRaw, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if (is_string($encoded) && strlen($encoded) <= 200000) {
+        if (is_string($encoded) && strlen($encoded) <= 1900000) {
             $payloadJson = $encoded;
         }
     }
