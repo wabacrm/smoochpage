@@ -72,11 +72,11 @@ if ($action === 'upload') {
                 imagepalettetotruecolor($img);
                 imagealphablending($img, true);
                 imagesavealpha($img, true);
-                $gdOk = @imagewebp($img, $destPath, 84);
+                $gdOk = @imagewebp($img, $destPath, 90);
             } elseif (function_exists('imagejpeg')) {
                 $destExt = 'jpg';
                 $destPath = $uploadBaseDir . '/' . $randId . '.jpg';
-                $gdOk = @imagejpeg($img, $destPath, 86);
+                $gdOk = @imagejpeg($img, $destPath, 92);
             }
             imagedestroy($img);
         }

@@ -235,24 +235,51 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
                 $now,
             ]);
         } catch (Throwable $colErr) {
-            // Backward-compatible insert if cards.entitlement_source column is not yet migrated
-            $stmt = $pdo->prepare(
-                'INSERT INTO cards (id, user_id, purchase_id, user_email, template_key, to_name, from_name, payload_json, passcode_hash, is_active, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)'
-            );
-            $stmt->execute([
-                $cardId,
-                $user['id'],
-                $purchaseId,
-                $user['email'],
-                $clean['k'],
-                $clean['t'],
-                $clean['f'],
-                $encoded,
-                $passcodeHash,
-                $now,
-                $now,
-            ]);
+            // Dynamic column-aware fallback so older or partially migrated schemas never fail card creation
+            $allData = [
+                'id' => $cardId,
+                'user_id' => $user['id'],
+                'purchase_id' => $purchaseId,
+                'entitlement_source' => $entitlementSource,
+                'user_email' => $user['email'],
+                'template_key' => $clean['k'],
+                'to_name' => $clean['t'],
+                'from_name' => $clean['f'],
+                'payload_json' => $encoded,
+                'passcode_hash' => $passcodeHash,
+                'is_active' => 1,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+            $existingCols = [];
+            try {
+                $desc = $pdo->query('SHOW COLUMNS FROM cards');
+                if ($desc) {
+                    foreach ($desc->fetchAll() as $colRow) {
+                        $existingCols[] = (string)($colRow['Field'] ?? '');
+                    }
+                }
+            } catch (Throwable $dErr) {
+                $existingCols = [];
+            }
+            if (!empty($existingCols)) {
+                $cols = [];
+                $placeholders = [];
+                $vals = [];
+                foreach ($allData as $k => $v) {
+                    if (in_array($k, $existingCols, true)) {
+                        $cols[] = "`{$k}`";
+                        $placeholders[] = '?';
+                        $vals[] = $v;
+                    }
+                }
+                $stmt = $pdo->prepare(
+                    'INSERT INTO cards (' . implode(', ', $cols) . ') VALUES (' . implode(', ', $placeholders) . ')'
+                );
+                $stmt->execute($vals);
+            } else {
+                throw $colErr;
+            }
         }
 
         tplAttachMediaToCard($pdo, $packageMediaUrls, $cardId, (string)$user['id']);
@@ -266,8 +293,13 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        logApiError('card_create_failed', $e, ['user_id' => $user['id']]);
-        jsonError(500, 'Failed to save card', 'card_save_failed');
+        logApiError('card_create_failed', $e, [
+            'user_id' => $user['id'],
+            'template_key' => $clean['k'] ?? '',
+            'payload_bytes' => strlen((string)$encoded),
+            'reason' => substr($e->getMessage(), 0, 180),
+        ]);
+        jsonError(500, 'Failed to save card. Please try smaller photos or contact support.', 'card_save_failed');
     }
 
     emailEngineDispatchEvent($pdo, 'card.published', $cardId, [

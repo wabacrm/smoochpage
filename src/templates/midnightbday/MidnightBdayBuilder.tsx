@@ -75,6 +75,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
   const [previewKey, setPreviewKey] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
   const [uploadingIdx, setUploadingIdx] = useState<number | null>(null);
+  const [uploadedMemIndices, setUploadedMemIndices] = useState<number[]>([]);
 
   // Guest-first checkout state (mandatory email + mobile number)
   const [buyerEmail, setBuyerEmail] = useState('');
@@ -236,13 +237,21 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         }
       }
       if (!url) {
-        url = await compressImageToDataUrl(file);
+        // High-resolution fallback (4x sharper than the default 220px thumbnail)
+        url = await compressImageToDataUrl(file, 960, 0.86);
+        if (url.length > 420_000) {
+          url = await compressImageToDataUrl(file, 760, 0.78);
+        }
+        if (url.length > 440_000) {
+          url = await compressImageToDataUrl(file, 640, 0.72);
+        }
       }
       setDraft((prev) => {
         const next = [...prev.memories];
         next[idx] = { ...next[idx], photoUrl: url };
         return { ...prev, memories: next };
       });
+      setUploadedMemIndices((prev) => (prev.includes(idx) ? prev : [...prev, idx]));
     } catch {
       setStepError('Could not process photo. Try a JPG/PNG/WebP under 5 MB.');
     } finally {
@@ -596,41 +605,97 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
 
       {/* ==================== PHASE 1: FOCUSED MULTI-STEP WIZARD ==================== */}
       {viewMode === 'wizard' && (
-        <div style={{ maxWidth: 640, margin: '0 auto', padding: '24px 16px 64px' }}>
-          {/* Progress Bar */}
-          <div style={{ marginBottom: 20 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-              <span style={{ fontSize: 12, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#C8385A' }}>
+        <div style={{ maxWidth: 660, margin: '0 auto', padding: '24px 16px 64px' }}>
+          <style>{`
+            @keyframes mbdStepPop {
+              from { opacity: 0; transform: translateY(10px) scale(0.99); }
+              to { opacity: 1; transform: translateY(0) scale(1); }
+            }
+          `}</style>
+          {/* Clickable Step Dots & Progress Bar */}
+          <div style={{ marginBottom: 22 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 6 }}>
+              {WIZARD_STEPS.map((st) => {
+                const isDone = st.id < wizardStep;
+                const isActive = st.id === wizardStep;
+                return (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      if (st.id <= wizardStep) {
+                        setStepError(null);
+                        setWizardStep(st.id);
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: 5,
+                      background: 'transparent',
+                      border: 'none',
+                      padding: 0,
+                      cursor: st.id <= wizardStep ? 'pointer' : 'default',
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: 30,
+                        height: 30,
+                        borderRadius: '50%',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        background: isDone ? '#059669' : isActive ? 'linear-gradient(135deg,#C8385A,#F43F5E)' : '#EFE4E9',
+                        color: isDone || isActive ? '#fff' : '#8A727D',
+                        boxShadow: isActive ? '0 0 0 4px rgba(200,56,90,0.16)' : 'none',
+                        transition: 'all 0.25s ease',
+                      }}
+                    >
+                      {isDone ? <Check size={14} /> : st.id}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#C8385A' }}>
                 Step {wizardStep} of {WIZARD_STEPS.length}
               </span>
               <span style={{ fontSize: 12, fontWeight: 700, color: '#64748B' }}>{progressPct}% Complete</span>
             </div>
-            <div style={{ width: '100%', height: 8, background: '#EDE1E6', borderRadius: 999, overflow: 'hidden' }}>
+            <div style={{ width: '100%', height: 7, background: '#EDE1E6', borderRadius: 999, overflow: 'hidden' }}>
               <div
                 style={{
                   width: `${progressPct}%`,
                   height: '100%',
-                  background: 'linear-gradient(90deg, #C8385A, #F43F5E)',
+                  background: 'linear-gradient(90deg, #C8385A, #F43F5E, #FB7185)',
                   borderRadius: 999,
-                  transition: 'width 0.3s ease',
+                  transition: 'width 0.35s ease',
                 }}
               />
             </div>
           </div>
 
           <div
+            key={wizardStep}
             style={{
               background: '#fff',
-              borderRadius: 22,
-              border: '1px solid #EDE1E6',
-              boxShadow: '0 16px 46px rgba(29,34,59,0.06)',
-              padding: '26px 22px',
+              borderRadius: 24,
+              border: '1px solid #F0DCE3',
+              boxShadow: '0 20px 54px rgba(200,56,90,0.08)',
+              padding: '28px 22px',
               display: 'grid',
               gap: 18,
+              animation: 'mbdStepPop 0.28s ease-out',
             }}
           >
             <div>
-              <h1 style={{ fontSize: 22, fontWeight: 800, margin: '0 0 4px', color: '#1D223B' }}>{activeMeta.title}</h1>
+              <h1 style={{ fontSize: 23, fontWeight: 800, margin: '0 0 4px', color: '#1D223B' }}>{activeMeta.title}</h1>
               <p style={{ fontSize: 13.5, color: '#64748B', margin: 0 }}>{activeMeta.subtitle}</p>
             </div>
 
@@ -643,6 +708,25 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             {/* STEP 1 */}
             {wizardStep === 1 && (
               <div style={{ display: 'grid', gap: 14 }}>
+                <div
+                  style={{
+                    background: 'linear-gradient(135deg, #1E164B 0%, #3E1C47 100%)',
+                    color: '#fff',
+                    borderRadius: 16,
+                    padding: '14px 16px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 12,
+                  }}
+                >
+                  <Sparkles size={20} color="#FDE68A" style={{ flexShrink: 0 }} />
+                  <div style={{ fontSize: 13.5, lineHeight: 1.45 }}>
+                    Creating a midnight surprise for{' '}
+                    <strong style={{ color: '#FDE68A' }}>{draft.recipientName.trim() || 'your person'}</strong>
+                    {draft.age.trim() ? ` turning ${draft.age.trim()}` : ''} — from{' '}
+                    <strong style={{ color: '#FBCFE8' }}>{draft.senderName.trim() || 'you'}</strong>.
+                  </div>
+                </div>
                 <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
                   Recipient&apos;s Name
                   <input
@@ -743,33 +827,59 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
 
             {/* STEP 3 */}
             {wizardStep === 3 && (
-              <div style={{ display: 'grid', gap: 10 }}>
-                <p style={{ fontSize: 13, color: '#64748B', margin: '0 0 4px' }}>
-                  What little things do they do that make you smile? (Add at least 3)
-                </p>
-                {draft.wishes.map((w, idx) => (
-                  <input
-                    key={idx}
-                    type="text"
-                    aria-label={`Wish ${idx + 1}`}
-                    value={w}
-                    maxLength={140}
-                    placeholder={`Balloon wish #${idx + 1}`}
-                    onChange={(e) => {
-                      const next = [...draft.wishes];
-                      next[idx] = e.target.value;
-                      setDraft((p) => ({ ...p, wishes: next }));
-                    }}
-                    style={{ padding: '11px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
-                  />
-                ))}
+              <div style={{ display: 'grid', gap: 11 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>
+                    They&apos;ll pop each balloon to read your wish.
+                  </p>
+                  <span style={{ fontSize: 12, fontWeight: 800, color: '#C8385A', background: '#FFF1F5', padding: '3px 10px', borderRadius: 999 }}>
+                    {draft.wishes.filter((w) => w.trim()).length} / {draft.wishes.length} added
+                  </span>
+                </div>
+                {draft.wishes.map((w, idx) => {
+                  const dotColors = ['#F43F5E', '#FB923C', '#A855F7', '#3B82F6', '#EC4899', '#14B8A6'];
+                  return (
+                    <div key={idx} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <span
+                        style={{
+                          width: 28,
+                          height: 28,
+                          borderRadius: '50%',
+                          background: dotColors[idx % dotColors.length],
+                          color: '#fff',
+                          fontSize: 12,
+                          fontWeight: 800,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <input
+                        type="text"
+                        aria-label={`Wish ${idx + 1}`}
+                        value={w}
+                        maxLength={140}
+                        placeholder={`Balloon wish #${idx + 1}`}
+                        onChange={(e) => {
+                          const next = [...draft.wishes];
+                          next[idx] = e.target.value;
+                          setDraft((p) => ({ ...p, wishes: next }));
+                        }}
+                        style={{ flex: 1, padding: '11px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                      />
+                    </div>
+                  );
+                })}
               </div>
             )}
 
             {/* STEP 4 */}
             {wizardStep === 4 && (
-              <div style={{ display: 'grid', gap: 14 }}>
-                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
+              <div style={{ display: 'grid', gap: 14, background: '#FFFDF8', border: '1px solid #F3E5CF', borderRadius: 18, padding: 16 }}>
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700, color: '#5A3A2E' }}>
                   Letter Heading
                   <input
                     type="text"
@@ -777,18 +887,21 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
                     maxLength={80}
                     placeholder="A midnight note for you"
                     onChange={(e) => setDraft((p) => ({ ...p, letterTitle: e.target.value }))}
-                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #E5D1B8', fontSize: 16, background: '#fff' }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700 }}>
-                  Your Birthday Letter
+                <label style={{ display: 'grid', gap: 6, fontSize: 13, fontWeight: 700, color: '#5A3A2E' }}>
+                  <span style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span>Your Birthday Letter</span>
+                    <span style={{ fontSize: 11.5, fontWeight: 600, color: '#9A7B68' }}>{draft.letterBody.length} / 1000</span>
+                  </span>
                   <textarea
                     rows={6}
                     value={draft.letterBody}
                     maxLength={1000}
                     placeholder="Write something they'll want to screenshot and keep forever..."
                     onChange={(e) => setDraft((p) => ({ ...p, letterBody: e.target.value }))}
-                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16, lineHeight: 1.5 }}
+                    style={{ padding: '12px 14px', borderRadius: 12, border: '1px solid #E5D1B8', fontSize: 16, lineHeight: 1.55, background: '#fff' }}
                   />
                 </label>
               </div>
@@ -796,44 +909,136 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
 
             {/* STEP 5 */}
             {wizardStep === 5 && (
-              <div style={{ display: 'grid', gap: 14 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>3 Polaroid Memories</div>
-                {draft.memories.map((mem, idx) => (
-                  <div key={mem.id || idx} style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 8, alignItems: 'center' }}>
-                    <input
-                      type="text"
-                      value={mem.caption}
-                      maxLength={60}
-                      placeholder={`Memory #${idx + 1} caption`}
-                      onChange={(e) => {
-                        const next = [...draft.memories];
-                        next[idx] = { ...mem, caption: e.target.value };
-                        setDraft((p) => ({ ...p, memories: next }));
-                      }}
-                      style={{ padding: '11px 12px', borderRadius: 12, border: '1px solid #CBD5E1', fontSize: 16 }}
-                    />
-                    <label
-                      style={{
-                        padding: '10px 14px',
-                        borderRadius: 12,
-                        background: '#FFF1F5',
-                        color: '#C8385A',
-                        fontSize: 13,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {uploadingIdx === idx ? 'Uploading…' : 'Upload Photo'}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        style={{ display: 'none' }}
-                        onChange={(e) => void handleMemoryPhotoUpload(idx, e.target.files?.[0] ?? null)}
-                      />
-                    </label>
-                  </div>
-                ))}
+              <div style={{ display: 'grid', gap: 16 }}>
+                <div style={{ fontSize: 13, fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>3 Polaroid Memories</span>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: '#64748B' }}>High-res upload · crisp preview</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 14 }}>
+                  {draft.memories.map((mem, idx) => {
+                    const isCustomPhoto =
+                      uploadedMemIndices.includes(idx) ||
+                      (Boolean(mem.photoUrl) && !mem.photoUrl.startsWith('data:image/svg+xml'));
+                    return (
+                      <div
+                        key={mem.id || idx}
+                        style={{
+                          background: '#fff',
+                          border: isCustomPhoto ? '2px solid #10B981' : '1px solid #E2D5DC',
+                          borderRadius: 16,
+                          padding: '10px 10px 12px',
+                          boxShadow: '0 8px 22px rgba(29,34,59,0.06)',
+                          display: 'grid',
+                          gap: 9,
+                        }}
+                      >
+                        <div
+                          style={{
+                            position: 'relative',
+                            width: '100%',
+                            aspectRatio: '4 / 3',
+                            borderRadius: 10,
+                            overflow: 'hidden',
+                            background: '#F8EFF2',
+                          }}
+                        >
+                          {mem.photoUrl ? (
+                            <img
+                              src={mem.photoUrl}
+                              alt={mem.caption || `Memory ${idx + 1}`}
+                              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                            />
+                          ) : null}
+                          {isCustomPhoto && (
+                            <span
+                              style={{
+                                position: 'absolute',
+                                top: 6,
+                                left: 6,
+                                background: '#059669',
+                                color: '#fff',
+                                fontSize: 10.5,
+                                fontWeight: 800,
+                                padding: '3px 8px',
+                                borderRadius: 999,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 3,
+                              }}
+                            >
+                              <Check size={11} /> Added
+                            </span>
+                          )}
+                        </div>
+
+                        <input
+                          type="text"
+                          value={mem.caption}
+                          maxLength={60}
+                          placeholder={`Memory #${idx + 1} caption`}
+                          onChange={(e) => {
+                            const next = [...draft.memories];
+                            next[idx] = { ...mem, caption: e.target.value };
+                            setDraft((p) => ({ ...p, memories: next }));
+                          }}
+                          style={{ padding: '8px 10px', borderRadius: 9, border: '1px solid #CBD5E1', fontSize: 13.5 }}
+                        />
+
+                        <div style={{ display: 'flex', gap: 6 }}>
+                          <label
+                            style={{
+                              flex: 1,
+                              textAlign: 'center',
+                              padding: '8px 10px',
+                              borderRadius: 9,
+                              background: isCustomPhoto ? '#ECFDF5' : '#FFF1F5',
+                              color: isCustomPhoto ? '#047857' : '#C8385A',
+                              fontSize: 12.5,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {uploadingIdx === idx ? 'Uploading…' : isCustomPhoto ? 'Replace' : 'Upload Photo'}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp,image/*"
+                              style={{ display: 'none' }}
+                              onChange={(e) => void handleMemoryPhotoUpload(idx, e.target.files?.[0] ?? null)}
+                            />
+                          </label>
+                          {isCustomPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDraft((prev) => {
+                                  const next = [...prev.memories];
+                                  next[idx] = {
+                                    ...next[idx],
+                                    photoUrl: MIDNIGHTBDAY_DEFAULT_DATA.memories[idx]?.photoUrl || '',
+                                  };
+                                  return { ...prev, memories: next };
+                                });
+                                setUploadedMemIndices((prev) => prev.filter((x) => x !== idx));
+                              }}
+                              style={{
+                                padding: '8px 10px',
+                                borderRadius: 9,
+                                border: '1px solid #CBD5E1',
+                                background: '#fff',
+                                color: '#64748B',
+                                fontSize: 12,
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
                 <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4 }}>Birthday Prize Wheel (at least 4)</div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
