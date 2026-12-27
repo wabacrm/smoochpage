@@ -228,6 +228,7 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
     $pdo->beginTransaction();
     try {
         $purchaseId = null;
+        $creditTxId = null;
         $entitlementSource = 'free_template';
         $tpl = resolveTemplateForCard($pdo, (string)$clean['k'], null);
 
@@ -237,7 +238,7 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
             } else {
                 // Fallback to historical legacy Pro/VIP credits if the customer holds them
                 try {
-                    $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId);
+                    $purchaseId = consumeCreditForCard($pdo, $user['id'], $cardId, $creditTxId);
                     $entitlementSource = 'legacy_credit';
                 } catch (PaymentException $e) {
                     if ($e->errorCode === 'no_credits') {
@@ -317,6 +318,11 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
             } else {
                 throw $colErr;
             }
+        }
+
+        if ($creditTxId !== null) {
+            $pdo->prepare('UPDATE credit_transactions SET card_id = ? WHERE id = ?')
+                ->execute([$cardId, $creditTxId]);
         }
 
         tplAttachMediaToCard($pdo, $packageMediaUrls, $cardId, (string)$user['id']);

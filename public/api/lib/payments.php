@@ -1457,7 +1457,7 @@ function getUserEntitlementSummary(PDO $pdo, string $userId): array {
     ];
 }
 
-function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string {
+function consumeCreditForCard(PDO $pdo, string $userId, string $cardId, ?string &$outTxId = null): string {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $forUpdate = $driver === 'mysql' ? ' FOR UPDATE' : '';
 
@@ -1490,7 +1490,9 @@ function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string 
         throw new PaymentException('Credit balance changed concurrently. Please retry.', 409, 'credit_conflict');
     }
 
+    // Insert with card_id = NULL when caller will attach card_id after INSERT INTO cards (avoids FK 1452).
     $txId = 'ctx_' . substr(bin2hex(random_bytes(5)), 0, 10);
+    $useDeferredCardId = func_num_args() >= 4;
     $pdo->prepare(
         'INSERT INTO credit_transactions (id, user_id, purchase_id, order_id, card_id, delta, balance_after, reason, created_at)
          VALUES (?, ?, ?, NULL, ?, -1, ?, ?, ?)'
@@ -1498,11 +1500,14 @@ function consumeCreditForCard(PDO $pdo, string $userId, string $cardId): string 
         $txId,
         $userId,
         (string)$purchase['id'],
-        $cardId,
+        $useDeferredCardId ? null : $cardId,
         $newBalance,
         'card_created',
         time(),
     ]);
+    if ($useDeferredCardId) {
+        $outTxId = $txId;
+    }
 
     return (string)$purchase['id'];
 }
