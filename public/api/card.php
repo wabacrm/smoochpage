@@ -169,6 +169,42 @@ if ($method === 'POST' && $action === 'unlock') {
     jsonSuccess(['unlocked' => true, 'card' => $payload]);
 }
 
+/**
+ * Offloads inline base64 memory photos to /uploads/media/ so cards.payload_json stays tiny (~2 KB)
+ * while preserving 100% original image quality and avoiding MySQL packet/column size failures.
+ */
+function externalizeMidnightBdayPhotos(array $clean, string $userId): array {
+    if (empty($clean['midnightbday']['memories']) || !is_array($clean['midnightbday']['memories'])) {
+        return $clean;
+    }
+    $userDirHash = substr(hash('sha256', $userId), 0, 16);
+    $uploadBaseDir = dirname(__DIR__) . '/uploads/media/' . $userDirHash;
+    $extMap = ['jpeg' => 'jpg', 'jpg' => 'jpg', 'png' => 'png', 'webp' => 'webp'];
+
+    foreach ($clean['midnightbday']['memories'] as $idx => $mem) {
+        if (!is_array($mem)) continue;
+        $url = (string)($mem['photoUrl'] ?? '');
+        if (preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+\/=]+)$/', $url, $m) !== 1) {
+            continue;
+        }
+        $bytes = base64_decode($m[2], true);
+        if (!is_string($bytes) || $bytes === '') {
+            continue;
+        }
+        if (!is_dir($uploadBaseDir) && !@mkdir($uploadBaseDir, 0755, true) && !is_dir($uploadBaseDir)) {
+            continue;
+        }
+        $ext = $extMap[strtolower($m[1])] ?? 'jpg';
+        $randId = 'med_' . bin2hex(random_bytes(8));
+        $destPath = $uploadBaseDir . '/' . $randId . '.' . $ext;
+        if (@file_put_contents($destPath, $bytes) !== false) {
+            @chmod($destPath, 0644);
+            $clean['midnightbday']['memories'][$idx]['photoUrl'] = '/uploads/media/' . $userDirHash . '/' . $randId . '.' . $ext;
+        }
+    }
+    return $clean;
+}
+
 // 3. Authenticated Card Creation (POST)
 if ($method === 'POST' && ($action === '' || $action === 'create')) {
     $user = requireFirebaseUser($pdo);
@@ -184,6 +220,7 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
     if ($hasPasscode) {
         $clean['has_pc'] = true;
     }
+    $clean = externalizeMidnightBdayPhotos($clean, (string)$user['id']);
 
     $encoded = json_encode($clean, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     $now = time();
@@ -293,13 +330,18 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        $errCode = ($e instanceof PDOException && isset($e->errorInfo[1])) ? (string)$e->errorInfo[1] : (string)$e->getCode();
+        $sqlState = ($e instanceof PDOException && isset($e->errorInfo[0])) ? (string)$e->errorInfo[0] : '';
         logApiError('card_create_failed', $e, [
             'user_id' => $user['id'],
             'template_key' => $clean['k'] ?? '',
             'payload_bytes' => strlen((string)$encoded),
+            'sql_state' => $sqlState,
+            'err_code' => $errCode,
             'reason' => substr($e->getMessage(), 0, 180),
         ]);
-        jsonError(500, 'Failed to save card. Please try smaller photos or contact support.', 'card_save_failed');
+        $tag = $sqlState !== '' ? " (ref: {$sqlState}/{$errCode})" : '';
+        jsonError(500, 'Failed to save card. Please try again or contact support.' . $tag, 'card_save_failed');
     }
 
     // Dispatch email automation off the critical response path so Publish returns instantly
@@ -349,6 +391,7 @@ if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
 
     [$clean, $packageMediaUrls] = sanitizeAnyCardPayload($pdo, $raw, (string)$user['id']);
     $clean['i'] = $cardId;
+    $clean = externalizeMidnightBdayPhotos($clean, (string)$user['id']);
     $passcode = trim((string)($raw['pc'] ?? ''));
     $passcodeHash = $passcode !== '' ? password_hash($passcode, PASSWORD_DEFAULT) : $existing['passcode_hash'];
     if ($passcodeHash) {
