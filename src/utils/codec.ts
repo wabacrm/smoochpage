@@ -354,6 +354,7 @@ export async function saveCardAndBuildShareUrl(
     const data = await apiRequest<{ id?: string; ok?: boolean }>(endpoint, {
       method: isUpdate ? 'PUT' : 'POST',
       auth: true,
+      timeoutMs: 45000,
       body: requestBody,
     });
     if (data.ok && data.id) {

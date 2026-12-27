@@ -365,6 +365,7 @@ export async function startRazorpayCheckout({
       orderData = await apiRequest('/api/razorpay-order.php', {
         method: 'POST',
         auth: true,
+        timeoutMs: 30000,
         body: {
           plan,
           ...(purchaseType ? { purchase_type: purchaseType } : {}),
@@ -447,6 +448,7 @@ export async function startRazorpayCheckout({
           }>('/api/razorpay-verify.php', {
             method: 'POST',
             auth: true,
+            timeoutMs: 30000,
             body: response,
           });
 

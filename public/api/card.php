@@ -302,16 +302,28 @@ if ($method === 'POST' && ($action === '' || $action === 'create')) {
         jsonError(500, 'Failed to save card. Please try smaller photos or contact support.', 'card_save_failed');
     }
 
-    emailEngineDispatchEvent($pdo, 'card.published', $cardId, [
+    // Dispatch email automation off the critical response path so Publish returns instantly
+    $publishEmailVars = [
+        'template_name' => (string)($tpl['title'] ?? $clean['k']),
+        'card_title' => 'For ' . (string)$clean['t'],
+        'card_url' => 'https://smoochpage.store/c/' . $cardId,
+    ];
+    $publishUser = [
         'user_id' => $user['id'],
         'email' => $user['email'],
         'name' => $user['name'] ?? 'Creator',
-        'vars' => [
-            'template_name' => (string)($tpl['title'] ?? $clean['k']),
-            'card_title' => 'For ' . (string)$clean['t'],
-            'card_url' => 'https://smoochpage.store/c/' . $cardId,
-        ],
-    ]);
+        'vars' => $publishEmailVars,
+    ];
+    register_shutdown_function(static function () use ($pdo, $cardId, $publishUser): void {
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        try {
+            emailEngineDispatchEvent($pdo, 'card.published', $cardId, $publishUser);
+        } catch (Throwable $e) {
+            // Never affect published card response
+        }
+    });
 
     jsonSuccess(['id' => $cardId], 201);
 }

@@ -314,17 +314,25 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
         return;
       }
 
-      const orderRes = await fetch('/api/guest-template-checkout.php?action=create_order', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email,
-          phone: cleanPhone,
-          template_slug: productSlug,
-          coupon: appliedCoupon?.code || '',
-          payload: draft,
-        }),
-      });
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const tId = ctrl ? window.setTimeout(() => ctrl.abort(), 45000) : null;
+      let orderRes: Response;
+      try {
+        orderRes = await fetch('/api/guest-template-checkout.php?action=create_order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            email,
+            phone: cleanPhone,
+            template_slug: productSlug,
+            coupon: appliedCoupon?.code || '',
+            payload: draft,
+          }),
+          ...(ctrl ? { signal: ctrl.signal } : {}),
+        });
+      } finally {
+        if (tId !== null) window.clearTimeout(tId);
+      }
       const order = (await orderRes.json().catch(() => null)) as {
         claim_id?: string;
         order_id?: string;
@@ -379,16 +387,24 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           razorpay_signature: string;
         }) => {
           try {
-            const vRes = await fetch('/api/guest-template-checkout.php?action=verify_payment', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                claim_id: claimId,
-                razorpay_order_id: response.razorpay_order_id,
-                razorpay_payment_id: response.razorpay_payment_id,
-                razorpay_signature: response.razorpay_signature,
-              }),
-            });
+            const vCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const vTimer = vCtrl ? window.setTimeout(() => vCtrl.abort(), 35000) : null;
+            let vRes: Response;
+            try {
+              vRes = await fetch('/api/guest-template-checkout.php?action=verify_payment', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  claim_id: claimId,
+                  razorpay_order_id: response.razorpay_order_id,
+                  razorpay_payment_id: response.razorpay_payment_id,
+                  razorpay_signature: response.razorpay_signature,
+                }),
+                ...(vCtrl ? { signal: vCtrl.signal } : {}),
+              });
+            } finally {
+              if (vTimer !== null) window.clearTimeout(vTimer);
+            }
             const vData = (await vRes.json().catch(() => null)) as {
               verified?: boolean;
               order_id?: string;

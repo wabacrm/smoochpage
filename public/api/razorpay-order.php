@@ -46,10 +46,10 @@ $ch = curl_init('https://api.razorpay.com/v1/orders');
 curl_setopt_array($ch, [
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_POST => true,
-    CURLOPT_TIMEOUT => 12,
-    CURLOPT_CONNECTTIMEOUT => 5,
+    CURLOPT_TIMEOUT => 20,
+    CURLOPT_CONNECTTIMEOUT => 8,
     CURLOPT_USERPWD => $keyId . ':' . $keySecret,
-    CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+    CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Expect:'],
     CURLOPT_POSTFIELDS => json_encode([
         'amount' => $amountPaise,
         'currency' => 'INR',

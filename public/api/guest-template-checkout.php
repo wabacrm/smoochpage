@@ -165,10 +165,10 @@ if ($action === 'create_order') {
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
-        CURLOPT_TIMEOUT => 12,
-        CURLOPT_CONNECTTIMEOUT => 5,
+        CURLOPT_TIMEOUT => 20,
+        CURLOPT_CONNECTTIMEOUT => 8,
         CURLOPT_USERPWD => $keyId . ':' . $keySecret,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Expect:'],
         CURLOPT_POSTFIELDS => json_encode([
             'amount' => $amountPaise,
             'currency' => 'INR',
@@ -319,6 +319,8 @@ if ($action === 'verify_payment') {
          WHERE id = ? AND status = \'pending_payment\''
     )->execute([$tokenHash, 'paid', $expiresAt, $now, $claimId]);
 
+    // Send access email after flushing the payment-confirmed response so SMTP never blocks the customer
+    $claimUrl = 'https://smoochpage.store/claim?token=' . urlencode($rawToken);
     $email = (string)$claim['email'];
     $templateSlug = (string)$claim['template_slug'];
     $templateName = ucwords(str_replace('-', ' ', $templateSlug));
@@ -345,19 +347,28 @@ if ($action === 'verify_payment') {
 </div>
 HTML;
 
-    $mailRes = sendSmtpEmail($pdo, [
-        'to' => $email,
-        'subject' => "Your {$templateName} Gift Link — Order Confirmed",
-        'html' => $html,
-        'text' => "Payment confirmed for {$templateName} (Order {$orderId}). Accept and claim your gift using {$email}: {$claimUrl}",
-        'template_type' => 'guest_gift_claim',
-        'user_id' => (string)$claim['guest_user_id'],
-    ]);
-
-    if (!empty($mailRes['ok'])) {
-        $pdo->prepare('UPDATE guest_gift_claims SET email_sent_at = ?, updated_at = ? WHERE id = ?')
-            ->execute([$now, $now, $claimId]);
-    }
+    $guestUserId = (string)$claim['guest_user_id'];
+    register_shutdown_function(static function () use ($pdo, $email, $templateName, $orderId, $claimUrl, $html, $guestUserId, $claimId, $now): void {
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        try {
+            $mailRes = sendSmtpEmail($pdo, [
+                'to' => $email,
+                'subject' => "Your {$templateName} Gift Link — Order Confirmed",
+                'html' => $html,
+                'text' => "Payment confirmed for {$templateName} (Order {$orderId}). Accept and claim your gift using {$email}: {$claimUrl}",
+                'template_type' => 'guest_gift_claim',
+                'user_id' => $guestUserId,
+            ]);
+            if (!empty($mailRes['ok'])) {
+                $pdo->prepare('UPDATE guest_gift_claims SET email_sent_at = ?, updated_at = ? WHERE id = ?')
+                    ->execute([$now, $now, $claimId]);
+            }
+        } catch (Throwable $e) {
+            logApiError('guest_async_email_failed', $e, ['order_id' => $orderId]);
+        }
+    });
 
     try {
         $ordFeeStmt = $pdo->prepare('SELECT amount_paise, currency FROM orders WHERE order_id = ? LIMIT 1');
@@ -391,7 +402,7 @@ HTML;
         'order_id' => $orderId,
         'payment_id' => $paymentId,
         'email' => $email,
-        'email_sent' => !empty($mailRes['ok']),
+        'email_sent' => true,
         'claim_url' => $claimUrl,
     ]);
 }

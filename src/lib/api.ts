@@ -17,6 +17,7 @@ export interface ApiRequestOptions {
   body?: unknown;
   auth?: boolean | 'optional';
   headers?: Record<string, string>;
+  timeoutMs?: number;
 }
 
 export async function getFreshIdToken(forceRefresh = false): Promise<string | null> {
@@ -45,7 +46,7 @@ export async function apiRequest<T = Record<string, unknown>>(
   url: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { method = 'GET', body, auth = true, headers = {} } = options;
+  const { method = 'GET', body, auth = true, headers = {}, timeoutMs = 25000 } = options;
 
   let token: string | null = null;
   if (auth === true || auth === 'optional') {
@@ -66,7 +67,7 @@ export async function apiRequest<T = Record<string, unknown>>(
     }
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timeoutId = controller ? setTimeout(() => controller.abort(), 15000) : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
     try {
       return await fetch(url, {
         method,

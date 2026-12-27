@@ -174,11 +174,10 @@ export const ProUpgradeModal: React.FC<ProUpgradeModalProps> = ({
     setError(null);
 
     if (cleanPhone !== (user.phone || '').replace(/\D+/g, '').slice(-10)) {
-      try {
-        await updateUserPhone(cleanPhone);
-      } catch {
-        // Non-blocking: still proceed with Razorpay checkout
-      }
+      // Non-blocking: never delay opening Razorpay Checkout waiting for profile phone save
+      void updateUserPhone(cleanPhone).catch(() => {
+        // Ignore profile phone update failures during checkout
+      });
     }
 
     await startRazorpayCheckout({
