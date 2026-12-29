@@ -154,7 +154,7 @@ export const HomePage: React.FC = () => {
   const [senderName, setSenderName] = useState('Rahul');
   const [vibeId, setVibeId] = useState('birthday');
   const [audienceIdx, setAudienceIdx] = useState(0);
-  const [liveMakers, setLiveMakers] = useState(142);
+  const [liveMakers, setLiveMakers] = useState(() => Math.floor(Math.random() * 191) + 10);
   const [midnightLeft, setMidnightLeft] = useState(getTimeToMidnight);
 
   // Three steps interactive state
@@ -200,14 +200,15 @@ export const HomePage: React.FC = () => {
     return () => clearInterval(t);
   }, []);
 
-  // Gentle live counter fluctuation (Cutiepage vibe)
+  // Random live makers count (10–200) so it never looks predictable
   useEffect(() => {
     const t = setInterval(() => {
-      setLiveMakers((c) => {
-        const next = c + (Math.random() > 0.45 ? 1 : -1);
-        return Math.max(128, Math.min(184, next));
+      setLiveMakers((prev) => {
+        let next = Math.floor(Math.random() * 191) + 10;
+        if (next === prev) next = next < 200 ? next + 1 : 10;
+        return next;
       });
-    }, 3600);
+    }, 4500);
     return () => clearInterval(t);
   }, []);
 
@@ -268,11 +269,11 @@ export const HomePage: React.FC = () => {
         <MohitNavbar />
       </div>
       <main className="flex-1">
-    <div className="omh-paper w-full overflow-x-clip relative">
+    <div className="omh-paper w-full relative">
       {/* ============================================================
           1. HERO — Exact Cutiepage-Style Centered Hero + 3D Sakura Valley
           ============================================================ */}
-      <section className="relative overflow-hidden px-4 sm:px-8 pt-12 sm:pt-16 pb-20 sm:pb-24 min-h-[min(100svh,780px)] flex items-center justify-center">
+      <section className="relative overflow-hidden px-4 sm:px-8 pt-6 sm:pt-9 pb-12 sm:pb-16 flex items-start justify-center">
         <SakuraValleyHeroCanvas />
 
         <div className="relative z-10 w-full max-w-[920px] mx-auto text-center flex flex-col items-center">

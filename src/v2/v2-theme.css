@@ -481,12 +481,10 @@
   animation-play-state: paused;
 }
 
-@supports (animation-timeline: view()) {
-  .cp-scroll-reveal {
-    animation: cpScrollReveal linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 36%;
-  }
+/* Scroll-linked animation disabled so fast momentum scrolling never sticks or stutters */
+.cp-scroll-reveal {
+  opacity: 1;
+  transform: none;
 }
 
 /* Soft pastel bento gradients inspired by Cutiepage */
