@@ -24,6 +24,7 @@ import { SakuraValleyHeroCanvas } from '../components/SakuraValleyHeroCanvas';
 import { MohitNavbar } from '../../mohit/components/MohitNavbar';
 import '../../mohit/mohit.css';
 import { Footer } from '../components/Footer';
+import { OccasionPillStrip } from '../components/Navbar';
 import { SmoochBotWidget } from '../components/SmoochBotWidget';
 import '../v2-theme.css';
 
@@ -268,6 +269,7 @@ export const HomePage: React.FC = () => {
       <div className="mohit-root" style={{ minHeight: 'auto', background: 'transparent' }}>
         <MohitNavbar />
       </div>
+      <OccasionPillStrip />
       <main className="flex-1">
     <div className="omh-paper w-full relative">
       {/* ============================================================
