@@ -21,9 +21,71 @@
       href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Caveat:wght@500;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..700&family=Playfair+Display:ital,wght@0,500..800;1,500..700&family=Poppins:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <style>
+      @keyframes spBootShimmer {
+        0% { background-position: -200% 0; }
+        100% { background-position: 200% 0; }
+      }
+      .sp-boot-wrap {
+        min-height: 100dvh;
+        background: linear-gradient(180deg, #fffbf7 0%, #fceef3 55%, #fffbf7 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        padding: 18px 20px 60px;
+        font-family: 'Satoshi', -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      .sp-boot-skel {
+        background: linear-gradient(90deg, rgba(242,220,228,0.55) 25%, rgba(255,255,255,0.92) 50%, rgba(242,220,228,0.55) 75%);
+        background-size: 200% 100%;
+        animation: spBootShimmer 1.35s ease-in-out infinite;
+        border-radius: 999px;
+      }
+      .sp-boot-nav {
+        width: 100%;
+        max-width: 1200px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10vh;
+      }
+      .sp-boot-card {
+        width: min(100%, 620px);
+        height: 186px;
+        border-radius: 28px;
+        background: rgba(255,255,255,0.72);
+        border: 1px solid rgba(242,220,228,0.9);
+        padding: 22px;
+        display: grid;
+        gap: 14px;
+        margin-top: 28px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="sp-boot-wrap" aria-hidden="true">
+        <div class="sp-boot-nav">
+          <div class="sp-boot-skel" style="width:136px;height:30px;"></div>
+          <div class="sp-boot-skel" style="width:118px;height:36px;"></div>
+        </div>
+        <div class="sp-boot-skel" style="width:230px;height:28px;margin-bottom:26px;"></div>
+        <div class="sp-boot-skel" style="width:min(88vw,540px);height:54px;border-radius:18px;margin-bottom:14px;"></div>
+        <div class="sp-boot-skel" style="width:min(64vw,340px);height:48px;border-radius:18px;margin-bottom:22px;"></div>
+        <div class="sp-boot-skel" style="width:min(76vw,420px);height:22px;"></div>
+        <div class="sp-boot-card">
+          <div style="display:flex;gap:10px;">
+            <div class="sp-boot-skel" style="width:92px;height:34px;"></div>
+            <div class="sp-boot-skel" style="width:84px;height:34px;"></div>
+            <div class="sp-boot-skel" style="width:108px;height:34px;"></div>
+          </div>
+          <div class="sp-boot-skel" style="width:100%;height:46px;border-radius:14px;"></div>
+          <div class="sp-boot-skel" style="width:62%;height:42px;margin:0 auto;"></div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
