@@ -1,0 +1,236 @@
+/* Festive New Year 2027 Experience Styles */
+
+.ny-root {
+  background: radial-gradient(circle at 50% 0%, #3a1a66 0%, #1d0e38 48%, #120822 100%);
+  color: #fffaf5;
+  font-family: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+}
+
+.ny-serif {
+  font-family: "Fraunces", Georgia, serif;
+}
+
+.ny-hand {
+  font-family: "Caveat", cursive;
+}
+
+/* Bubbly 3D extruded "Happy New Year 2027" title from screen recording */
+.ny-3d-title {
+  color: #FFF7D6;
+  text-shadow:
+    0 2px 0 #FFBF3C,
+    0 4px 0 #FF981A,
+    0 6px 0 #F4511E,
+    0 8px 0 #D81B60,
+    0 12px 24px rgba(26, 9, 30, 0.72);
+  -webkit-text-stroke: 2px #FFFDF2;
+}
+
+/* White die-cut sticker outline for Owl mascot */
+.ny-sticker {
+  filter:
+    drop-shadow(0 0 0 #fff)
+    drop-shadow(2px 0 0 #fff)
+    drop-shadow(-2px 0 0 #fff)
+    drop-shadow(0 2px 0 #fff)
+    drop-shadow(0 -2px 0 #fff)
+    drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35));
+}
+
+/* White pill CTA with coral-to-magenta arrow circle */
+.ny-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #261233;
+  padding: 6px 6px 6px 20px;
+  font-weight: 700;
+  font-size: 14.5px;
+  box-shadow: 0 12px 28px -10px rgba(0, 0, 0, 0.45);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+.ny-pill-btn:hover { transform: translateY(-2px); }
+.ny-pill-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #FF7A45, #E91E63);
+  color: #ffffff;
+}
+
+/* Equalizer bar pulse for Vinyl Record */
+@keyframes nyEq {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.ny-eq-bar {
+  transform-origin: bottom;
+  animation: nyEq 0.75s ease-in-out infinite;
+}
+
+/* Neon Sparkler Title matching attached visual reference */
+.ny-sparkler-name {
+  color: #fffdf5;
+  text-shadow:
+    0 0 8px #ffe49c,
+    0 0 18px #ffb95c,
+    0 0 36px #ff8f3a,
+    0 0 64px rgba(255, 143, 58, 0.65);
+  letter-spacing: 0.08em;
+}
+
+.ny-heart-pink {
+  filter: drop-shadow(0 0 6px #ff6ec7) drop-shadow(0 0 16px #ff2a9d);
+}
+
+.ny-heart-gold {
+  filter: drop-shadow(0 0 6px #fff1b8) drop-shadow(0 0 16px #ffb74d);
+}
+
+/* Fairy Light Twinkle */
+@keyframes nyTwinkle {
+  0%, 100% { opacity: 0.45; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+.ny-twinkle {
+  animation: nyTwinkle 2.4s ease-in-out infinite;
+}
+
+/* Owl Bounce */
+@keyframes nyOwlBob {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-7px) rotate(1.5deg); }
+}
+.ny-owl-bob {
+  animation: nyOwlBob 3s ease-in-out infinite;
+}
+
+/* Swinging Disco Ball */
+@keyframes nySwing {
+  0%, 100% { transform: rotate(-9deg); }
+  50% { transform: rotate(9deg); }
+}
+.ny-swing {
+  transform-origin: top center;
+  animation: nySwing 2.8s ease-in-out infinite;
+}
+
+/* Disco grid spin */
+@keyframes nyDiscoSpin {
+  from { background-position: 0px 0px; }
+  to { background-position: 160px 0px; }
+}
+.ny-disco-spin {
+  animation: nyDiscoSpin 5.5s linear infinite;
+}
+
+/* Vinyl spin */
+@keyframes nyVinyl {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.ny-vinyl-spin {
+  animation: nyVinyl 4s linear infinite;
+}
+
+/* Lantern float up */
+@keyframes nyLanternUp {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-190px) scale(0.55); opacity: 0; }
+}
+.ny-lantern-up {
+  animation: nyLanternUp 3.6s ease-out forwards;
+}
+
+/* Confetti drop */
+@keyframes nyConfetti {
+  0% { transform: translate3d(0, -10px, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate3d(var(--cx, 30px), 105vh, 0) rotate(540deg); opacity: 0; }
+}
+.ny-confetti {
+  animation: nyConfetti 2.6s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+}
+
+/* Scene Pop */
+@keyframes nySceneIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.ny-scene-in {
+  animation: nySceneIn 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Polaroid flip */
+.ny-flip-scene { perspective: 1000px; }
+.ny-flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.ny-flip-card.is-flipped { transform: rotateY(180deg); }
+.ny-flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.ny-flip-back { transform: rotateY(180deg); }
+
+/* Shake animation */
+@keyframes nyShake {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-5deg) translateX(-4px); }
+  40% { transform: rotate(5deg) translateX(4px); }
+  60% { transform: rotate(-4deg) translateX(-3px); }
+  80% { transform: rotate(3deg) translateX(3px); }
+}
+.ny-shake {
+  animation: nyShake 0.45s ease-in-out;
+}
+
+/* Dotted path glow */
+.ny-dotted-path {
+  background-image: radial-gradient(circle, rgba(255, 224, 138, 0.85) 2.5px, transparent 3px);
+  background-size: 8px 18px;
+  background-repeat: repeat-y;
+}
+
+/* Card pastel shadows */
+.ny-card-pastel {
+  color: #261233;
+  box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.52);
+}
+
+/* Strike-through animated */
+@keyframes nyStrike {
+  from { width: 0%; }
+  to { width: 104%; }
+}
+.ny-strike-line {
+  position: absolute;
+  left: -2%;
+  top: 52%;
+  height: 3.5px;
+  border-radius: 99px;
+  background: #e11d48;
+  animation: nyStrike 420ms ease-out forwards;
+}
+
+/* Envelope flap */
+@keyframes nyFlash {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+.ny-flash {
+  animation: nyFlash 520ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ny-twinkle, .ny-owl-bob, .ny-swing, .ny-disco-spin, .ny-vinyl-spin {
+    animation: none !important;
+  }
+}

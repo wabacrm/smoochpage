@@ -152,7 +152,8 @@ const MohitAnalyticsPage = lazyWithRetry(() => import('./mohit/pages/MohitAnalyt
 const MohitAuthPage = lazyWithRetry(() => import('./mohit/pages/MohitAuthPage').then((m) => ({ default: m.MohitAuthPage })));
 const MohitCreatePage = lazyWithRetry(() => import('./mohit/pages/MohitCreatePage').then((m) => ({ default: m.MohitCreatePage })));
 const MohitDemoPage = lazyWithRetry(() => import('./mohit/pages/MohitDemoPage').then((m) => ({ default: m.MohitDemoPage })));
-const MohitHomePage = lazyWithRetry(() => import('./mohit/pages/MohitHomePage').then((m) => ({ default: m.MohitHomePage })));
+const MohitHomePage = lazyWithRetry(() => import('./v2/pages/HomePage').then((m) => ({ default: m.HomePage })));
+const NewYear2027Page = lazyWithRetry(() => import('./pages/NewYear2027Page').then((m) => ({ default: m.NewYear2027Page })));
 const MohitProductPage = lazyWithRetry(() => import('./mohit/pages/MohitProductPage').then((m) => ({ default: m.MohitProductPage })));
 const MohitTemplatesPage = lazyWithRetry(() => import('./mohit/pages/MohitTemplatesPage').then((m) => ({ default: m.MohitTemplatesPage })));
 const MohitNotificationsPage = lazyWithRetry(() => import('./mohit/pages/MohitNotificationsPage').then((m) => ({ default: m.MohitNotificationsPage })));
@@ -214,6 +215,8 @@ export const App: React.FC = () => {
         <Routes>
           {/* Storefront (primary experience) at the domain root */}
           <Route path="/" element={<MohitHomePage />} />
+          <Route path="/newyear" element={<NewYear2027Page />} />
+          <Route path="/new-year-2027" element={<NewYear2027Page />} />
           <Route path="/templates" element={<MohitTemplatesPage />} />
           <Route path="/templates/:slug" element={<MohitProductPage />} />
           <Route path="/demo/:slug" element={<MohitDemoPage />} />

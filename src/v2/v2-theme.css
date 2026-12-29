@@ -1,0 +1,512 @@
+@import "tailwindcss";
+
+:root {
+  /* SmoochPage Exact Logo Theme Palette (extracted from /logo.png) */
+  --om-primary: #D40B52;
+  --om-primary-dark: #B30844;
+  --om-primary-light: #FFB6D4;
+  --om-primary-glow: rgba(212, 11, 82, 0.28);
+  --om-secondary: #2E1420;
+  --om-secondary-light: #644553;
+  --om-accent: #F8495B;
+  --om-accent-warm: #FC7BA6;
+
+  --pink: #A8284E;
+  --pinkd: #8B1F3F;
+  --coral: #C23B62;
+  --rosel: #F2C6D4;
+  --blush: #FFF3F6;
+  --ground: #FFFBF7;
+  --soft: #FCE8EE;
+  --cream: #FFF7EE;
+  --ink: #3B1D2A;
+  --body: #6B4D59;
+  --mut: #9B7E89;
+  --ln: #F2DCE4;
+  --twine: #B9937A;
+  --dark: #2A131D;
+
+  --sh1: 0 1px 1px rgb(59 29 42 / 0.04), 0 14px 30px -16px rgb(168 40 78 / 0.22);
+  --sh2: 0 2px 3px rgb(59 29 42 / 0.05), 0 24px 44px -18px rgb(168 40 78 / 0.3);
+  --sh-cta: 0 8px 18px -10px rgb(168 40 78 / 0.48);
+  --sh-cta-hover: 0 12px 22px -10px rgb(139 31 63 / 0.56);
+  --sh-phone: 0 22px 34px -16px rgb(46 20 32 / 0.45);
+  --sh-lightbox: 0 30px 60px -20px rgb(0 0 0 / 0.6);
+
+  /* Exact Cutiepage-style Fonts (Satoshi for display + body, Fraunces italic accent, Caveat script) */
+  --font-display: "Satoshi", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: "Satoshi", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-hand: "Caveat", cursive;
+  --font-script: "Caveat", cursive;
+  --font-playful: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+}
+
+.v2-shell {
+  font-family: var(--font-body);
+  background-color: var(--ground);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow-x: clip;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.font-script {
+  font-family: var(--font-script);
+}
+
+.font-playful {
+  font-family: var(--font-playful);
+}
+
+/* Soft blush paper background without CPU-heavy SVG feTurbulence filter (keeps scrolling silky smooth) */
+.omh-paper {
+  background-color: var(--ground);
+  background-image:
+    radial-gradient(ellipse 68% 48% at 78% 12%, rgba(255, 209, 220, 0.45) 0%, transparent 64%),
+    radial-gradient(ellipse 56% 42% at 14% 26%, rgba(252, 228, 236, 0.4) 0%, transparent 60%);
+}
+
+.omh-in {
+  width: 100%;
+  max-width: 1080px;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (min-width: 1280px) {
+  .omh-in { max-width: 1240px; }
+}
+@media (min-width: 1536px) {
+  .omh-in { max-width: 1360px; }
+}
+
+.omh-sec {
+  padding: 56px 20px;
+}
+@media (min-width: 760px) {
+  .omh-sec { padding: 80px 48px; }
+}
+@media (min-width: 1536px) {
+  .omh-sec { padding: 96px 56px; }
+}
+
+.omh-h1 {
+  font-family: var(--font-display);
+  font-size: clamp(46px, 9.2vw, 84px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.055em;
+  color: var(--ink);
+}
+@media (min-width: 1024px) {
+  .omh-h1 { font-size: clamp(58px, 5.8vw, 88px); }
+}
+
+.omh-h2 {
+  font-family: var(--font-display);
+  font-size: clamp(34px, 5vw, 58px);
+  font-weight: 500;
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  color: var(--ink);
+}
+
+@keyframes cpWordSwap {
+  0% { opacity: 0; transform: translate3d(0, 48%, 0); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0); }
+  84% { opacity: 1; transform: translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: translate3d(0, -40%, 0); }
+}
+
+.cp-word-swap {
+  display: inline-block;
+  will-change: transform, opacity;
+  animation: cpWordSwap 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cp-frosted {
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transform: translateZ(0);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 32px -12px rgba(46, 20, 32, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Primary wine-rose CTA with Cutiepage diagonal sheen sweep */
+.omh-cta {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #BA385E 0%, #A8284E 60%, #8B1F3F 100%);
+  color: #fff;
+  border-radius: 9999px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), var(--sh-cta);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), filter 200ms ease, box-shadow 220ms ease;
+}
+.omh-cta::after {
+  content: "";
+  position: absolute;
+  inset: -40% auto -40% -60%;
+  width: 48%;
+  transform: skewX(-22deg);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.34), transparent);
+  animation: cpSheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+.omh-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32), var(--sh-cta-hover);
+}
+.omh-cta:active:not(:disabled) {
+  transform: translateY(0px);
+}
+.omh-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.omh-cta:disabled::after {
+  display: none;
+}
+
+.omh-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #fff;
+  color: var(--ink);
+  border: 1.5px solid var(--ln);
+  border-radius: 9999px;
+  font-weight: 600;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.omh-ghost:hover {
+  background: #FFF1F5;
+  border-color: var(--rosel);
+  transform: translateY(-1px);
+}
+
+/* Nav link underline reveal */
+.omh-nav-link {
+  position: relative;
+}
+.omh-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pink);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.omh-nav-link:hover::after {
+  transform: scaleX(1);
+}
+
+/* Postage stamp badge */
+.omh-stamp {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #fff;
+  border: 1.5px dashed var(--rosel);
+  border-radius: 8px;
+  padding: 6px 12px;
+  box-shadow: 0 6px 16px -10px rgba(194, 24, 91, 0.35);
+}
+
+/* Polaroid card with masking tape */
+.omh-polaroid {
+  position: relative;
+  background: #fff;
+  padding: 12px 12px 18px;
+  border-radius: 6px;
+  border: 1px solid var(--ln);
+  box-shadow: var(--sh1);
+  transform: rotate(var(--tilt, 0deg));
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+.omh-polaroid:hover {
+  transform: rotate(0deg) translateY(-8px);
+  box-shadow: var(--sh2);
+  border-color: var(--rosel);
+  z-index: 5;
+}
+
+.omh-tape {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(var(--tape-tilt, -3deg));
+  width: 78px;
+  height: 22px;
+  background: rgba(255, 224, 178, 0.72);
+  border: 1px solid rgba(185, 147, 122, 0.25);
+  box-shadow: 0 2px 6px rgba(26, 26, 46, 0.08);
+  backdrop-filter: blur(2px);
+  border-radius: 2px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+/* 3D hanging gift tag flip */
+.omh-tag-scene {
+  perspective: 700px;
+}
+.omh-tag-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  cursor: pointer;
+}
+.omh-tag-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.omh-tag-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.omh-tag-back {
+  transform: rotateY(180deg);
+}
+
+/* Hide scrollbars nicely */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Keyframes matching OurMoments */
+@keyframes omhrise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes omhdraw {
+  from { stroke-dashoffset: 240; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes omhswing {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+@keyframes omhheart {
+  0% { opacity: 0; transform: translateY(10px) scale(0.7) rotate(-8deg); }
+  20% { opacity: 0.9; }
+  80% { opacity: 0.65; }
+  100% { opacity: 0; transform: translateY(-96px) scale(1.12) rotate(12deg); }
+}
+@keyframes omhbar {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+@keyframes omhpop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.95); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes omhdot {
+  0%, 80%, 100% { transform: scale(0.6); opacity: 0.35; }
+  40% { transform: scale(1); opacity: 1; }
+}
+@keyframes omhflick {
+  0%, 100% { transform: translateX(-50%) scale(1) rotate(-2deg); }
+  25% { transform: translateX(-50%) scale(1.04, 0.96) rotate(2deg); }
+  50% { transform: translateX(-50%) scale(0.96, 1.05) rotate(-1deg); }
+  75% { transform: translateX(-50%) scale(1.02, 0.98) rotate(3deg); }
+}
+@keyframes omhglow {
+  0%, 100% { opacity: 0.65; transform: translate(-50%, -50%) scale(1); }
+  50% { opacity: 0.95; transform: translate(-50%, -50%) scale(1.14); }
+}
+@keyframes omhsmoke {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.5); }
+  22% { opacity: 0.72; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--sx, 14px)), -74px) scale(1.7); }
+}
+@keyframes omhbob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes omhfall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.95; }
+  85% { opacity: 0.9; }
+  100% { transform: translate3d(var(--drift, 40px), 108vh, 0) rotate(360deg); opacity: 0; }
+}
+@keyframes omhburst {
+  0% { transform: scale(0.2); opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+@keyframes omhstitch {
+  from { stroke-dashoffset: 1000; }
+  to { stroke-dashoffset: 0; }
+}
+
+.anim-rise { animation: omhrise 680ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-swing { animation: omhswing 5.2s ease-in-out infinite; transform-origin: top center; }
+.anim-heart { animation: omhheart 3.8s ease-in-out infinite; }
+.anim-bar { animation: omhbar 4.2s linear forwards; }
+.anim-pop { animation: omhpop 360ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-dot { animation: omhdot 1.2s ease-in-out infinite; }
+.anim-flick { animation: omhflick 1.5s ease-in-out infinite; }
+.anim-glow { animation: omhglow 2.4s ease-in-out infinite; }
+.anim-smoke { animation: omhsmoke 1.9s ease-out forwards; }
+.anim-bob { animation: omhbob 3.4s ease-in-out infinite; }
+.anim-draw { animation: omhdraw 1.4s ease-out forwards; }
+.anim-stitch { animation: omhstitch 3.2s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+
+/* ============================================================
+   CUTIEPAGE-INSPIRED ALIVENESS ANIMATIONS
+   ============================================================ */
+@keyframes cpRise {
+  from {
+    opacity: 0.92;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cpSheen {
+  0%, 62% { left: -60%; opacity: 0; }
+  72% { opacity: 1; }
+  100% { left: 135%; opacity: 0; }
+}
+
+@keyframes cpPetalFall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotateX(0deg) rotateY(0deg) rotateZ(0deg);
+    opacity: 0;
+  }
+  8% { opacity: 0.9; }
+  50% {
+    transform: translate3d(var(--sway, 42px), 48vh, 0) rotateX(180deg) rotateY(140deg) rotateZ(120deg);
+    opacity: 0.85;
+  }
+  88% { opacity: 0.72; }
+  100% {
+    transform: translate3d(var(--drift, 84px), 108vh, 0) rotateX(360deg) rotateY(280deg) rotateZ(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes cpMarquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@keyframes cpCalloutBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes cpPing {
+  75%, 100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes cpScrollReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.cp-hero-rise {
+  opacity: 0;
+  animation: cpRise 0.88s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 95ms);
+}
+
+.cp-ping {
+  animation: cpPing 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+.cp-callout-bob {
+  animation: cpCalloutBob 3.2s ease-in-out infinite;
+}
+
+.cp-marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+.cp-marquee-track {
+  display: flex;
+  width: max-content;
+  gap: 20px;
+  animation: cpMarquee 34s linear infinite;
+}
+.cp-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@supports (animation-timeline: view()) {
+  .cp-scroll-reveal {
+    animation: cpScrollReveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 36%;
+  }
+}
+
+/* Soft pastel bento gradients inspired by Cutiepage */
+.cp-bento-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  border: 1px solid rgba(124, 29, 58, 0.09);
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cp-bento-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 22px 40px -22px rgba(124, 29, 58, 0.34);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
