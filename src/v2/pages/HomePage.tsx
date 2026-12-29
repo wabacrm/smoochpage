@@ -266,7 +266,7 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="v2-shell">
-      <div className="mohit-root" style={{ minHeight: 'auto', background: 'transparent' }}>
+      <div className="mohit-root v2-nav-host" style={{ minHeight: 'auto', background: 'transparent' }}>
         <MohitNavbar />
       </div>
       <OccasionPillStrip />

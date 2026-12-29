@@ -74,6 +74,11 @@
   font-family: var(--font-playful);
 }
 
+/* Remove MohitNavbar's default 22px bottom margin when paired directly with the pill strip on V2 home */
+.v2-nav-host .m-nav-wrap {
+  margin-bottom: 0 !important;
+}
+
 /* Soft blush paper background without CPU-heavy SVG feTurbulence filter (keeps scrolling silky smooth) */
 .omh-paper {
   background-color: var(--ground);
