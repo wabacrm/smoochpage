@@ -21,7 +21,8 @@ import {
   type TestimonialItem,
 } from '../data/catalog';
 import { SakuraValleyHeroCanvas } from '../components/SakuraValleyHeroCanvas';
-import { Navbar } from '../components/Navbar';
+import { MohitNavbar } from '../../mohit/components/MohitNavbar';
+import '../../mohit/mohit.css';
 import { Footer } from '../components/Footer';
 import { SmoochBotWidget } from '../components/SmoochBotWidget';
 import '../v2-theme.css';
@@ -263,7 +264,9 @@ export const HomePage: React.FC = () => {
 
   return (
     <div className="v2-shell">
-      <Navbar />
+      <div className="mohit-root">
+        <MohitNavbar />
+      </div>
       <main className="flex-1">
     <div className="omh-paper w-full overflow-x-clip relative">
       {/* ============================================================
@@ -412,19 +415,86 @@ export const HomePage: React.FC = () => {
           ============================================================ */}
       <section id="experiences" className="omh-sec scroll-mt-28 cp-scroll-reveal">
         <div className="omh-in space-y-10">
-          {/* Header Row matching reference */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <h2 className="omh-h2 leading-[1.04]">
-              <span className="block text-[#3B1D2A]">Pick one.</span>
-              <span className="block text-[#9B7E89]">Make it theirs.</span>
-            </h2>
-            <Link
-              to="/templates"
-              className="omh-cta px-6 py-3 text-[14.5px] self-start sm:self-auto"
-            >
-              See all designs
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          {/* Header Row with Fanned Mini-Preview Collage filling the right side */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+            <div className="space-y-4">
+              <h2 className="omh-h2 leading-[1.04]">
+                <span className="block text-[#3B1D2A]">Pick one.</span>
+                <span className="block text-[#9B7E89]">Make it theirs.</span>
+              </h2>
+              <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  to="/templates"
+                  className="omh-cta px-6 py-3 text-[14.5px]"
+                >
+                  See all designs
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/85 border border-[#F2DCE4] px-3.5 py-2 text-[12.5px] font-medium text-[#6B4D59] shadow-sm">
+                  <Sparkles className="h-3.5 w-3.5 text-[#A8284E]" />
+                  32+ interactive gifts
+                </span>
+              </div>
+            </div>
+
+            {/* Interactive Tilted Polaroid Preview Stack (fills blank right area cleanly) */}
+            <div className="hidden sm:flex items-center gap-4 shrink-0">
+              <div className="relative h-[138px] w-[238px] group">
+                <Link
+                  to="/templates/sweet-proposal"
+                  className="absolute left-0 top-3 w-[108px] h-[116px] rounded-[14px] bg-white p-1.5 shadow-[0_14px_28px_-14px_rgba(59,29,42,0.38)] border border-[#F2DCE4] -rotate-[11deg] transition-transform duration-300 group-hover:-rotate-[15deg] group-hover:-translate-x-2"
+                >
+                  <img
+                    src="/assets/om/om-hp-g-surprise-v2.webp"
+                    alt="Proposal gift"
+                    className="h-[82px] w-full rounded-[9px] object-cover"
+                  />
+                  <span className="block pt-1 text-center font-hand text-[12.5px] text-[#3B1D2A] leading-none">
+                    proposal 💍
+                  </span>
+                </Link>
+                <Link
+                  to="/templates/midnight-birthday-bash"
+                  className="absolute left-[64px] top-0 z-10 w-[114px] h-[124px] rounded-[14px] bg-white p-1.5 shadow-[0_18px_34px_-14px_rgba(168,40,78,0.42)] border border-[#F2DCE4] -rotate-[1deg] transition-transform duration-300 group-hover:-translate-y-1.5 group-hover:scale-[1.03]"
+                >
+                  <img
+                    src="/assets/om/om-hp-g-birthday-v2.webp"
+                    alt="Birthday gift"
+                    className="h-[88px] w-full rounded-[9px] object-cover"
+                  />
+                  <span className="block pt-1 text-center font-hand text-[13px] text-[#A8284E] leading-none">
+                    birthday 🎂
+                  </span>
+                </Link>
+                <Link
+                  to="/new-year-2027"
+                  className="absolute right-0 top-3 w-[108px] h-[116px] rounded-[14px] bg-white p-1.5 shadow-[0_14px_28px_-14px_rgba(59,29,42,0.38)] border border-[#F2DCE4] rotate-[10deg] transition-transform duration-300 group-hover:rotate-[14deg] group-hover:translate-x-2"
+                >
+                  <img
+                    src="/assets/tpl-christmas-3d.jpg"
+                    alt="New Year 2027"
+                    className="h-[82px] w-full rounded-[9px] object-cover"
+                  />
+                  <span className="block pt-1 text-center font-hand text-[12.5px] text-[#3B1D2A] leading-none">
+                    2027 ✨
+                  </span>
+                </Link>
+              </div>
+              <div className="hidden md:flex flex-col gap-2 text-[12.5px] text-[#6B4D59]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF3F6] border border-[#F2DCE4] px-3 py-1 font-medium text-[#3B1D2A]">
+                  <Wand2 className="h-3.5 w-3.5 text-[#A8284E]" />
+                  Preview free first
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF3F6] border border-[#F2DCE4] px-3 py-1 font-medium text-[#3B1D2A]">
+                  <Clock className="h-3.5 w-3.5 text-[#A8284E]" />
+                  Ready in 2 mins
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FFF3F6] border border-[#F2DCE4] px-3 py-1 font-medium text-[#3B1D2A]">
+                  <Lock className="h-3.5 w-3.5 text-[#A8284E]" />
+                  Private PIN link
+                </span>
+              </div>
+            </div>
           </div>
 
           {/* Clean 2-Column Upright White Cards Grid (mobile & desktop, matching reference) */}
