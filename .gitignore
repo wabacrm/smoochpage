@@ -33,3 +33,8 @@ public/api/orders/*
 *.njsproj
 *.sln
 *.sw?
+
+# Local source takes and original cover artwork
+/special/
+/.gift-sources/
+/generated_images/

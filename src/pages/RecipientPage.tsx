@@ -63,6 +63,10 @@ export const RecipientPage: React.FC<RecipientPageProps> = (props) => {
   return <LegacyRecipientPage {...props} />;
 };
 
+const IslandReader=React.lazy(()=>import('../special/island/Island').then(m=>({default:m.Island})))
+const RoofReader=React.lazy(()=>import('../special/rooftop/Rooftop'))
+const KhatReader = React.lazy(() => import('../special/khat/Khat').then(({ Reader }) => ({ default: Reader })));
+
 const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) => {
   const { templateParam } = useParams<{ templateParam: string }>();
   const location = useLocation();
@@ -261,6 +265,16 @@ const LegacyRecipientPage: React.FC<RecipientPageProps> = ({ forcedTemplate }) =
         </main>
       </div>
     );
+  }
+
+  if (serverId && !serverPayload?.locked && serverPayload?.k === 'bday' && serverPayload.bday) {
+    return <IslandReader key={serverId} data={serverPayload.bday} />;
+  }
+  if (serverId && !serverPayload?.locked && serverPayload?.k === 'sorry' && serverPayload.sorry) {
+    return <RoofReader key={serverId} data={serverPayload.sorry} />;
+  }
+  if (serverId && !serverPayload?.locked && serverPayload?.k === 'thanks' && serverPayload.thanks) {
+    return <KhatReader key={serverId} data={serverPayload.thanks} />;
   }
 
   const registeredTemplate =

@@ -85,6 +85,13 @@ if (!is_array($event)) {
     jsonError(400, 'Malformed webhook JSON', 'invalid_json');
 }
 
+// Special gift orders live in special_orders. The handler is safe to repeat, so a redelivered event does no harm.
+require_once __DIR__ . '/lib/special_orders.php';
+$specialOrderId = specialOrderFor($pdo, $orderId, $paymentId);
+if ($specialOrderId !== null) {
+    jsonSuccess(['processed_status' => specialWebhook($pdo, $event, $specialOrderId, $paymentId, time())]);
+}
+
 // Idempotency check by X-Razorpay-Event-Id
 if ($eventId !== null) {
     $dupStmt = $pdo->prepare('SELECT id, processed_status FROM payment_webhook_logs WHERE event_id = ? LIMIT 1');

@@ -139,3 +139,12 @@ test('Bouquet confirmed purchase tracking deduplicates, strips PII/URLs, and ski
     globalThis.fetch = origFetch;
   }
 });
+
+test('Khat recipient and builder have private, identifiable routes', () => {
+  for (const path of ['/special/thank-you', '/special/create/thank-you']) {
+    const meta = resolveClientSeoMeta(path, [])
+    assert.match(meta.title, /Thank You Khat/)
+    assert.equal(meta.robots, 'noindex, nofollow')
+    assert.equal(isPrivateOrRecipientPath(path), true)
+  }
+})

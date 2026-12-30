@@ -72,6 +72,16 @@ export const MohitHomePage: React.FC = () => {
           </Link>
         </div>
 
+        <div className="m-explore-grid" style={{marginTop:14}}>
+          <Link to="/special" className="m-bento-card pink">
+            <div><h3 className="m-bento-title">Special Gifts</h3><p className="m-bento-sub">Letters, rooftops & birthday islands →</p></div>
+            <img src="/assets/gift-scenes/khat.webp" width="78" height="78" style={{borderRadius:'50%',objectFit:'cover',maxWidth:'33%'}} alt=""/>
+          </Link>
+          <Link to="/special/art" className="m-bento-card lavender">
+            <div><h3 className="m-bento-title">ASCII Art</h3><p className="m-bento-sub">Turn photos into words →</p></div>
+            <span aria-hidden="true" style={{font:'bold 25px monospace',color:'#843b75'}}>&lt;3</span>
+          </Link>
+        </div>
         <FlipbookHomeSection />
 
         {/* 2b. 3D Bouquet studio entry */}

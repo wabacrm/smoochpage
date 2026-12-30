@@ -28,7 +28,12 @@ function sanitizeAnyCardPayload(PDO $pdo, array $raw, string $userId): array {
     if ($pkgCard !== null) {
         return [$pkgCard['clean'], $pkgCard['media_urls']];
     }
-    return [sanitizeCardPayload($raw), []];
+    $clean = sanitizeCardPayload($raw);
+    // Special gifts are only ever published by special-checkout.php, once their own payment has cleared.
+    if (specialGiftProduct($clean) !== null) {
+        jsonError(402, 'This gift goes live after its payment. Please use its own page.', 'special_gift_checkout');
+    }
+    return [$clean, []];
 }
 
 function cardRequiresProEntitlement(PDO $pdo, array $payload, bool $hasPasscode): bool {
@@ -385,7 +390,7 @@ if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
         jsonError(400, 'Invalid card ID', 'invalid_card_id');
     }
 
-    $check = $pdo->prepare('SELECT id, user_id, passcode_hash FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
+    $check = $pdo->prepare('SELECT * FROM cards WHERE id = ? AND is_active = 1 LIMIT 1');
     $check->execute([$cardId]);
     $existing = $check->fetch();
     if (!$existing) {
@@ -393,6 +398,9 @@ if ($method === 'PUT' || ($method === 'POST' && $action === 'update')) {
     }
     if ((string)$existing['user_id'] !== $user['id']) {
         jsonError(403, 'You do not have permission to edit this card', 'forbidden');
+    }
+    if (($existing['entitlement_source'] ?? '') === 'special_gift' || specialGiftProduct(json_decode((string)$existing['payload_json'], true) ?: []) !== null) {
+        jsonError(403, 'This gift is live, so it can’t be changed.', 'special_gift_locked');
     }
 
     [$clean, $packageMediaUrls] = sanitizeAnyCardPayload($pdo, $raw, (string)$user['id']);

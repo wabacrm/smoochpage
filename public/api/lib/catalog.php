@@ -16,6 +16,7 @@ const RESERVED_TEMPLATE_KEYS = [
     'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'analytics', 'notifications',
     'old', 'mohit', 'admin', 'api', 'assets', 'r', 'partner',
     'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
+    'special',
 ];
 
 /** Normalises a template key exactly as the admin API stores it (lowercase a–z, 0–9 only). */

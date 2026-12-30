@@ -1,0 +1,14 @@
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Fredoka:wght@500;600&family=Nunito:wght@500;700;800&display=swap');
+.sp-gift{--ink:#6b2346;--blush:#ffe2f1;--cream:#ffffd8;--coral:#f5604e;--lip:#c94436;--spring:cubic-bezier(.34,1.7,.64,1);--hand:Caveat,"Bradley Hand",cursive;--display:Fredoka,"Trebuchet MS",sans-serif;font:500 16px/1.4 Nunito,sans-serif;color:var(--ink);isolation:isolate}
+.sp-gift button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border:0;padding:0;background:none}
+.sp-gift button:focus-visible{outline:3px solid #ee9855;outline-offset:3px}
+.sp-gift button.spring{background:var(--coral);color:white;box-shadow:0 5px var(--lip);border-radius:50px;font:500 18px var(--display);padding:12px 21px;transition:.18s var(--spring)}
+.sp-gift button.spring:hover{transform:translateY(-2px)}
+.sp-gift button.spring:active{transform:translateY(4px);box-shadow:0 1px var(--lip)}
+.sp-gift button.spring:disabled{opacity:.52;cursor:default}
+@media(prefers-reduced-motion:reduce){.sp-gift *,.sp-gift *::before,.sp-gift *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.make-yours{position:fixed;z-index:20;top:max(12px,env(safe-area-inset-top));left:12px;display:flex;align-items:center;min-height:44px;padding:4px 17px;border-radius:24px;background:#fff5df;color:#9c2f52;font:600 16px Fredoka,"Trebuchet MS",sans-serif;text-decoration:none;box-shadow:0 4px 14px #2a103040}
+.make-yours:focus-visible{outline:3px solid #ee9855;outline-offset:3px}
+.make-yours.maan-jao-rooftop{top:max(74px,calc(env(safe-area-inset-top) + 62px))}
+.island:has(.is-list)+.make-yours{left:auto;right:12px;top:max(76px,calc(env(safe-area-inset-top) + 70px))}
+.island:not(:has(.is-cover,.is-list))+.make-yours,.island[data-active]:not([data-active="-1"])+.make-yours{display:none}

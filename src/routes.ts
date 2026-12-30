@@ -63,6 +63,7 @@ export const RESERVED_ROOT_SEGMENTS: readonly string[] = [
   'templates', 'demo', 'create', 'bouquet', 'b', 'auth', 'start', 'account', 'partner', 'r', 'analytics', 'notifications',
   'old', 'mohit', 'admin', 'api', 'assets',
   'about', 'pricing', 'privacy-policy', 'terms', 'refund-policy', 'contact',
+  'special',
 ];
 
 /**

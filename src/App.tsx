@@ -190,6 +190,14 @@ const RoutedBoundary: React.FC<{ children: ReactNode }> = ({ children }) => {
   return <RouteErrorBoundary resetKey={`${pathname}${search}`}>{children}</RouteErrorBoundary>;
 };
 
+const WorldBuilder = lazy(()=>import('./special/WorldBuilder'))
+const GiftShelf=lazy(()=>import('./special/Shelf'))
+const ArtStudio=lazy(()=>import('./special/ascii/Studio'))
+const BirthdayIsland=lazy(()=>import('./special/island/Island'))
+const RoofRoute=lazy(()=>import('./special/RoofDemo'))
+const Khat = lazy(() => import('./special/khat/Khat'))
+const KhatBuilder = lazy(() => import('./special/khat/Builder'))
+
 export const App: React.FC = () => {
   useEffect(() => {
     initAuthListener();
@@ -220,6 +228,20 @@ export const App: React.FC = () => {
           <Route path="/templates" element={<MohitTemplatesPage />} />
           <Route path="/templates/:slug" element={<MohitProductPage />} />
           <Route path="/demo/:slug" element={<MohitDemoPage />} />
+          <Route path="/special/thank-you" element={<Khat />} />
+          <Route path="/special" element={<GiftShelf/>} />
+          <Route path="/special/art" element={<GiftShelf ascii/>} />
+          <Route path="/special/rose-for-her" element={<ArtStudio key="rose-for-her" mode={0}/>} />
+          <Route path="/special/your-eyes" element={<ArtStudio key="your-eyes" mode={1}/>} />
+          <Route path="/special/love-photo" element={<ArtStudio key="love-photo" mode={2}/>} />
+          <Route path="/special/best-friend" element={<ArtStudio key="best-friend" mode={3}/>} />
+          <Route path="/special/photo-mosaic" element={<ArtStudio key="photo-mosaic" mode={4}/>} />
+          <Route path="/special/love-video" element={<ArtStudio key="love-video" mode={5}/>} />
+          <Route path="/special/island" element={<BirthdayIsland/>} />
+          <Route path="/special/sorry" element={<RoofRoute/>} />
+          <Route path="/special/create/island" element={<WorldBuilder kind="bday"/>} />
+          <Route path="/special/create/sorry" element={<WorldBuilder kind="sorry" />} />
+          <Route path="/special/create/thank-you" element={<KhatBuilder />} />
           <Route path="/create/:slug" element={<MohitCreatePage />} />
           {/* Independent 3D Bouquet Studio */}
           <Route path="/bouquet" element={<BouquetLandingPage />} />
