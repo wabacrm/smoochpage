@@ -13,6 +13,7 @@ Disallow: /admin
 Disallow: /partner
 Disallow: /r
 Disallow: /old
+Disallow: /special
 Disallow: /bouquet/create
 Disallow: /bouquet/preview
 Disallow: /bouquet/checkout

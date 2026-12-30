@@ -30,6 +30,7 @@ const PRIVATE_ROUTE_PREFIXES = [
   '/start',
   '/notifications',
   '/old',
+  '/special',
   '/bouquet/create',
   '/bouquet/preview',
   '/bouquet/checkout',

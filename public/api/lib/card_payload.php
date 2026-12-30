@@ -41,6 +41,26 @@ function isSafeImageDataUrl(mixed $url): bool {
     return is_string($decoded) && $decoded !== '';
 }
 
+/** A gift photo must really be a JPEG, PNG or WebP of sensible size, whatever its label says. */
+function isSafeGiftPhoto(mixed $url, int $maxLength): bool {
+    if (!isSafeImageDataUrl($url) || strlen($url) > $maxLength) {
+        return false;
+    }
+    $info = @getimagesizefromstring((string)base64_decode(substr($url, strpos($url, ',') + 1), true));
+    return is_array($info) && in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)
+        && $info[0] > 0 && $info[1] > 0 && $info[0] <= 2000 && $info[1] <= 2000;
+}
+
+/**
+ * The paid product a special gift is sold as, or null for a classic card. The two share a card key,
+ * so this is what keeps a special gift out of the free card API.
+ */
+function specialGiftProduct(array $clean): ?string {
+    $products = ['bday' => 'birthday-island', 'sorry' => 'maan-jao-rooftop', 'thanks' => 'thank-you-khat'];
+    $key = (string)($clean['k'] ?? '');
+    return isset($products[$key]) && !empty($clean[$key]) ? $products[$key] : null;
+}
+
 function isSafeHexColor(mixed $value): bool {
     return is_string($value) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $value) === 1;
 }
@@ -1508,5 +1528,42 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
         ];
     }
 
+    if (in_array($tplKey,['sorry','bday'],true) && ($data[$tplKey]['kind']??null)===$tplKey) {
+        require_once __DIR__.'/special_gifts.php';
+        $clean[$tplKey]=sanitizeSpecialGift($data[$tplKey],$tplKey,$onError);
+    }
+    if ($tplKey === 'thanks' && isset($data['thanks'])) {
+        $khat = $data['thanks'];
+        if (!is_array($khat)) {
+            $onError(400, 'Invalid khat', 'invalid_khat');
+        }
+        $note = [];
+        $year = (int)($khat['year'] ?? 0);
+        $note['year'] = $year >= 2026 && $year <= 2100 ? $year : (int)gmdate('Y') + 1;
+        foreach (['title'=>40, 'to'=>24, 'from'=>30, 'relation'=>32, 'letter'=>900, 'clue'=>60,
+                  'lemon'=>120, 'headline'=>140, 'memory'=>160, 'closing'=>400, 'final'=>300] as $key=>$limit) {
+            $note[$key] = sanitizeStringInput($khat[$key] ?? '', $limit);
+        }
+        foreach (['tape','lock','blanket'] as $key) {
+            $note[$key] = !empty($khat[$key]);
+        }
+        $note['pin'] = $note['lock'] ? sanitizeStringInput($khat['pin'] ?? '', 5) : '3112';
+        if (!preg_match('/^[0-9]{4}$/D', $note['pin'])) {
+            $onError(400, 'Choose four digits', 'invalid_khat_pin');
+        }
+        foreach (['secrets'=>6,'wishes'=>5] as $key=>$count) {
+            for ($i=0; $i<$count; $i++) {
+                $note[$key][] = sanitizeStringInput($khat[$key][$i] ?? '', $count === 6 ? 120 : 80);
+            }
+        }
+        $note['photos'] = [];
+        foreach (array_slice((array)($khat['photos'] ?? []), 0, 6) as $photo) {
+            if (!isSafeGiftPhoto($photo, 250000)) {
+                $onError(400, 'Invalid khat photo', 'invalid_khat_photo');
+            }
+            $note['photos'][] = $photo;
+        }
+        $clean['thanks'] = $note;
+    }
     return $clean;
 }

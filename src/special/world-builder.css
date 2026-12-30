@@ -1,0 +1,20 @@
+.world-builder aside nav{overflow:auto}
+.world-builder .fields button.dye{padding:5px!important;border-radius:50%;margin:1px}
+.world-builder .dye i{display:block;width:33px;height:33px;border-radius:100%;box-shadow:inset 0 -4px #0002}
+.world-builder aside nav button{padding:6px 4px}
+.roof-preview{position:relative;display:flex;flex-direction:column;min-width:0;height:100%;overflow:hidden;border-radius:24px 0 0 0}
+.preview-bar{order:-1;display:flex;gap:6px;align-items:center;justify-content:center;background:#fff8e8;padding:3px 10px;font-weight:700;font-size:13px}
+.preview-bar select{font:inherit;border:0;background:none;color:inherit;min-height:38px;max-width:210px}
+.preview-bar button{min-width:38px;min-height:38px;font-size:20px!important}
+@media(max-width:767px){.kbuild:not(.show-reader)>.roof-preview{display:none}.roof-preview{border-radius:0}}
+.roof-preview>.sg-stage{flex:1;height:auto;min-height:0}.kbuild>.dresser{height:100%}
+@media(max-width:767px){
+ .kbuild.look:not(.show-reader){grid-template-rows:auto 33dvh minmax(0,1fr)}
+ .kbuild.look:not(.show-reader)>.dresser{display:grid;order:1;border-radius:0}
+ .kbuild.baking:not(.show-reader)>.island{display:block;order:1;border-radius:0;height:auto;min-height:0}
+ .kbuild.baking:not(.show-reader) :is(.sg-speaker,.sg-brand,.is-chip,.is-actions){display:none}
+ .kbuild.look>header{order:0}.kbuild.look>aside{order:2}
+ .kbuild.look:not(.show-reader) .dresser>p{display:none}
+ .kbuild.look:not(.show-reader) .names{top:6px}
+}
+.scene-wait{display:grid;place-items:center;font-weight:700;color:#9c2f52}@media(max-width:767px){.kbuild:not(.show-reader):not(.look)>.scene-wait{display:none}}

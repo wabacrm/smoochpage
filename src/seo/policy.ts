@@ -15,6 +15,7 @@ export const PRIVATE_ROUTE_PREFIXES = [
   '/partner',
   '/r',
   '/old',
+  '/special',
   '/bouquet/create',
   '/bouquet/preview',
   '/bouquet/checkout',
@@ -393,8 +394,15 @@ export function resolveClientSeoMeta(
     dynamicKeys.includes(firstSeg);
 
   if (isPrivate || isRecipient) {
+    const specialTitles: Record<string, string> = {
+      '/special': 'Special Gifts', '/special/art': 'Art Gifts', '/special/island': 'Birthday Island', '/special/create/island': 'Create a Birthday Island',
+      '/special/sorry': 'Maan Jao', '/special/create/sorry': 'Create a Rooftop Apology', '/special/thank-you': 'A Thank You Khat for You',
+      '/special/create/thank-you': 'Write a Thank You Khat', '/special/rose-for-her': 'Rose for Her', '/special/your-eyes': 'Your Eyes',
+      '/special/love-photo': 'I Love You', '/special/best-friend': 'My Bestie', '/special/photo-mosaic': 'It’s Always You', '/special/love-video': 'Love Video',
+    };
     return {
-      title: `${SITE_NAME} — Private Interactive Greeting Card`,
+      title: specialTitles[lower] ? `${specialTitles[lower]} | ${SITE_NAME}`
+        : `${SITE_NAME} — Private Interactive Greeting Card`,
       description: 'Private interactive gift experience on SmoochPage.',
       robots: 'noindex, nofollow',
       canonical: null,

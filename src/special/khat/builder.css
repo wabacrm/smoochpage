@@ -1,0 +1,49 @@
+.kbuild{display:grid;height:100dvh;grid-template-columns:clamp(385px,34vw,520px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);background:radial-gradient(#ffb9de8c 1.5px,transparent 2px) 0 0/19px 19px,var(--blush)}
+.kbuild>header,.kbuild nav,.kbuild footer{display:flex;justify-content:space-between;align-items:center;gap:3px}
+.kbuild>header{grid-column:1/-1;padding:8px 4%;background:#ffedf4}
+.kbuild>header a{font:600 25px var(--display);color:#a8284e}
+.kbuild>header nav{display:none}
+.kbuild>aside{display:flex;min-height:0;flex-direction:column;padding:10px 4% 18px;gap:12px}
+.kbuild nav button,.kbuild>header button,.kbuild aside button:not(.spring){padding:8px 6px;border-radius:14px;min-height:44px;font:700 14px Nunito,sans-serif}
+.kbuild .fields button:not(.spring){background:#fce4ec;border:1px solid #e4bbca;padding:10px;margin:3px}
+.kbuild button[aria-pressed=true]:not(.speaker){background:#ffb4c9!important;box-shadow:inset 0 0 0 2px #b73556}
+.kbuild .fields{background:#fffae2;padding:22px;border-radius:24px;border:1px solid #ebbfaa;overflow:auto;overflow-wrap:anywhere;box-shadow:0 4px #eab8b2}
+.fields h1,.fields h2{font:600 26px/1.15 var(--display);margin:12px 0 18px}
+.fields h2{font-size:20px}
+.fields label{display:block;font-weight:800;margin:16px 0}
+.fields label small{float:right;font-weight:500}
+.fields input:not([type=checkbox]),.fields textarea{display:block;width:100%;background:white;border-radius:12px;padding:12px;border:1px solid #ddadb4;margin-top:6px;font:500 16px/1.4 Nunito,sans-serif}
+.fields input[type=checkbox]{width:20px;height:20px;accent-color:#ad284d;vertical-align:middle}
+.fields a{text-decoration:underline}
+.kbuild footer .spring{margin-left:auto}
+.kbuild>.khat{height:100%;border-radius:24px 0 0 0}
+@media(max-width:767px){
+ .kbuild{grid-template-columns:minmax(0,1fr)}
+ .kbuild>header nav{display:flex}
+ .kbuild>header a{font-size:19px}
+ .kbuild>aside{padding:6px 10px max(18px,env(safe-area-inset-bottom))}
+ .kbuild nav button{font-size:13px;padding:5px}
+ .kbuild .fields{padding:16px}
+ .kbuild:not(.show-reader)>.khat,.kbuild.show-reader>aside{display:none}
+ .kbuild>.khat{border-radius:0}
+}
+.kbuild fieldset.fields{min-height:0;min-width:0;margin:0;flex:0 1 auto}
+.khat .preview-pages{position:absolute;z-index:5;top:14px;left:14px;max-width:47%;height:44px;font:700 14px Nunito,sans-serif;background:#fff7e8;color:#583953;border:0;border-radius:22px;padding:0 12px;box-shadow:0 3px 6px #1e123966}
+.kbuild>header a{text-decoration:none}
+.kbuild .fields input[type=file]::file-selector-button{background:#ffcedb;padding:8px;border:0;border-radius:8px;color:var(--ink);font-weight:700;cursor:pointer}
+.kbuild .shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:12px 0}
+.kbuild .shots>div{position:relative}.kbuild .shots img{width:100%;aspect-ratio:1;object-fit:cover;display:block;border-radius:14px;border:4px solid #fff;box-shadow:0 3px 10px #7d2b4a2e}
+.kbuild .fields .shots button{position:absolute;top:-8px;right:-8px;width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;background:none;display:grid;place-items:center}
+.kbuild .fields .shots button svg{background:#fff;color:#9c2f52;border-radius:50%;padding:5px;box-shadow:0 2px 6px #7d2b4a40}
+.kbuild .shots input{width:100%;margin-top:6px;font-size:16px}
+.kbuild .shots.said{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.kbuild .sent>a{display:block;overflow-wrap:anywhere;background:#fff;border:2px dashed #e4a7bd;border-radius:14px;padding:13px;margin:10px 0;color:#9c2f52;font-weight:700}
+.kbuild .sent>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.kbuild .sent button{display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.kbuild .fields .sent button:not(.spring){margin:0;padding:10px 14px}
+
+/* Until a gift is paid for, every preview of it carries this stamp. */
+.kbuild.unpaid :is(.roof-preview>.sg-stage,.khat)::after{content:'';position:absolute;inset:0;z-index:60;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='170'%3E%3Cg font-family='Trebuchet MS,sans-serif' font-weight='bold' font-size='25' letter-spacing='3' fill='%23fff' fill-opacity='.42' stroke='%23401530' stroke-opacity='.34' stroke-width='.8'%3E%3Ctext transform='translate(8 78) rotate(-24)'%3ENOT PAID%3C/text%3E%3Ctext transform='translate(133 163) rotate(-24)'%3ENOT PAID%3C/text%3E%3C/g%3E%3C/svg%3E") center/250px 170px}
+.kbuild .pay p{margin:14px 0}.kbuild .pay .sure{font-weight:500;background:#ffeef3;border-radius:14px;padding:13px}
+.kbuild .pay label small.under{float:none;display:block;margin-top:5px}.kbuild .pay .spring{margin:4px 0 6px}.kbuild .pay p[role=status]{color:#9c2f52;font-weight:700;min-height:22px;margin:8px 0}
+.kbuild .price{background:#ffd9e4;border-radius:12px;padding:2px 9px;color:#9c2f52}
+.fields .pay label a{color:#9c2f52}

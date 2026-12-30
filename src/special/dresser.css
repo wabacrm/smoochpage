@@ -1,0 +1,8 @@
+.sg-stage.dresser{background:radial-gradient(circle at 50% 46%,#fffaf0 0 17%,transparent 17.300%),repeating-conic-gradient(from 0deg at 50% 46%,#ffd9e4 0 10deg,#ffe8ee 10deg 20deg);color:var(--ink);touch-action:pan-y}
+.sg-stage.dresser.bday{background:radial-gradient(circle at 50% 46%,#fffdf3 0 17%,transparent 17.300%),repeating-conic-gradient(from 0deg at 50% 46%,#c9ecf2 0 10deg,#ddf5f6 10deg 20deg)}
+.turntable{position:absolute;inset:0;cursor:grab;touch-action:pan-y}.turntable:active{cursor:grabbing}
+.dresser .names{position:absolute;z-index:3;top:16px;display:flex;gap:8px;max-width:94%}
+.sg-stage.dresser .names button{font:500 17px var(--display);max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 20px}
+.sg-stage.dresser .names button[aria-pressed=true]{color:var(--ink)}
+.dresser>p{position:absolute;bottom:14px;font-weight:700;pointer-events:none}
+.dresser .flat{display:flex;padding:25% 10%}

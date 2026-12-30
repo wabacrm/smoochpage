@@ -196,6 +196,17 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         $orderRows = array_merge($orderRows, $bouquetOrderRows);
     }
 
+    // Special gifts keep their own orders too. They count as template sales, under each gift's name.
+    $specialOrderRows = [];
+    if (admin2TableExists($pdo, 'special_orders')) {
+        $specialOrderRows = $pdo->query(
+            "SELECT order_id, 'template' AS order_type, NULL AS plan, product AS template_slug, amount_paise,
+                    0 AS discount_paise, 0 AS subscription_discount_paise, status, created_at, paid_at
+             FROM special_orders ORDER BY created_at ASC"
+        )->fetchAll();
+        $orderRows = array_merge($orderRows, $specialOrderRows);
+    }
+
     $grossPaidPaiseAll = 0;
     $refundedPaiseAll = 0;
     $paidOrdersAll = 0;
@@ -300,6 +311,18 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
     }
     if ($bqPaidCount > 0) {
         $topTemplates[] = ['slug' => '3d-bouquet', 'orders_count' => $bqPaidCount, 'revenue_inr' => round($bqPaidWindow / 100, 2)];
+    }
+    $specialSales = [];
+    foreach ($specialOrderRows as $sp) {
+        if ((string)$sp['status'] === 'paid' && (int)$sp['created_at'] >= $startTs) {
+            $slug = (string)$sp['template_slug'];
+            $specialSales[$slug] ??= ['slug' => $slug, 'orders_count' => 0, 'revenue_inr' => 0];
+            $specialSales[$slug]['orders_count']++;
+            $specialSales[$slug]['revenue_inr'] = round($specialSales[$slug]['revenue_inr'] + (int)$sp['amount_paise'] / 100, 2);
+        }
+    }
+    if ($bqPaidCount > 0 || $specialSales) {
+        array_push($topTemplates, ...array_values($specialSales));
         usort($topTemplates, static fn(array $a, array $b): int => $b['revenue_inr'] <=> $a['revenue_inr']);
         $topTemplates = array_slice($topTemplates, 0, 6);
     }

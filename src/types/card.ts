@@ -85,6 +85,9 @@ export interface PartnerReply {
 }
 
 export interface CardPayload {
+  sorry?: import('../special/gifts').Gift;
+  bday?: import('../special/gifts').Gift;
+  thanks?: import('../special/khat/model').KhatData;
   /** Template key */
   k: TemplateKey;
   /** Occasion label (e.g., Anniversary, Birthday, Miss You, Proposal) */
