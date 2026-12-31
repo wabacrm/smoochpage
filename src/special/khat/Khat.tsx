@@ -9,8 +9,7 @@ import { Scene, Mascot, type Mood } from './Art'
 import { Envelope } from './Envelope'
 import { Pages } from './Pages'
 import { defaults, type KhatData } from './model'
-import '../tokens.css'
-import './khat.css'
+import '../all.css'
 
 export type Feedback = (sound:Parameters<ReturnType<typeof createSound>['play']>[0], vibration?:Parameters<typeof haptic>[0], heat?:number)=>void
 const previewPages = ['Envelope','Letter','Letter continued','Photos','Chits & ink','Wishes','Memory','Promise','Last note']

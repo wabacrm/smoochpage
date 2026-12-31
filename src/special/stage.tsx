@@ -1,8 +1,7 @@
 import {useState} from 'react'
 import {downloadPolaroid} from './Polaroid'
 import type {Gift} from './gifts'
-import './tokens.css'
-import './stage.css'
+import './all.css'
 export function Keepsake({data,preview,photo}:{data:Gift,preview?:boolean,photo?:string}){
   const [status,set]=useState('')
   const title=data.kind==='sorry'?'Maaf kiya ♡':'Happy birthday!'

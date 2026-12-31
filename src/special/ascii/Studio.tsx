@@ -11,8 +11,7 @@ import {stash,unstash} from '../draft'
 import {call,CheckoutError,useOrder} from '../order'
 import {prices} from '../prices'
 import {Unlock} from './Unlock'
-import '../tokens.css'
-import './studio.css'
+import '../all.css'
 
 const ratio:Record<Shape,[number,number]>={'9:16':[1080,1920],'1:1':[1080,1080],'16:9':[1920,1080]}
 const shapes:{id:Shape,label:string}[]=[{id:'9:16',label:'Story 9:16'},{id:'1:1',label:'Square 1:1'},{id:'16:9',label:'Wide 16:9'}]

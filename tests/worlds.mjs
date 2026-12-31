@@ -55,3 +55,8 @@ test('every new local asset is included in the production build',()=>{
   for(const path of ['terrace.webp','khat.webp','birthday.webp','portrait.webp','moonlit.mp3','terrace.mp3','island.mp3'])
     assert.ok(existsSync('dist/assets/gift-scenes/'+path),path)
 })
+test('special pages load one stylesheet, so the build cannot reorder their styles',()=>{
+  const files=execFileSync('grep',['-rhE',"^import .*\\.css'",'src/special','--include=*.tsx'],{encoding:'utf8'}).trim().split('\n')
+  assert.ok(files.length>5)
+  for(const line of files)assert.match(line,/\/all\.css'$/)
+})
