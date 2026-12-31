@@ -1,5 +1,6 @@
 import { isNewYear } from '../components/newYearSchedule'
 import { NewYearSky, NewYearCreateLink } from '../components/NewYearSky'
+import { SpecialGiftsSection } from '../components/SpecialGiftsSection'
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -416,6 +417,9 @@ export const HomePage: React.FC = () => {
           </a>
         </div>
       </section>
+
+      {/* The gifts under /special, right after the hero */}
+      <SpecialGiftsSection />
 
       {/* ============================================================
           2. PICK ONE. MAKE IT THEIRS. — Clean White Product Cards + Make Your Own
