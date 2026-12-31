@@ -25,7 +25,7 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
 
   return (
     <img
-      src="/logo.png"
+      src="/logo-small.webp"
       alt={alt}
       width={size ?? 34}
       height={size ?? 34}

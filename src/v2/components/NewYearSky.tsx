@@ -80,7 +80,7 @@ export function NewYearSky() {
       {clock.map((n,i)=><span key={i}><b key={n}>{String(n).padStart(2,'0')}</b>{['hrs','min','sec'][i]}</span>)}
     </div>}
     <button className="ny-owl" aria-label="Light the firecracker" aria-disabled={!!scene} onClick={()=>launch.current()}>
-      <img key={scene} className="ny-bird" src={art+'owl-'+scenes[scene][0]+'.webp'} alt=""/>
+      <img key={scene} className="ny-bird" fetchPriority="high" src={art+'owl-'+scenes[scene][0]+'.webp'} alt=""/>
       <span aria-live="polite">{scene||!round?scenes[scene][1]:replies[(round-1)%3]}</span>
       <img className="ny-cracker" src={art+'cracker.webp'} alt=""/>
       <i aria-hidden="true">✴</i>
