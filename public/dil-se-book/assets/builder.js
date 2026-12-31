@@ -577,12 +577,19 @@
         handler: function (resp) {
           loading.classList.add('is-active');
           loading.setAttribute('aria-hidden', 'false');
-          window.SPStore.verifyPayment(resp).then(function (paidOrder) {
+          // Asking again with the same receipt never charges twice.
+          var confirmPayment = function (triesLeft) {
+            return window.SPStore.verifyPayment(resp).catch(function (verr) {
+              if (!triesLeft) throw verr;
+              return new Promise(function (resolve) { setTimeout(resolve, 2000); }).then(function () { return confirmPayment(triesLeft - 1); });
+            });
+          };
+          confirmPayment(2).then(function (paidOrder) {
             location.href = '../../gifts/success/?editToken=' + encodeURIComponent(paidOrder.editToken);
           }).catch(function (verr) {
             loading.classList.remove('is-active');
             loading.setAttribute('aria-hidden', 'true');
-            showErr(err, verr.message || 'Payment verification failed. Contact support with your payment ID.');
+            showErr(err, (verr.message || 'We could not confirm your payment yet.') + ' Please don’t pay again. If it went through, we’ll email your book link to ' + buyerEmail + '.');
           });
         }
       });

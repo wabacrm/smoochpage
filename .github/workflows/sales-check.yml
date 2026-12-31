@@ -1,0 +1,40 @@
+name: Check sales on MariaDB
+
+# Runs the sales test on the kind of database the live site uses. It never touches the live site.
+on:
+  pull_request:
+    paths:
+      - 'public/api/**'
+      - 'tests/sales_test.php'
+      - '.github/workflows/sales-check.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sales:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        mariadb: ['10.11', '11.8']
+    services:
+      db:
+        image: mariadb:${{ matrix.mariadb }}
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: smooch_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DB_DSN: mysql:host=127.0.0.1;port=3306;dbname=smooch_test;charset=utf8mb4
+      TEST_DB_HOST: 127.0.0.1
+      TEST_DB_NAME: smooch_test
+      TEST_DB_USER: root
+      TEST_DB_PASS: root
+    steps:
+      - uses: actions/checkout@v4
+      - run: composer install --no-dev --no-interaction --working-dir=public/api
+      - run: php tests/sales_test.php

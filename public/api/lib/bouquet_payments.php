@@ -354,6 +354,7 @@ function bouquetFulfillPaidOrder(
         if ((string)$bouquet['payment_status'] === 'paid' && (string)($bouquet['razorpay_order_id'] ?? '') !== $orderId) {
             $pdo->prepare('UPDATE bouquet_creations SET reconciliation_note = ?, updated_at = ? WHERE id = ?')
                 ->execute(['duplicate_order_paid:' . $orderId, $nowTs, $bouquetId]);
+            bouquetFlagPaidOrder($pdo, $orderId, $paymentId, 'already_paid', $nowTs);
             $pdo->commit();
             return ['ok' => false, 'status' => 'bouquet_already_paid'];
         }
@@ -361,6 +362,7 @@ function bouquetFulfillPaidOrder(
         if ($expectedAmountPaise !== null && (int)$order['amount_paise'] !== $expectedAmountPaise) {
             $pdo->prepare('UPDATE bouquet_creations SET reconciliation_note = ?, updated_at = ? WHERE id = ?')
                 ->execute(['amount_mismatch', $nowTs, $bouquetId]);
+            bouquetFlagPaidOrder($pdo, $orderId, $paymentId, 'amount_mismatch', $nowTs);
             $pdo->commit();
             return ['ok' => false, 'status' => 'amount_mismatch'];
         }
@@ -423,6 +425,12 @@ function bouquetFulfillPaidOrder(
     }
 }
 
+/** Money arrived for an order that can't be delivered. Keep the payment on the order, so the admin panel shows it. */
+function bouquetFlagPaidOrder(PDO $pdo, string $orderId, string $paymentId, string $why, int $now): void {
+    $pdo->prepare('UPDATE bouquet_orders SET payment_id = ?, failure_reason = ?, paid_at = COALESCE(paid_at, ?) WHERE order_id = ?')
+        ->execute([$paymentId, 'needs_review:' . $why, $now, $orderId]);
+}
+
 /**
  * Mark an unpaid bouquet order as failed without ever publishing the bouquet.
  */
@@ -480,8 +488,9 @@ function bouquetProcessWebhookRefund(PDO $pdo, string $paymentId, string $refund
         )->execute([$refundId, $nowTs, $order['order_id']]);
 
         $pdo->prepare(
-            "UPDATE bouquet_creations SET payment_status = 'refunded', is_published = 0, reconciliation_note = ?, updated_at = ? WHERE id = ?"
-        )->execute(['refunded:' . $refundId, $nowTs, $order['bouquet_id']]);
+            // Only the order that paid for the bouquet takes it down. A refunded duplicate leaves it up.
+            "UPDATE bouquet_creations SET payment_status = 'refunded', is_published = 0, reconciliation_note = ?, updated_at = ? WHERE id = ? AND (razorpay_payment_id = ? OR razorpay_payment_id IS NULL)"
+        )->execute(['refunded:' . $refundId, $nowTs, $order['bouquet_id'], $paymentId]);
 
         $pdo->commit();
         return ['ok' => true, 'status' => 'refunded', 'order_id' => (string)$order['order_id'], 'bouquet_id' => $order['bouquet_id']];

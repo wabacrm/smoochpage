@@ -303,9 +303,9 @@ $pdo->exec('CREATE TABLE bouquet_orders (order_id TEXT PRIMARY KEY, bouquet_id T
 // 2. Dashboard KPIs
 $dash = admin2GetDashboard($pdo, '30d', $now);
 assertTrue($dash['kpis']['total_users'] === 3, 'dashboard counts 3 users');
-assertTrue($dash['kpis']['gross_revenue_inr'] === 149.0, 'dashboard gross revenue is 149');
+assertTrue($dash['kpis']['gross_revenue_inr'] === 198.0, 'dashboard gross revenue counts refunded money too');
 assertTrue($dash['kpis']['refunded_inr'] === 49.0, 'dashboard refunded revenue is 49');
-assertTrue($dash['kpis']['net_revenue_inr'] === 100.0, 'dashboard net revenue is 100');
+assertTrue($dash['kpis']['net_revenue_inr'] === 149.0, 'a refund is taken off once');
 assertTrue($dash['kpis']['active_subscriptions'] === 1, 'dashboard active subscriptions is 1');
 assertTrue($dash['kpis']['pending_reviews'] === 1, 'dashboard pending reviews is 1');
 
@@ -314,8 +314,8 @@ $bqIns = $pdo->prepare('INSERT INTO bouquet_orders (order_id, bouquet_id, user_i
 $bqIns->execute(['order_bq1', 'bq_1', 'usr_cust1', 5500, 'INR', 'paid', $now - 500, $now - 400]);
 $bqIns->execute(['order_bq2', 'bq_2', 'usr_cust1', 900, 'INR', 'created', $now - 300, null]);
 $dashBq = admin2GetDashboard($pdo, '30d', $now);
-assertTrue($dashBq['kpis']['gross_revenue_inr'] === 204.0, 'paid bouquet order adds 55 to gross revenue');
-assertTrue($dashBq['kpis']['net_revenue_inr'] === 155.0, 'paid bouquet order adds 55 to net revenue');
+assertTrue($dashBq['kpis']['gross_revenue_inr'] === 253.0, 'paid bouquet order adds 55 to gross revenue');
+assertTrue($dashBq['kpis']['net_revenue_inr'] === 204.0, 'paid bouquet order adds 55 to net revenue');
 assertTrue($dashBq['charts']['revenue_by_type_inr']['bouquet'] === 55.0, 'bouquet revenue reported by type');
 assertTrue($dashBq['kpis']['window_gross_revenue_inr'] >= 55.0, 'bouquet revenue in window revenue');
 

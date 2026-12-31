@@ -386,12 +386,11 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
           razorpay_payment_id: string;
           razorpay_signature: string;
         }) => {
-          try {
+          const confirmPayment = async () => {
             const vCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
             const vTimer = vCtrl ? window.setTimeout(() => vCtrl.abort(), 35000) : null;
-            let vRes: Response;
             try {
-              vRes = await fetch('/api/guest-template-checkout.php?action=verify_payment', {
+              return await fetch('/api/guest-template-checkout.php?action=verify_payment', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -405,6 +404,16 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             } finally {
               if (vTimer !== null) window.clearTimeout(vTimer);
             }
+          };
+          try {
+            // Asking again with the same receipt never charges twice.
+            let vRes: Response | null = null;
+            for (const delay of [0, 1400, 3200]) {
+              if (delay) await new Promise((resolve) => window.setTimeout(resolve, delay));
+              vRes = await confirmPayment().catch(() => null);
+              if (vRes && vRes.status < 500) break;
+            }
+            if (!vRes) throw new Error('offline');
             const vData = (await vRes.json().catch(() => null)) as {
               verified?: boolean;
               order_id?: string;
@@ -428,7 +437,7 @@ export const MidnightBdayBuilder: React.FC<TemplateBuilderProps> = ({
             });
             clearDraft();
           } catch {
-            setCheckoutError('Network error while confirming payment. Please contact support with your Order ID.');
+            setCheckoutError(`Your connection dropped while we confirmed your payment. Please don’t pay again. If it went through, we’ll email your gift link to ${email}. Order ${response.razorpay_order_id}`);
           } finally {
             setCheckoutBusy(false);
           }

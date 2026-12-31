@@ -119,6 +119,9 @@ export interface TemplateRow {
   approved_reviews_count?: number;
   paid_orders_count?: number;
   revenue_inr?: number;
+  /** Sold outside the templates table, so there is nothing to edit here. */
+  read_only?: boolean;
+  price_varies?: boolean;
 }
 
 export interface TemplatePurchaseRow {
