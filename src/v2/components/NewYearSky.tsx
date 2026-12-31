@@ -91,7 +91,7 @@ export function NewYearSky() {
 }
 
 export function NewYearCreateLink() {
-  return <Link className="ny-create" to="/create/new-year-2027-3d">
+  return <Link className="ny-create" to="/special/create/new-year">
     <Sparkles size={15} aria-hidden="true" />
     Create New Year Surprise
   </Link>
