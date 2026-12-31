@@ -1,3 +1,5 @@
+import { isNewYear } from '../components/newYearSchedule'
+import { NewYearSky, NewYearCreateLink } from '../components/NewYearSky'
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -261,6 +263,7 @@ export const HomePage: React.FC = () => {
     );
   };
 
+  const celebrating = isNewYear()
   const remainingChips = FAQ_CHATS.filter((f) => !askedIds.includes(f.id));
   void remainingChips;
 
@@ -276,12 +279,13 @@ export const HomePage: React.FC = () => {
           1. HERO — Exact Cutiepage-Style Centered Hero + 3D Sakura Valley
           ============================================================ */}
       <section className="relative overflow-hidden px-4 sm:px-8 pt-6 sm:pt-9 pb-12 sm:pb-16 flex items-start justify-center">
-        <SakuraValleyHeroCanvas />
+        {!celebrating && <SakuraValleyHeroCanvas />}
 
         <div className="relative z-10 w-full max-w-[920px] mx-auto text-center flex flex-col items-center">
+          {celebrating ? <NewYearSky /> : <NewYearCreateLink />}
           {/* Live pulsing green dot counter (exact Cutiepage vibe) */}
           <div
-            className="cp-hero-rise inline-flex items-center gap-2 rounded-full bg-white/80 backdrop-blur-md border border-white/80 px-3.5 py-1.5 shadow-[0_6px_20px_-8px_rgba(46,20,32,0.16)] mb-6"
+            className="ny-makers cp-hero-rise inline-flex items-center gap-2 rounded-full bg-white/80 backdrop-blur-md border border-white/80 px-3.5 py-1.5 shadow-[0_6px_20px_-8px_rgba(46,20,32,0.16)] mb-6"
             style={{ '--i': 0 } as React.CSSProperties}
           >
             <span className="relative flex h-2 w-2">
@@ -311,7 +315,7 @@ export const HomePage: React.FC = () => {
 
           {/* Clean Midnight Countdown Strip (Cutiepage style) */}
           <div
-            className="cp-hero-rise mt-6 flex flex-wrap items-center justify-center gap-4 text-[13px] text-[#6B4D59]"
+            className="ny-regular-clock cp-hero-rise mt-6 flex flex-wrap items-center justify-center gap-4 text-[13px] text-[#6B4D59]"
             style={{ '--i': 2 } as React.CSSProperties}
           >
             <span className="font-medium text-[#3B1D2A]/75">Midnight begins in</span>

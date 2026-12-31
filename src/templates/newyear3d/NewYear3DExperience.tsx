@@ -16,6 +16,7 @@ interface Props {
   manifest: TemplateManifest;
   data: Partial<NewYear3DData>;
   mode: 'preview' | 'published';
+  paused?: boolean;
   cardId?: string;
   onShare?: () => void;
 }
@@ -35,29 +36,23 @@ const MidnightSky: React.FC<{ top: string; horizon: string; glow: string }> = ({
   horizon,
   glow,
 }) => {
-  const uniforms = useMemo(
-    () => ({
-      uTop: { value: new THREE.Color(top) },
-      uHorizon: { value: new THREE.Color(horizon) },
-      uGlow: { value: new THREE.Color(glow) },
-      uTime: { value: 0 },
-    }),
-    []
-  );
-  useEffect(() => {
-    uniforms.uTop.value.set(top);
-    uniforms.uHorizon.value.set(horizon);
-    uniforms.uGlow.value.set(glow);
-  }, [top, horizon, glow, uniforms]);
+  const sky = useRef<THREE.ShaderMaterial>(null);
+  const uniforms = useMemo(() => ({
+    uTop: { value: new THREE.Color(top) },
+    uHorizon: { value: new THREE.Color(horizon) },
+    uGlow: { value: new THREE.Color(glow) },
+    uTime: { value: 0 },
+  }), [top, horizon, glow]);
 
   useFrame(({ clock }) => {
-    uniforms.uTime.value = clock.getElapsedTime();
+    if (sky.current) sky.current.uniforms.uTime.value = clock.elapsedTime;
   });
 
   return (
     <mesh scale={[-1, 1, 1]}>
       <sphereGeometry args={[62, 32, 20]} />
       <shaderMaterial
+        ref={sky}
         side={THREE.BackSide}
         depthWrite={false}
         uniforms={uniforms}
@@ -89,15 +84,21 @@ const MidnightSky: React.FC<{ top: string; horizon: string; glow: string }> = ({
   );
 };
 
+// Deterministic scatter keeps the skyline stable when the preview remounts.
+function scatter(index: number) {
+  const n = Math.sin(index * 127.1 + 311.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
 /* ---------- Twinkling Stars ---------- */
 const StarDome: React.FC = () => {
   const geo = useMemo(() => {
     const n = 480;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const r = 38 + Math.random() * 18;
-      const th = Math.random() * Math.PI * 2;
-      const ph = Math.acos(0.12 + Math.random() * 0.88);
+      const r = 38 + scatter(i * 3 + 0) * 18;
+      const th = scatter(i * 3 + 1) * Math.PI * 2;
+      const ph = Math.acos(0.12 + scatter(i * 3 + 2) * 0.88);
       pos[i * 3] = r * Math.sin(ph) * Math.cos(th);
       pos[i * 3 + 1] = r * Math.cos(ph);
       pos[i * 3 + 2] = r * Math.sin(ph) * Math.sin(th);
@@ -258,9 +259,9 @@ const ChampagneTower: React.FC<{ gold: string; fizzBoost: number }> = ({ gold, f
     const n = 90;
     const pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      pos[i * 3] = (Math.random() - 0.5) * 0.9;
-      pos[i * 3 + 1] = Math.random() * 1.6;
-      pos[i * 3 + 2] = (Math.random() - 0.5) * 0.9;
+      pos[i * 3] = (scatter(i * 3 + 3) - 0.5) * 0.9;
+      pos[i * 3 + 1] = scatter(i * 3 + 4) * 1.6;
+      pos[i * 3 + 2] = (scatter(i * 3 + 5) - 0.5) * 0.9;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -388,6 +389,7 @@ const RooftopFireworks: React.FC<{ burstKey: number; gold: string; accent: strin
   glow,
 }) => {
   const startTime = useRef(-10);
+  const fireworks = useRef<THREE.Group>(null);
   const bursts = useMemo(
     () => [
       { origin: new THREE.Vector3(-5.2, 7.6, -7.8), color: gold, count: 56 },
@@ -427,19 +429,20 @@ const RooftopFireworks: React.FC<{ burstKey: number; gold: string; accent: strin
     if (burstKey === 0) return;
     if (startTime.current === -1) startTime.current = clock.getElapsedTime();
     const age = clock.getElapsedTime() - startTime.current;
-    data.forEach((b, bi) => {
+    const group = fireworks.current;
+    if (!group || (!group.visible && age > 4.5)) return;
+    group.visible = age <= 4.5;
+    group.children.forEach((child, bi) => {
       const local = age - bi * 0.22;
-      const attr = b.geo.attributes.position as THREE.BufferAttribute;
-      const arr = attr.array as Float32Array;
+      child.visible = local > 0 && local <= 3.6;
+      if (!child.visible) return;
+      const b = data[bi];
+      const attr = (child as THREE.Points).geometry.attributes.position as THREE.BufferAttribute;
+      const drag = (1 - Math.exp(-local * 1.35)) * 1.85;
+      const y = b.origin.y - 0.52 * local * local;
       for (let i = 0; i < b.dirs.length; i++) {
-        if (local <= 0 || local > 3.6) {
-          arr[i * 3 + 1] = -99;
-        } else {
-          const drag = 1 - Math.exp(-local * 1.35);
-          arr[i * 3] = b.origin.x + b.dirs[i].x * drag * 1.85;
-          arr[i * 3 + 1] = b.origin.y + b.dirs[i].y * drag * 1.85 - 0.52 * local * local;
-          arr[i * 3 + 2] = b.origin.z + b.dirs[i].z * drag * 1.85;
-        }
+        const dir = b.dirs[i];
+        attr.setXYZ(i, b.origin.x + dir.x * drag, y + dir.y * drag, b.origin.z + dir.z * drag);
       }
       attr.needsUpdate = true;
     });
@@ -447,7 +450,7 @@ const RooftopFireworks: React.FC<{ burstKey: number; gold: string; accent: strin
 
   if (burstKey === 0) return null;
   return (
-    <group>
+    <group ref={fireworks}>
       {data.map((b, i) => (
         <points key={i} geometry={b.geo} frustumCulled={false}>
           <pointsMaterial
@@ -593,7 +596,7 @@ function getCountdown(targetYear: number) {
 
 const THEME_ORDER: NewYear3DTheme[] = ['midnight', 'champagne', 'aurora'];
 
-export const NewYear3DExperience: React.FC<Props> = ({ data, mode, onShare }) => {
+export const NewYear3DExperience: React.FC<Props> = ({ data, mode, onShare, paused = false }) => {
   const merged: NewYear3DData = {
     ...NEWYEAR3D_DEFAULT_DATA,
     ...data,
@@ -603,13 +606,9 @@ export const NewYear3DExperience: React.FC<Props> = ({ data, mode, onShare }) =>
         : NEWYEAR3D_DEFAULT_DATA.memories,
   };
 
-  const [themeKey, setThemeKey] = useState<NewYear3DTheme>(
-    NEWYEAR3D_THEME_TOKENS[merged.theme] ? merged.theme : 'midnight'
-  );
-  useEffect(() => {
-    if (NEWYEAR3D_THEME_TOKENS[merged.theme]) setThemeKey(merged.theme);
-  }, [merged.theme]);
-
+  const [themeChoice, setThemeChoice] = useState<{base: NewYear3DTheme; choice: NewYear3DTheme} | null>(null);
+  const base = NEWYEAR3D_THEME_TOKENS[merged.theme] ? merged.theme : 'midnight';
+  const themeKey = themeChoice?.base === base ? themeChoice.choice : base;
   const tokens = NEWYEAR3D_THEME_TOKENS[themeKey];
   const [opened, setOpened] = useState(false);
   const [preset, setPreset] = useState<CamPreset>('terrace');
@@ -658,7 +657,8 @@ export const NewYear3DExperience: React.FC<Props> = ({ data, mode, onShare }) =>
     >
       <div className="ny3d-stage">
         <Canvas
-          dpr={[1, 1.5]}
+          frameloop={paused ? 'never' : 'always'}
+          dpr={[1, mode === 'preview' ? 1.15 : 1.5]}
           gl={{ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' }}
           camera={{ position: CAM_PRESETS.terrace.pos, fov: 46, near: 0.1, far: 140 }}
         >
@@ -694,7 +694,7 @@ export const NewYear3DExperience: React.FC<Props> = ({ data, mode, onShare }) =>
               type="button"
               className="ny3d-icon-btn"
               onClick={() => {
-                setThemeKey(THEME_ORDER[(THEME_ORDER.indexOf(themeKey) + 1) % THEME_ORDER.length]);
+                setThemeChoice({ base, choice: THEME_ORDER[(THEME_ORDER.indexOf(themeKey) + 1) % THEME_ORDER.length] });
                 sound.playTap();
               }}
               title="Switch theme"

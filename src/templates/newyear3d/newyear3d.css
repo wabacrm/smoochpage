@@ -362,3 +362,53 @@
   object-fit: cover;
   margin-bottom: 10px;
 }
+
+/* Builder layout stays independent of the simulated device viewport. */
+.ny3d-builder {box-sizing:border-box;width:100%;overflow-wrap:anywhere}
+.ny3d-builder-head > button {min-height:44px}
+.ny3d-workspace {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);
+  align-items:start;
+  gap:18px;
+}
+.ny3d-fields:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:14px;
+  background:white;
+  border:1px solid #e2e8f0;
+  border-radius:18px;
+  padding:clamp(14px,4vw,18px);
+}
+.ny3d-fields :is(input,textarea,select) {min-width:0;max-width:100%;min-height:44px}
+.ny3d-fields textarea {resize:vertical;line-height:1.45}
+.ny3d-switch {
+  position:sticky;top:0;z-index:5;
+  display:flex;gap:4px;padding:4px;margin-bottom:12px;
+  background:#f6e8ec;border-radius:16px;
+}
+.ny3d-switch button {
+  flex:1;border:none;min-height:44px;border-radius:13px;cursor:pointer;
+  color:#71434f;font:700 14px 'DM Sans',system-ui;background:transparent;
+}
+.ny3d-switch button[aria-pressed=true] {
+  color:#a11540;background:white;box-shadow:0 2px 6px #56213420;
+}
+@media (max-width:900px) {
+  .ny3d-workspace {grid-template-columns:minmax(0,1fr)}
+  .ny3d-builder .sp-devices button {min-height:44px}
+}
+@media (max-width:560px) {
+  .ny3d-builder-head > button {width:100%}
+}
+.ny3d-pay {box-sizing:border-box;width:min(390px,94vw);margin:auto;border:none;border-radius:22px;background:#fffbfa;color:#391727;padding:22px}
+.ny3d-pay::backdrop {background:#1c0d25a8}
+.ny3d-pay form {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;font:600 14px/1.45 system-ui}
+.ny3d-pay h2 {font-size:21px;font-weight:750}
+.ny3d-pay p {font-weight:400;color:#684657}
+.ny3d-pay [role=alert] {color:#a40938;overflow-wrap:anywhere}
+.ny3d-pay input {display:block;box-sizing:border-box;width:100%;padding:10px;font-size:16px;border:1px solid #decad4;background:white;border-radius:10px;margin-top:4px}
+.ny3d-pay button {cursor:pointer;min-height:44px;border-radius:22px}
+.ny3d-pay button[type=submit] {background:#b90b48;color:white}
+.ny3d-pay button:disabled {opacity:.65;cursor:wait}

@@ -9,6 +9,8 @@ require_once __DIR__ . '/lib/meta_capi.php';
 require_once __DIR__ . '/lib/referrals.php';
 require_once __DIR__ . '/lib/guest_users.php';
 
+require_once __DIR__.'/lib/newyear_guest.php';
+
 function ensureGuestGiftClaimsTable(PDO $pdo): void {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     if ($driver === 'sqlite') {
@@ -85,6 +87,9 @@ if ($action === 'create_order') {
     }
 
     $cleanPhone = preg_replace('/\D+/', '', (string)($body['phone'] ?? '')) ?: '';
+    if (isset($body['newyear_card']) && !preg_match('/^[6-9][0-9]{9}$/D', $cleanPhone)) {
+        jsonError(400, 'Enter a 10-digit Indian mobile number.', 'invalid_phone');
+    }
     if (strlen($cleanPhone) > 10) {
         $cleanPhone = substr($cleanPhone, -10);
     }
@@ -123,6 +128,14 @@ if ($action === 'create_order') {
     $claimId = 'clm_' . substr(bin2hex(random_bytes(10)), 0, 20);
     $resolvedSlug = (string)($pricing['template_slug'] ?? $templateSlug);
     $resolvedKey = (string)($pricing['template_key'] ?? 'midnightbday');
+
+    if (isset($body['newyear_card'])) {
+        if ($resolvedSlug !== 'new-year-2027-3d' || $resolvedKey !== 'newyear3d' || !is_array($body['newyear_card'])) {
+            jsonError(400, 'Invalid New Year order.', 'invalid_template');
+        }
+        $payloadJson = newYearGuestDraft($body['newyear_card']);
+        $claimId = 'nyc_' . bin2hex(random_bytes(10));
+    }
 
     $ch = curl_init('https://api.razorpay.com/v1/orders');
     curl_setopt_array($ch, [
@@ -262,12 +275,25 @@ if ($action === 'verify_payment') {
     }
 
     try {
-        $result = fulfillPaidOrder($pdo, $orderId, $paymentId, $signature, null, 'INR', (string)$claim['guest_user_id']);
+        $amount = str_starts_with($claimId, 'nyc_')
+            ? newYearCaptureAmount($pdo, $cfg, $orderId, $paymentId) : null;
+        $result = fulfillPaidOrder($pdo, $orderId, $paymentId, $signature, $amount, 'INR', (string)$claim['guest_user_id']);
     } catch (PaymentException $e) {
         jsonError($e->httpStatus, $e->getMessage(), $e->errorCode);
     } catch (Throwable $e) {
         logApiError('guest_verify_tx_failed', $e, ['order_id' => $orderId]);
         jsonError(500, 'Failed to finalize payment', 'payment_finalize_failed');
+    }
+
+    if (str_starts_with($claimId, 'nyc_')) {
+        try {
+            $cardId = publishNewYearGuest($pdo, $orderId, $paymentId);
+        } catch (Throwable $e) {
+            logApiError('newyear_publish_failed', $e, ['order_id'=>$orderId]);
+            $cardId = null;
+        }
+        if (!$cardId) jsonError(503, 'Payment received. Retry verification without paying again.', 'publish_pending');
+        jsonSuccess(['verified'=>true,'card_id'=>$cardId,'email'=>$claim['email'],'order_id'=>$orderId]);
     }
 
     // Mint a 30-day CSPRNG claim token so the buyer can click from email, create/sign in with the exact email, and claim ownership.
