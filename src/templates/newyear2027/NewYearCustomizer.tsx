@@ -8,9 +8,10 @@ interface Props {
   data: NewYear2027Data;
   onChange: (next: NewYear2027Data) => void;
   onResetAll: () => void;
+  onCreateBuy?: () => void;
 }
 
-export const NewYearCustomizer: React.FC<Props> = ({ open, onClose, data, onChange, onResetAll }) => {
+export const NewYearCustomizer: React.FC<Props> = ({ open, onClose, data, onChange, onResetAll, onCreateBuy }) => {
   if (!open) return null;
 
   const uploadPhoto = (idx: number, file: File) => {
@@ -158,24 +159,35 @@ export const NewYearCustomizer: React.FC<Props> = ({ open, onClose, data, onChan
           </div>
         </div>
 
-        <div className="shrink-0 p-4 border-t border-[#F5D6E3] flex items-center justify-between gap-2 bg-white">
-          <button
-            type="button"
-            onClick={() => {
-              onChange(DEFAULT_NEWYEAR_DATA);
-              onResetAll();
-            }}
-            className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#644553] hover:text-[#D40B52] cursor-pointer"
-          >
-            <RotateCcw className="h-3.5 w-3.5" /> Reset demo
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-full bg-[#D40B52] text-white px-5 py-2 text-[13.5px] font-semibold cursor-pointer"
-          >
-            Done
-          </button>
+        <div className="shrink-0 p-4 border-t border-[#F5D6E3] bg-white space-y-2.5">
+          {onCreateBuy && (
+            <button
+              type="button"
+              onClick={onCreateBuy}
+              className="w-full rounded-full bg-gradient-to-r from-[#D40B52] to-[#FF4FA3] text-white py-3 font-bold text-[14.5px] shadow-[0_8px_20px_-6px_rgba(212,11,82,0.5)] cursor-pointer"
+            >
+              Make Yours &amp; Get Link · ₹99 →
+            </button>
+          )}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                onChange(DEFAULT_NEWYEAR_DATA);
+                onResetAll();
+              }}
+              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#644553] hover:text-[#D40B52] cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Reset demo
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-full bg-[#261233] text-white px-5 py-2 text-[13.5px] font-semibold cursor-pointer"
+            >
+              Preview Changes
+            </button>
+          </div>
         </div>
       </div>
     </div>
