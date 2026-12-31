@@ -42,7 +42,7 @@
 .kbuild .fields .sent button:not(.spring){margin:0;padding:10px 14px}
 
 /* Until a gift is paid for, every preview of it carries this stamp. */
-.kbuild.unpaid :is(.roof-preview>.sg-stage,.khat)::after{content:'';position:absolute;inset:0;z-index:60;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='170'%3E%3Cg font-family='Trebuchet MS,sans-serif' font-weight='bold' font-size='25' letter-spacing='3' fill='%23fff' fill-opacity='.42' stroke='%23401530' stroke-opacity='.34' stroke-width='.8'%3E%3Ctext transform='translate(8 78) rotate(-24)'%3ENOT PAID%3C/text%3E%3Ctext transform='translate(133 163) rotate(-24)'%3ENOT PAID%3C/text%3E%3C/g%3E%3C/svg%3E") center/250px 170px}
+.ny-build.unpaid .ny::after,.kbuild.unpaid :is(.roof-preview>.sg-stage,.khat)::after{content:'';position:absolute;inset:0;z-index:60;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='250' height='170'%3E%3Cg font-family='Trebuchet MS,sans-serif' font-weight='bold' font-size='25' letter-spacing='3' fill='%23fff' fill-opacity='.42' stroke='%23401530' stroke-opacity='.34' stroke-width='.8'%3E%3Ctext transform='translate(8 78) rotate(-24)'%3ENOT PAID%3C/text%3E%3Ctext transform='translate(133 163) rotate(-24)'%3ENOT PAID%3C/text%3E%3C/g%3E%3C/svg%3E") center/250px 170px}
 .kbuild .pay p{margin:14px 0}.kbuild .pay .sure{font-weight:500;background:#ffeef3;border-radius:14px;padding:13px}
 .kbuild .pay label small.under{float:none;display:block;margin-top:5px}.kbuild .pay .spring{margin:4px 0 6px}.kbuild .pay p[role=status]{color:#9c2f52;font-weight:700;min-height:22px;margin:8px 0}
 .kbuild .price{background:#ffd9e4;border-radius:12px;padding:2px 9px;color:#9c2f52}

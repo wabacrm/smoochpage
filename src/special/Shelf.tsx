@@ -5,6 +5,7 @@ import './all.css'
 
 // New Year 2027 3D is a catalogue template: its own pages take the payment. tests/worlds.mjs keeps this price equal to the catalogue's.
 const newYear=[
+  ['new-year-story','New Year 2027','A whole night to play through: smash the 2026, count down, light a lantern.','/special/new-year','/special/create/new-year',prices['new-year-story']],
   ['new-year','New Year 2027 3D Party','A midnight rooftop with fireworks, wish lanterns and your letter.','/demo/new-year-2027-3d','/create/new-year-2027-3d',99],
   ['khat','Thank You Khat','A folded letter, six secrets and a little lemon ink.','/special/thank-you','/special/create/thank-you',prices['thank-you-khat']]
 ] as const

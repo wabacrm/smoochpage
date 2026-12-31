@@ -21,7 +21,7 @@ function getSmartReply(input: string): string {
     return 'Our Birthday gift includes a live 3D cake, bow, balloons, letter & fireworks! Tap "Start Birthday Gift" below to preview it free.';
   }
   if (q.includes('new year') || q.includes('2027')) {
-    return 'Our New Year 2027 gift has 23 interactive scenes—disco smash, Wrapped, 12-month path, sparkler Polaroid & fireworks! Try /newyear now.';
+    return 'Our New Year 2027 gift has 25 playful stops—disco smash, Wrapped, 12-month path, sparkler Polaroid & fireworks! Try /newyear now.';
   }
   if (q.includes('live') || q.includes('expire') || q.includes('days')) {
     return 'Your private link stays live for 90 days and opens in any phone browser with no app or sign-up needed.';

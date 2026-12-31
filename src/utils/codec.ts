@@ -13,6 +13,7 @@ const VALID_TEMPLATES: TemplateKey[] = [
   'sorry',
   'miss',
   'thanks',
+  'nystory',
   'bday',
   'love',
   'cheer',

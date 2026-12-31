@@ -62,7 +62,7 @@ function seoLoadManifest(string $rootDir): array {
         'staticPages' => [],
         'templates' => [],
         'privatePrefixes' => [
-            '/special',
+            '/special', '/newyear', '/new-year-2027',
             '/account', '/analytics', '/create', '/auth', '/start',
             '/notifications', '/admin', '/partner', '/r', '/old', '/bouquet/create',
             '/bouquet/preview', '/bouquet/checkout', '/b',

@@ -2,6 +2,7 @@ export type TemplateKey =
   | 'sorry'
   | 'miss'
   | 'thanks'
+  | 'nystory'
   | 'bday'
   | 'love'
   | 'cheer'
@@ -87,6 +88,7 @@ export interface PartnerReply {
 export interface CardPayload {
   sorry?: import('../special/gifts').Gift;
   bday?: import('../special/gifts').Gift;
+  nystory?: import('../special/newyear/model').Story;
   thanks?: import('../special/khat/model').KhatData;
   /** Template key */
   k: TemplateKey;
