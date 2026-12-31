@@ -40,6 +40,10 @@ function loadSiteSettings(PDO $pdo, array $defaults): array {
                     $merged[$k] = $defaults[$k];
                 }
             }
+            // An id pasted without its "G-" would switch Google Analytics off.
+            if (preg_match('/^[A-Z0-9]{8,12}$/D', (string)$merged['ga4_id']) === 1) {
+                $merged['ga4_id'] = 'G-' . $merged['ga4_id'];
+            }
             return $merged;
         }
     }

@@ -1,68 +1,68 @@
-.ny-sky ~ .ny-makers,.ny-sky ~ .ny-regular-clock {display:none}
-.ny-sky {
+.nyh-sky ~ .nyh-makers,.nyh-sky ~ .nyh-regular-clock {display:none}
+.nyh-sky {
   position:relative;width:100%;color:#fff5dc;
   display:flex;flex-direction:column;align-items:center;
   isolation:isolate;padding:0 0 26px;
 }
-.ny-night {
+.nyh-night {
   position:absolute;inset:-50px auto -36px 50%;width:100vw;transform:translateX(-50%);
   overflow:hidden;pointer-events:none;z-index:-1;
   background:radial-gradient(ellipse at 50% 115%,#ff987b,#944483 36%,#321950 68%,#100c2c);
 }
-.ny-night::after {content:'';position:absolute;inset:auto 0 0;height:105px;background:linear-gradient(transparent,#fff7f7 97%)}
-.ny-street {
+.nyh-night::after {content:'';position:absolute;inset:auto 0 0;height:105px;background:linear-gradient(transparent,#fff7f7 97%)}
+.nyh-street {
   position:absolute;inset:auto 0 -15px;height:clamp(175px,21vw,290px);
   background:url('/assets/new-year/street.webp') center bottom / auto 100% repeat-x;
   mask-image:linear-gradient(90deg,black 12%,#0003 45%,#0003 55%,black 88%);
 }
-.ny-night canvas {position:absolute;inset:0;width:100%;height:100%}
-.ny-night img {position:absolute;width:40px;bottom:-60px;animation:ny-rise 13s linear infinite;filter:drop-shadow(0 0 12px #ff9e45)}
-.ny-night img:nth-of-type(even){width:23px}
-@keyframes ny-rise {0%{transform:translateY(0);opacity:0}30%{opacity:1}100%{transform:translate(24px,-425px) rotate(10deg)}}
-.ny-sky button {cursor:pointer;background:none;border:none;padding:0}
-.ny-sky .ny-audio {
+.nyh-night canvas {position:absolute;inset:0;width:100%;height:100%}
+.nyh-night img {position:absolute;width:40px;bottom:-60px;animation:nyh-rise 13s linear infinite;filter:drop-shadow(0 0 12px #ff9e45)}
+.nyh-night img:nth-of-type(even){width:23px}
+@keyframes nyh-rise {0%{transform:translateY(0);opacity:0}30%{opacity:1}100%{transform:translate(24px,-425px) rotate(10deg)}}
+.nyh-sky button {cursor:pointer;background:none;border:none;padding:0}
+.nyh-sky .nyh-audio {
   position:absolute;right:0;top:0;display:grid;place-items:center;
   width:44px;height:44px;border-radius:50%;color:white;background:#2615328c;border:1px solid #ffdfb566;
 }
-.ny-title {font:italic bold clamp(22px,3vw,34px)/1.2 Georgia,serif;text-decoration:none;color:#fff6dc;text-shadow:0 2px 6px #341025}
-.ny-title em {color:#ffd078}
-.ny-clock {display:flex;gap:14px;margin-top:12px}
-.ny-clock span {position:relative;font:600 10px/22px system-ui;text-transform:uppercase;letter-spacing:2px}
-.ny-clock span+span:before {content:':';position:absolute;left:-10px;top:9px;font-size:18px;color:#ffc875}
-.ny-clock b {
+.nyh-title {font:italic bold clamp(22px,3vw,34px)/1.2 Georgia,serif;text-decoration:none;color:#fff6dc;text-shadow:0 2px 6px #341025}
+.nyh-title em {color:#ffd078}
+.nyh-clock {display:flex;gap:14px;margin-top:12px}
+.nyh-clock span {position:relative;font:600 10px/22px system-ui;text-transform:uppercase;letter-spacing:2px}
+.nyh-clock span+span:before {content:':';position:absolute;left:-10px;top:9px;font-size:18px;color:#ffc875}
+.nyh-clock b {
   display:block;min-width:49px;padding:0 5px;border-radius:9px;
   font:700 30px/43px ui-rounded,system-ui;font-variant-numeric:tabular-nums;letter-spacing:0;
   background:linear-gradient(#fff5d6 48%,#bc865d 49%,#ffdfaa 52%,#ffeabe);
   color:#371a3c;box-shadow:0 3px #bd7751,0 5px 12px #150e2888;
-  animation:ny-flip .32s ease-out;
+  animation:nyh-flip .32s ease-out;
 }
-@keyframes ny-flip {from{transform:perspective(150px) rotateX(-54deg)}}
-.ny-owl {position:relative;width:258px;height:147px;touch-action:manipulation}
-.ny-bird {position:absolute;height:132px;left:15px;bottom:0;filter:drop-shadow(0 6px 5px #3e122655);transform-origin:50% 95%;animation:ny-hop .42s ease-out,ny-sway 3s .45s ease-in-out infinite}
-.ny-owl span {
+@keyframes nyh-flip {from{transform:perspective(150px) rotateX(-54deg)}}
+.nyh-owl {position:relative;width:258px;height:147px;touch-action:manipulation}
+.nyh-bird {position:absolute;height:132px;left:15px;bottom:0;filter:drop-shadow(0 6px 5px #3e122655);transform-origin:50% 95%;animation:nyh-hop .42s ease-out,nyh-sway 3s .45s ease-in-out infinite}
+.nyh-owl span {
   position:absolute;left:108px;top:12px;width:max-content;max-width:155px;padding:9px 13px;border-radius:16px 16px 16px 3px;
   background:#fff8e7;color:#4a1b38;font:750 14px/1.2 system-ui;transform:rotate(4deg);box-shadow:0 3px #eab486;
 }
-.ny-cracker {position:absolute;height:77px;bottom:4px;left:147px;transform:rotate(13deg);animation:ny-sway 1.5s infinite}
-.ny-owl i {position:absolute;bottom:54px;left:157px;font:34px Georgia;color:#fffcd1;text-shadow:0 0 5px #ffc20a,0 0 14px #ff6200;animation:ny-fuse .4s infinite alternate}
-.ny-owl[aria-disabled=true] :is(i,.ny-cracker){opacity:0}
-.ny-owl:active {transform:scale(.96)}
-@keyframes ny-hop {50%{transform:translateY(-15px) rotate(-9deg)}}
-@keyframes ny-sway {50%{transform:rotate(-5deg) translateY(-4px)}}
-@keyframes ny-fuse {to{transform:scale(.65) rotate(65deg)}}
-.ny-show {position:fixed;pointer-events:none;inset:0;width:100%;height:100%;z-index:9999}
-@media(max-width:700px){.ny-street{background-image:url('/assets/new-year/street-small.webp')}}
-@media(max-width:550px){.ny-night img{width:22px}.ny-night img:nth-of-type(even){display:none}.ny-title{margin-top:7px}.ny-sky .ny-audio{right:-6px;top:40px}}
-@media(prefers-reduced-motion:reduce){.ny-sky *{animation:none!important}}
-.v2-shell .ny-create {
+.nyh-cracker {position:absolute;height:77px;bottom:4px;left:147px;transform:rotate(13deg);animation:nyh-sway 1.5s infinite}
+.nyh-owl i {position:absolute;bottom:54px;left:157px;font:34px Georgia;color:#fffcd1;text-shadow:0 0 5px #ffc20a,0 0 14px #ff6200;animation:nyh-fuse .4s infinite alternate}
+.nyh-owl[aria-disabled=true] :is(i,.nyh-cracker){opacity:0}
+.nyh-owl:active {transform:scale(.96)}
+@keyframes nyh-hop {50%{transform:translateY(-15px) rotate(-9deg)}}
+@keyframes nyh-sway {50%{transform:rotate(-5deg) translateY(-4px)}}
+@keyframes nyh-fuse {to{transform:scale(.65) rotate(65deg)}}
+.nyh-show {position:fixed;pointer-events:none;inset:0;width:100%;height:100%;z-index:9999}
+@media(max-width:700px){.nyh-street{background-image:url('/assets/new-year/street-small.webp')}}
+@media(max-width:550px){.nyh-night img{width:22px}.nyh-night img:nth-of-type(even){display:none}.nyh-title{margin-top:7px}.nyh-sky .nyh-audio{right:-6px;top:40px}}
+@media(prefers-reduced-motion:reduce){.nyh-sky *{animation:none!important}}
+.v2-shell .nyh-create {
   display:inline-flex;align-items:center;gap:7px;min-height:44px;
   margin-top:8px;padding:0 17px;border-radius:24px;
   background:#b90b48;color:white;border:1px solid #ffbdd0;
   box-shadow:0 3px #790e39,0 6px 15px #48112c40;
   font:700 13px/1.2 system-ui;text-decoration:none;
-  animation:ny-reveal .38s cubic-bezier(.2,.9,.3,1.4);
+  animation:nyh-reveal .38s cubic-bezier(.2,.9,.3,1.4);
 }
-.ny-create svg {color:#ffe599}
-.v2-shell .ny-create:hover {background:#a0083d}
-.v2-shell .ny-create:active {transform:translateY(2px);box-shadow:0 1px #790e39}
-@keyframes ny-reveal {from {opacity:0;transform:translateY(8px) scale(.9)}}
+.nyh-create svg {color:#ffe599}
+.v2-shell .nyh-create:hover {background:#a0083d}
+.v2-shell .nyh-create:active {transform:translateY(2px);box-shadow:0 1px #790e39}
+@keyframes nyh-reveal {from {opacity:0;transform:translateY(8px) scale(.9)}}
