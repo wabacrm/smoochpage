@@ -60,7 +60,7 @@
   .hsg-art{display:grid;grid-template-columns:repeat(6,1fr);gap:18px;overflow:visible;margin:0;padding:0 0 10px}
   .hsg-spin.heart{--s:132px;right:46px;top:-48px}
   .hsg-spin.star{--s:70px;right:196px;top:10px}
-  .hsg-toys .balloon{width:78px;right:62px;top:132px}
+  .hsg-toys .balloon{width:74px;right:34px;top:150px}
   .hsg-toys .gift{width:112px;left:-34px;bottom:-62px}
   .hsg-toys .ball{width:80px;right:-24px;top:196px;bottom:auto}
 }
