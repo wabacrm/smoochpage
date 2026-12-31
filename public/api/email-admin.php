@@ -85,7 +85,7 @@ if ($action === 'queue') {
     }
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(recipient_email LIKE ? ESCAPE '\\' OR template_key LIKE ? ESCAPE '\\' OR event_name LIKE ? ESCAPE '\\' OR subject LIKE ? ESCAPE '\\')";
+        $where[] = "(recipient_email LIKE ? ESCAPE '!' OR template_key LIKE ? ESCAPE '!' OR event_name LIKE ? ESCAPE '!' OR subject LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';

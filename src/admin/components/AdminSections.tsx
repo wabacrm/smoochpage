@@ -64,6 +64,15 @@ export const PaginationBar: React.FC<{
   </div>
 );
 
+const ORDER_TYPES: Record<string, string> = {
+  template: 'Templates',
+  special_gift: 'Special Gifts',
+  bouquet: '3D Bouquets',
+  dil_se_book: 'Dil Se Book',
+  subscription: 'Subscriptions',
+  legacy_plan: 'Legacy Plans',
+};
+
 export const OverviewSection: React.FC<{
   data: DashboardResponse | null;
   loading: boolean;
@@ -190,10 +199,9 @@ export const OverviewSection: React.FC<{
             emptyText="No orders in selected date range."
           />
           <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #f1f5f9', fontSize: 12, color: '#475569', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <span>Templates: <strong>{formatInr(charts.revenue_by_type_inr.template)}</strong></span>
-            <span>Subscriptions: <strong>{formatInr(charts.revenue_by_type_inr.subscription)}</strong></span>
-            <span>Legacy Plans: <strong>{formatInr(charts.revenue_by_type_inr.legacy_plan)}</strong></span>
-            <span>3D Bouquets: <strong>{formatInr(charts.revenue_by_type_inr.bouquet ?? 0)}</strong></span>
+            {Object.entries(charts.revenue_by_type_inr).map(([type, inr]) => (
+              <span key={type}>{ORDER_TYPES[type] ?? type}: <strong>{formatInr(inr)}</strong></span>
+            ))}
           </div>
         </div>
       </div>
@@ -377,7 +385,7 @@ export const TemplatesSection: React.FC<{
     <div className="adm2-panel-head">
       <div>
         <h3 className="adm2-panel-title">Template Catalog</h3>
-        <p className="adm2-panel-sub">4 canonical free templates and 7 paid templates backed by MySQL</p>
+        <p className="adm2-panel-sub">Every template and gift on sale, with its paid orders</p>
       </div>
     </div>
 
@@ -422,15 +430,17 @@ export const TemplatesSection: React.FC<{
                 </td>
                 <td>{t.template_key} · {t.category}</td>
                 <td>
-                  {t.price_inr === 0 ? <StatusBadge status="free" /> : <strong>{formatInr(t.price_inr)}</strong>}
+                  {t.price_varies ? 'Varies' : t.price_inr === 0 ? <StatusBadge status="free" /> : <strong>{formatInr(t.price_inr)}</strong>}
                 </td>
                 <td>{t.paid_orders_count ?? 0} ({formatInr(t.revenue_inr ?? 0)})</td>
                 <td>{t.approved_reviews_count ?? 0}</td>
                 <td><StatusBadge status={t.is_active ? 'active' : 'inactive'} /></td>
                 <td>
-                  <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => onEdit(t)}>
-                    <Edit3 size={13} /> Edit
-                  </button>
+                  {!t.read_only && (
+                    <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => onEdit(t)}>
+                      <Edit3 size={13} /> Edit
+                    </button>
+                  )}
                 </td>
               </tr>
             ))}
@@ -537,9 +547,7 @@ export const OrdersSection: React.FC<{
       </select>
       <select className="adm2-select" value={orderType} onChange={(e) => onFilterChange({ order_type: e.target.value, page: 1 })}>
         <option value="all">All Types</option>
-        <option value="template">Template</option>
-        <option value="subscription">Subscription</option>
-        <option value="legacy_plan">Legacy Plan</option>
+        {Object.entries(ORDER_TYPES).map(([type, label]) => <option key={type} value={type}>{label}</option>)}
       </select>
     </div>
     {loading ? (
@@ -623,7 +631,7 @@ export const PaymentsSection: React.FC<{
       <div className="adm2-panel-head">
         <div>
           <h3 className="adm2-panel-title">Payment Reconciliations</h3>
-          <p className="adm2-panel-sub">Captured payments awaiting or completing automated Razorpay refund reconciliation</p>
+          <p className="adm2-panel-sub">Payments that arrived but could not be matched to a delivery. Rows without a retry button need a refund or a fix by hand</p>
         </div>
       </div>
       {reconciliations.length === 0 ? (
@@ -643,7 +651,7 @@ export const PaymentsSection: React.FC<{
             </thead>
             <tbody>
               {reconciliations.map((r) => (
-                <tr key={r.id}>
+                <tr key={r.id || r.order_id}>
                   <td>
                     <div className="adm2-mono">{r.order_id}</div>
                     <div className="adm2-mono" style={{ fontSize: 11, color: '#64748b' }}>{r.payment_id}</div>
@@ -653,7 +661,7 @@ export const PaymentsSection: React.FC<{
                   <td><StatusBadge status={r.status} /></td>
                   <td>{r.attempt_count}</td>
                   <td>
-                    {r.status !== 'refunded' && r.status !== 'resolved' && (
+                    {r.id && r.status !== 'refunded' && r.status !== 'resolved' && (
                       <button type="button" className="adm2-btn adm2-btn-sm adm2-btn-primary" onClick={() => onRetryReconciliation(r.id)}>
                         <RefreshCw size={13} /> Retry Refund
                       </button>

@@ -5,12 +5,17 @@ require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/catalog.php';
+require_once __DIR__ . '/sales.php';
+
+/** The business runs on India time (UTC+5:30, no daylight saving), so days start and end there. */
+const ADMIN2_IST_OFFSET = 19800;
 
 /**
  * Escapes LIKE wildcards so user-supplied search strings cannot broaden matches.
+ * Pair with ESCAPE '!'. A lone backslash there is a syntax error in MariaDB.
  */
 function admin2EscapeLike(string $term): string {
-    return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
+    return str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term);
 }
 
 /**
@@ -31,7 +36,8 @@ function admin2ResolveDateRange(string $rawRange, ?int $now = null): array {
         'all' => 0,
     ];
     $days = $daysMap[$range];
-    $startTs = $days > 0 ? ($now - ($days * 86400)) : 0;
+    $today = intdiv($now + ADMIN2_IST_OFFSET, 86400) * 86400 - ADMIN2_IST_OFFSET;
+    $startTs = $days > 0 ? $today - ($days - 1) * 86400 : 0;
     return [
         'range' => $range,
         'start_ts' => $startTs,
@@ -108,32 +114,6 @@ function admin2BuildCsv(array $headers, array $rows): string {
 }
 
 /**
- * Checks if a table exists in either MariaDB/MySQL or SQLite.
- */
-function admin2TableExists(PDO $pdo, string $table): bool {
-    static $cache = [];
-    $key = spl_object_id($pdo) . ':' . $table;
-    if (array_key_exists($key, $cache)) {
-        return $cache[$key];
-    }
-    try {
-        $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
-        if ($driver === 'sqlite') {
-            $stmt = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ? LIMIT 1");
-            $stmt->execute([$table]);
-            $cache[$key] = (bool)$stmt->fetchColumn();
-        } else {
-            $stmt = $pdo->prepare('SHOW TABLES LIKE ?');
-            $stmt->execute([$table]);
-            $cache[$key] = (bool)$stmt->fetchColumn();
-        }
-    } catch (Throwable $e) {
-        $cache[$key] = false;
-    }
-    return $cache[$key];
-}
-
-/**
  * Returns comprehensive Admin 2.0 dashboard KPIs, time-series, and activity feeds.
  */
 function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null): array {
@@ -153,7 +133,7 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
     $activeSubs = 0;
     $expiredSubs = 0;
     $subPlanCounts = [];
-    if (admin2TableExists($pdo, 'subscriptions')) {
+    if (salesTableExists($pdo, 'subscriptions')) {
         $subRows = $pdo->query('SELECT plan_code, status, cycle_end FROM subscriptions')->fetchAll();
         foreach ($subRows as $sub) {
             $st = (string)($sub['status'] ?? '');
@@ -169,43 +149,21 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
     }
 
     $entitlementsCount = 0;
-    if (admin2TableExists($pdo, 'template_entitlements')) {
+    if (salesTableExists($pdo, 'template_entitlements')) {
         $entitlementsCount = (int)$pdo->query("SELECT COUNT(*) FROM template_entitlements WHERE status = 'active'")->fetchColumn();
     }
 
     $pendingReconciliations = 0;
-    if (admin2TableExists($pdo, 'payment_reconciliations')) {
+    if (salesTableExists($pdo, 'payment_reconciliations')) {
         $pendingReconciliations = (int)$pdo->query(
             "SELECT COUNT(*) FROM payment_reconciliations WHERE status IN ('reconciliation_required', 'refund_pending', 'refund_processing', 'refund_failed')"
         )->fetchColumn();
     }
 
-    $orderRows = $pdo->query(
-        'SELECT order_id, order_type, plan, template_slug, amount_paise, discount_paise, subscription_discount_paise, status, created_at, paid_at
-         FROM orders ORDER BY created_at ASC'
-    )->fetchAll();
-
-    // 3D Bouquet Studio orders are kept in bouquet_orders. Count them in every revenue figure.
-    $bouquetOrderRows = [];
-    if (admin2TableExists($pdo, 'bouquet_orders')) {
-        $bouquetOrderRows = $pdo->query(
-            "SELECT order_id, 'bouquet' AS order_type, NULL AS plan, '3d-bouquet' AS template_slug, amount_paise,
-                    0 AS discount_paise, 0 AS subscription_discount_paise, status, created_at, paid_at
-             FROM bouquet_orders ORDER BY created_at ASC"
-        )->fetchAll();
-        $orderRows = array_merge($orderRows, $bouquetOrderRows);
-    }
-
-    // Special gifts keep their own orders too. They count as template sales, under each gift's name.
-    $specialOrderRows = [];
-    if (admin2TableExists($pdo, 'special_orders')) {
-        $specialOrderRows = $pdo->query(
-            "SELECT order_id, 'template' AS order_type, NULL AS plan, product AS template_slug, amount_paise,
-                    0 AS discount_paise, 0 AS subscription_discount_paise, status, created_at, paid_at
-             FROM special_orders ORDER BY created_at ASC"
-        )->fetchAll();
-        $orderRows = array_merge($orderRows, $specialOrderRows);
-    }
+    $sales = salesSql($pdo);
+    // Paid, but the site could not deliver it. Template orders already have a row in payment_reconciliations.
+    $pendingReconciliations += (int)$pdo->query("SELECT COUNT(*) FROM $sales o WHERE o.status = 'reconciliation_required' AND o.source <> 'orders'")->fetchColumn();
+    $orderRows = $pdo->query("SELECT o.order_type, o.plan, o.template_slug, o.amount_paise, o.status, o.created_at, o.paid_at FROM $sales o")->fetchAll();
 
     $grossPaidPaiseAll = 0;
     $refundedPaiseAll = 0;
@@ -227,16 +185,19 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         'template' => 0,
         'subscription' => 0,
         'legacy_plan' => 0,
+        'special_gift' => 0,
         'bouquet' => 0,
+        'dil_se_book' => 0,
     ];
+    $productSales = [];
 
     $days = $window['range'] === 'all' ? 30 : $window['bucket_days'];
     $series = [];
     for ($i = $days - 1; $i >= 0; $i--) {
-        $dayKey = gmdate('Y-m-d', $now - ($i * 86400));
+        $dayKey = gmdate('Y-m-d', $now + ADMIN2_IST_OFFSET - ($i * 86400));
         $series[$dayKey] = [
             'date' => $dayKey,
-            'label' => gmdate('M j', $now - ($i * 86400)),
+            'label' => gmdate('M j', $now + ADMIN2_IST_OFFSET - ($i * 86400)),
             'revenue_inr' => 0.0,
             'orders_paid' => 0,
             'orders_total' => 0,
@@ -247,7 +208,10 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         $st = (string)($ord['status'] ?? 'created');
         $amt = (int)($ord['amount_paise'] ?? 0);
         $ts = (int)($ord['created_at'] ?? 0);
-        $paidTs = (int)($ord['paid_at'] ?? $ts);
+        // A sale counts on the day the money came in, everything else on the day it was started.
+        if ($st === 'paid' && (int)($ord['paid_at'] ?? 0) > 0) {
+            $ts = (int)$ord['paid_at'];
+        }
         $type = (string)($ord['order_type'] ?? 'legacy_plan');
 
         if ($st === 'paid') {
@@ -266,13 +230,17 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
                 $windowGrossPaise += $amt;
                 $windowPaidCount++;
                 $revenueByType[$type] = ($revenueByType[$type] ?? 0) + $amt;
+                $slug = (string)($ord['template_slug'] ?: $ord['plan']);
+                $productSales[$slug] ??= ['slug' => $slug, 'orders_count' => 0, 'revenue_inr' => 0];
+                $productSales[$slug]['orders_count']++;
+                $productSales[$slug]['revenue_inr'] = round($productSales[$slug]['revenue_inr'] + $amt / 100, 2);
             } elseif ($st === 'refunded') {
                 $windowRefundedPaise += $amt;
             } elseif ($st === 'failed') {
                 $windowFailedCount++;
             }
 
-            $bucketDay = gmdate('Y-m-d', $st === 'paid' && $paidTs > 0 ? $paidTs : $ts);
+            $bucketDay = gmdate('Y-m-d', $ts + ADMIN2_IST_OFFSET);
             if (isset($series[$bucketDay])) {
                 $series[$bucketDay]['orders_total']++;
                 if ($st === 'paid') {
@@ -283,53 +251,13 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         }
     }
 
-    $topTemplatesStmt = $pdo->prepare(
-        "SELECT COALESCE(template_slug, plan) AS slug, COUNT(*) AS orders_count, COALESCE(SUM(amount_paise), 0) AS revenue_paise
-         FROM orders
-         WHERE status = 'paid' AND created_at >= ?
-         GROUP BY COALESCE(template_slug, plan)
-         ORDER BY revenue_paise DESC, orders_count DESC
-         LIMIT 6"
-    );
-    $topTemplatesStmt->execute([$startTs]);
-    $topTemplates = [];
-    foreach ($topTemplatesStmt->fetchAll() as $row) {
-        $topTemplates[] = [
-            'slug' => (string)$row['slug'],
-            'orders_count' => (int)$row['orders_count'],
-            'revenue_inr' => round(((int)$row['revenue_paise']) / 100, 2),
-        ];
-    }
-
-    $bqPaidWindow = 0;
-    $bqPaidCount = 0;
-    foreach ($bouquetOrderRows as $bq) {
-        if ((string)$bq['status'] === 'paid' && (int)$bq['created_at'] >= $startTs) {
-            $bqPaidWindow += (int)$bq['amount_paise'];
-            $bqPaidCount++;
-        }
-    }
-    if ($bqPaidCount > 0) {
-        $topTemplates[] = ['slug' => '3d-bouquet', 'orders_count' => $bqPaidCount, 'revenue_inr' => round($bqPaidWindow / 100, 2)];
-    }
-    $specialSales = [];
-    foreach ($specialOrderRows as $sp) {
-        if ((string)$sp['status'] === 'paid' && (int)$sp['created_at'] >= $startTs) {
-            $slug = (string)$sp['template_slug'];
-            $specialSales[$slug] ??= ['slug' => $slug, 'orders_count' => 0, 'revenue_inr' => 0];
-            $specialSales[$slug]['orders_count']++;
-            $specialSales[$slug]['revenue_inr'] = round($specialSales[$slug]['revenue_inr'] + (int)$sp['amount_paise'] / 100, 2);
-        }
-    }
-    if ($bqPaidCount > 0 || $specialSales) {
-        array_push($topTemplates, ...array_values($specialSales));
-        usort($topTemplates, static fn(array $a, array $b): int => $b['revenue_inr'] <=> $a['revenue_inr']);
-        $topTemplates = array_slice($topTemplates, 0, 6);
-    }
+    $topTemplates = array_values($productSales);
+    usort($topTemplates, static fn(array $a, array $b): int => $b['revenue_inr'] <=> $a['revenue_inr']);
+    $topTemplates = array_slice($topTemplates, 0, 12);
 
     $recentOrders = $pdo->query(
-        'SELECT order_id, payment_id, user_email, plan, order_type, template_slug, amount_paise, status, created_at
-         FROM orders ORDER BY created_at DESC LIMIT 8'
+        "SELECT order_id, payment_id, user_email, plan, order_type, template_slug, amount_paise, status, created_at
+         FROM $sales o ORDER BY created_at DESC LIMIT 8"
     )->fetchAll();
     foreach ($recentOrders as &$ro) {
         $ro['amount_paise'] = (int)$ro['amount_paise'];
@@ -367,9 +295,10 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
             'total_orders' => count($orderRows),
             'paid_orders' => $paidOrdersAll,
             'failed_orders' => $failedOrdersAll,
-            'gross_revenue_inr' => round($grossPaidPaiseAll / 100, 2),
+            // Gross is all money taken, including what was later refunded. A refunded order is no longer 'paid', so paid is net.
+            'gross_revenue_inr' => round(($grossPaidPaiseAll + $refundedPaiseAll) / 100, 2),
             'refunded_inr' => round($refundedPaiseAll / 100, 2),
-            'net_revenue_inr' => round(max(0, $grossPaidPaiseAll - $refundedPaiseAll) / 100, 2),
+            'net_revenue_inr' => round($grossPaidPaiseAll / 100, 2),
             'window_orders' => $windowOrdersCount,
             'window_paid_orders' => $windowPaidCount,
             'window_failed_orders' => $windowFailedCount,
@@ -389,12 +318,7 @@ function admin2GetDashboard(PDO $pdo, string $rawRange = '30d', ?int $now = null
         'charts' => [
             'revenue_series' => array_values($series),
             'order_status' => $statusCounts,
-            'revenue_by_type_inr' => [
-                'template' => round($revenueByType['template'] / 100, 2),
-                'subscription' => round($revenueByType['subscription'] / 100, 2),
-                'legacy_plan' => round($revenueByType['legacy_plan'] / 100, 2),
-                'bouquet' => round($revenueByType['bouquet'] / 100, 2),
-            ],
+            'revenue_by_type_inr' => array_map(static fn(int $paise): float => round($paise / 100, 2), $revenueByType),
             'top_templates' => $topTemplates,
             'subscriptions_by_plan' => $subPlanCounts,
         ],
@@ -425,7 +349,7 @@ function admin2GlobalSearch(PDO $pdo, string $rawQuery): array {
     $uStmt = $pdo->prepare(
         "SELECT id, name, email, role, is_pro, created_at
          FROM users
-         WHERE id LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' OR email LIKE ? ESCAPE '\\'
+         WHERE id LIKE ? ESCAPE '!' OR name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!'
          ORDER BY created_at DESC LIMIT 6"
     );
     $uStmt->execute([$like, $like, $like]);
@@ -436,8 +360,8 @@ function admin2GlobalSearch(PDO $pdo, string $rawQuery): array {
 
     $oStmt = $pdo->prepare(
         "SELECT order_id, payment_id, user_email, plan, order_type, template_slug, amount_paise, status, created_at
-         FROM orders
-         WHERE order_id LIKE ? ESCAPE '\\' OR payment_id LIKE ? ESCAPE '\\' OR user_email LIKE ? ESCAPE '\\' OR template_slug LIKE ? ESCAPE '\\'
+         FROM " . salesSql($pdo) . " o
+         WHERE order_id LIKE ? ESCAPE '!' OR payment_id LIKE ? ESCAPE '!' OR user_email LIKE ? ESCAPE '!' OR template_slug LIKE ? ESCAPE '!'
          ORDER BY created_at DESC LIMIT 6"
     );
     $oStmt->execute([$like, $like, $like, $like]);
@@ -450,7 +374,7 @@ function admin2GlobalSearch(PDO $pdo, string $rawQuery): array {
     $tStmt = $pdo->prepare(
         "SELECT slug, template_key, title, category, price_inr, is_pro, is_active
          FROM templates
-         WHERE slug LIKE ? ESCAPE '\\' OR template_key LIKE ? ESCAPE '\\' OR title LIKE ? ESCAPE '\\'
+         WHERE slug LIKE ? ESCAPE '!' OR template_key LIKE ? ESCAPE '!' OR title LIKE ? ESCAPE '!'
          ORDER BY sort_order ASC LIMIT 6"
     );
     $tStmt->execute([$like, $like, $like]);
@@ -459,7 +383,7 @@ function admin2GlobalSearch(PDO $pdo, string $rawQuery): array {
     $cStmt = $pdo->prepare(
         "SELECT code, discount_type, discount_value, used_count, is_active
          FROM coupons
-         WHERE code LIKE ? ESCAPE '\\'
+         WHERE code LIKE ? ESCAPE '!'
          ORDER BY created_at DESC LIMIT 6"
     );
     $cStmt->execute([$like]);
@@ -468,7 +392,7 @@ function admin2GlobalSearch(PDO $pdo, string $rawQuery): array {
     $cardStmt = $pdo->prepare(
         "SELECT id, template_key, to_name, from_name, user_email, is_active, created_at
          FROM cards
-         WHERE id LIKE ? ESCAPE '\\' OR to_name LIKE ? ESCAPE '\\' OR from_name LIKE ? ESCAPE '\\' OR user_email LIKE ? ESCAPE '\\'
+         WHERE id LIKE ? ESCAPE '!' OR to_name LIKE ? ESCAPE '!' OR from_name LIKE ? ESCAPE '!' OR user_email LIKE ? ESCAPE '!'
          ORDER BY created_at DESC LIMIT 6"
     );
     $cardStmt->execute([$like, $like, $like, $like]);
@@ -498,7 +422,7 @@ function admin2ListCustomers(PDO $pdo, array $params): array {
 
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(u.id LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR u.phone LIKE ? ESCAPE '\\')";
+        $where[] = "(u.id LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR u.phone LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     if (in_array($role, ['customer', 'admin'], true)) {
@@ -518,8 +442,6 @@ function admin2ListCustomers(PDO $pdo, array $params): array {
     $total = (int)$countStmt->fetchColumn();
 
     $sql = "SELECT u.id, u.auth_provider, u.name, u.email, u.phone, u.is_pro, u.role, u.created_at, u.last_login,
-                   (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS paid_orders_count,
-                   (SELECT COALESCE(SUM(o.amount_paise), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS total_spent_paise,
                    (SELECT COUNT(*) FROM cards c WHERE c.user_id = u.id AND c.is_active = 1) AS cards_count
             FROM users u
             {$whereSql}
@@ -528,12 +450,12 @@ function admin2ListCustomers(PDO $pdo, array $params): array {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($args);
     $rows = $stmt->fetchAll();
+    $spent = salesByCustomer($pdo, $rows);
     foreach ($rows as &$r) {
         $r['is_pro'] = (bool)$r['is_pro'];
-        $r['paid_orders_count'] = (int)$r['paid_orders_count'];
-        $r['total_spent_inr'] = round(((int)$r['total_spent_paise']) / 100, 2);
+        $r['paid_orders_count'] = $spent[$r['id']]['orders'];
+        $r['total_spent_inr'] = round($spent[$r['id']]['paise'] / 100, 2);
         $r['cards_count'] = (int)$r['cards_count'];
-        unset($r['total_spent_paise']);
     }
 
     return [
@@ -564,9 +486,9 @@ function admin2GetCustomerDetail(PDO $pdo, string $userId): ?array {
 
     $ordersStmt = $pdo->prepare(
         'SELECT order_id, payment_id, plan, order_type, template_slug, amount_paise, discount_paise, status, created_at, paid_at
-         FROM orders WHERE user_id = ? ORDER BY created_at DESC LIMIT 50'
+         FROM ' . salesSql($pdo) . " o WHERE o.user_id = ? OR (COALESCE(o.user_id, '') = '' AND LOWER(o.user_email) = ?) ORDER BY created_at DESC LIMIT 50"
     );
-    $ordersStmt->execute([$userId]);
+    $ordersStmt->execute([$userId, strtolower((string)$user['email'])]);
     $orders = $ordersStmt->fetchAll();
     foreach ($orders as &$o) {
         $o['amount_paise'] = (int)$o['amount_paise'];
@@ -574,7 +496,7 @@ function admin2GetCustomerDetail(PDO $pdo, string $userId): ?array {
     }
 
     $entitlements = [];
-    if (admin2TableExists($pdo, 'template_entitlements')) {
+    if (salesTableExists($pdo, 'template_entitlements')) {
         $eStmt = $pdo->prepare(
             'SELECT id, template_slug, template_key, order_id, source, status, granted_at
              FROM template_entitlements WHERE user_id = ? ORDER BY granted_at DESC LIMIT 50'
@@ -584,7 +506,7 @@ function admin2GetCustomerDetail(PDO $pdo, string $userId): ?array {
     }
 
     $subscriptions = [];
-    if (admin2TableExists($pdo, 'subscriptions')) {
+    if (salesTableExists($pdo, 'subscriptions')) {
         $sStmt = $pdo->prepare(
             'SELECT id, plan_code, order_id, status, discount_percent, monthly_redemption_limit, redemptions_used, monthly_discount_cap_paise, discount_used_paise, cycle_start, cycle_end, created_at
              FROM subscriptions WHERE user_id = ? ORDER BY created_at DESC LIMIT 20'
@@ -601,7 +523,7 @@ function admin2GetCustomerDetail(PDO $pdo, string $userId): ?array {
     $cards = $cardsStmt->fetchAll();
 
     $redemptions = [];
-    if (admin2TableExists($pdo, 'coupon_redemptions')) {
+    if (salesTableExists($pdo, 'coupon_redemptions')) {
         $rStmt = $pdo->prepare(
             'SELECT id, coupon_code, order_id, discount_paise, created_at
              FROM coupon_redemptions WHERE user_id = ? ORDER BY created_at DESC LIMIT 30'
@@ -639,21 +561,22 @@ function admin2ListOrders(PDO $pdo, array $params): array {
     }
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(o.order_id LIKE ? ESCAPE '\\' OR o.payment_id LIKE ? ESCAPE '\\' OR o.user_email LIKE ? ESCAPE '\\' OR o.template_slug LIKE ? ESCAPE '\\' OR o.plan LIKE ? ESCAPE '\\')";
+        $where[] = "(o.order_id LIKE ? ESCAPE '!' OR o.payment_id LIKE ? ESCAPE '!' OR o.user_email LIKE ? ESCAPE '!' OR o.template_slug LIKE ? ESCAPE '!' OR o.plan LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like, $like);
     }
     if (in_array($status, ['created', 'paid', 'failed', 'refunded', 'reconciliation_required'], true)) {
         $where[] = 'o.status = ?';
         $args[] = $status;
     }
-    if (in_array($orderType, ['template', 'subscription', 'legacy_plan'], true)) {
+    if (in_array($orderType, ['template', 'subscription', 'legacy_plan', 'special_gift', 'bouquet', 'dil_se_book'], true)) {
         $where[] = 'o.order_type = ?';
         $args[] = $orderType;
     }
 
     $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
 
-    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM orders o {$whereSql}");
+    $sales = salesSql($pdo);
+    $countStmt = $pdo->prepare("SELECT COUNT(*) FROM $sales o {$whereSql}");
     $countStmt->execute($args);
     $total = (int)$countStmt->fetchColumn();
 
@@ -662,7 +585,7 @@ function admin2ListOrders(PDO $pdo, array $params): array {
                 o.original_amount_paise, o.subscription_plan_code, o.subscription_discount_paise,
                 o.coupon_code, o.discount_paise, o.discount_source, o.amount_paise, o.currency,
                 o.receipt, o.status, o.failure_reason, o.created_at, o.paid_at
-         FROM orders o
+         FROM $sales o
          {$whereSql}
          ORDER BY o.created_at DESC
          LIMIT {$pg['limit']} OFFSET {$pg['offset']}"
@@ -691,13 +614,12 @@ function admin2ListOrders(PDO $pdo, array $params): array {
  * Detailed order & Razorpay payment/webhook/reconciliation inspector.
  */
 function admin2GetOrderDetail(PDO $pdo, string $orderId): ?array {
-    $stmt = $pdo->prepare('SELECT * FROM orders WHERE order_id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT * FROM ' . salesSql($pdo) . ' o WHERE o.order_id = ? LIMIT 1');
     $stmt->execute([$orderId]);
     $order = $stmt->fetch();
     if (!$order) {
         return null;
     }
-    unset($order['razorpay_signature']);
     $order['amount_paise'] = (int)$order['amount_paise'];
     $order['amount_inr'] = round($order['amount_paise'] / 100, 2);
 
@@ -706,27 +628,32 @@ function admin2GetOrderDetail(PDO $pdo, string $orderId): ?array {
         $uStmt = $pdo->prepare('SELECT id, name, email, role, is_pro FROM users WHERE id = ? LIMIT 1');
         $uStmt->execute([$order['user_id']]);
         $user = $uStmt->fetch() ?: null;
+    } elseif (!empty($order['user_email'])) {
+        $uStmt = $pdo->prepare('SELECT id, name, email, role, is_pro FROM users WHERE LOWER(email) = ? LIMIT 1');
+        $uStmt->execute([strtolower((string)$order['user_email'])]);
+        $user = $uStmt->fetch() ?: null;
     }
 
     $entitlements = [];
-    if (admin2TableExists($pdo, 'template_entitlements')) {
+    if (salesTableExists($pdo, 'template_entitlements')) {
         $eStmt = $pdo->prepare('SELECT id, template_slug, template_key, source, status, granted_at FROM template_entitlements WHERE order_id = ?');
         $eStmt->execute([$orderId]);
         $entitlements = $eStmt->fetchAll();
     }
 
     $webhooks = [];
-    if (admin2TableExists($pdo, 'payment_webhook_logs')) {
+    $webhookTable = $order['source'] === 'bouquet_orders' ? 'bouquet_webhook_logs' : 'payment_webhook_logs';
+    if (salesTableExists($pdo, $webhookTable)) {
         $wStmt = $pdo->prepare(
             'SELECT id, event_id, event_type, payment_id, signature_valid, processed_status, created_at
-             FROM payment_webhook_logs WHERE order_id = ? ORDER BY created_at DESC LIMIT 20'
+             FROM ' . $webhookTable . ' WHERE order_id = ? ORDER BY created_at DESC LIMIT 20'
         );
         $wStmt->execute([$orderId]);
         $webhooks = $wStmt->fetchAll();
     }
 
     $reconciliation = null;
-    if (admin2TableExists($pdo, 'payment_reconciliations')) {
+    if (salesTableExists($pdo, 'payment_reconciliations')) {
         $rStmt = $pdo->prepare(
             'SELECT id, order_id, payment_id, amount_paise, currency, reason, status, refund_reference, provider_refund_id, refunded_amount_paise, attempt_count, last_error, created_at, updated_at, resolved_at
              FROM payment_reconciliations WHERE order_id = ? LIMIT 1'
@@ -756,7 +683,7 @@ function admin2ListTemplatesWithStats(PDO $pdo, array $params): array {
     $args = [];
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(t.slug LIKE ? ESCAPE '\\' OR t.template_key LIKE ? ESCAPE '\\' OR t.title LIKE ? ESCAPE '\\' OR t.tagline LIKE ? ESCAPE '\\')";
+        $where[] = "(t.slug LIKE ? ESCAPE '!' OR t.template_key LIKE ? ESCAPE '!' OR t.title LIKE ? ESCAPE '!' OR t.tagline LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     if ($category !== '' && $category !== 'all') {
@@ -780,16 +707,42 @@ function admin2ListTemplatesWithStats(PDO $pdo, array $params): array {
                 t.price_inr, t.mrp_inr, t.discount_pct, t.rating, t.review_count, t.likes_count,
                 t.badge, t.is_dark_special, t.coming_soon, t.accent, t.emoji,
                 t.is_pro, t.is_active, t.sort_order, t.created_at, t.updated_at,
-                (SELECT COUNT(*) FROM reviews r WHERE r.slug = t.slug AND r.status = 'approved') AS approved_reviews_count,
-                (SELECT COUNT(*) FROM orders o WHERE o.template_slug = t.slug AND o.status = 'paid') AS paid_orders_count,
-                (SELECT COALESCE(SUM(o.amount_paise), 0) FROM orders o WHERE o.template_slug = t.slug AND o.status = 'paid') AS revenue_paise
+                (SELECT COUNT(*) FROM reviews r WHERE r.slug = t.slug AND r.status = 'approved') AS approved_reviews_count
          FROM templates t
          {$whereSql}
          ORDER BY t.sort_order ASC, t.created_at DESC
-         LIMIT 100"
+         LIMIT 500"
     );
     $stmt->execute($args);
     $rows = $stmt->fetchAll();
+    $sold = [];
+    $soldRows = $pdo->query('SELECT COALESCE(o.template_slug, o.plan) AS slug, COUNT(*) AS n, SUM(o.amount_paise) AS paise FROM ' . salesSql($pdo) . " o WHERE o.status = 'paid' GROUP BY COALESCE(o.template_slug, o.plan)");
+    foreach ($soldRows as $s) {
+        $sold[(string)$s['slug']] = ['n' => (int)$s['n'], 'paise' => (int)$s['paise']];
+    }
+
+    // Everything sold that has no row in the templates table: built-in templates, special gifts, bouquets, books,
+    // and any product this list has never heard of, as soon as it sells once.
+    $known = array_flip($pdo->query('SELECT slug FROM templates')->fetchAll(PDO::FETCH_COLUMN));
+    $extra = salesExtraProducts() + array_column(getCanonicalTemplateCatalogDefaults(), null, 'slug') + array_map(static fn(): array => [], $sold);
+    foreach (array_diff_key($extra, $known) as $slug => $p) {
+        $slug = (string)$slug;
+        $row = [
+            'slug' => $slug, 'template_key' => $p['template_key'] ?? $slug, 'title' => $p['title'] ?? $slug, 'category' => $p['category'] ?? 'other',
+            'price_inr' => $p['price_inr'] ?? 0, 'price_varies' => ($p['price_inr'] ?? null) === null, 'mrp_inr' => $p['mrp_inr'] ?? 0,
+            'emoji' => $p['emoji'] ?? '💌', 'is_pro' => true, 'is_active' => $p['is_active'] ?? isset($p['title']), 'sort_order' => 1000,
+            'approved_reviews_count' => 0, 'read_only' => true,
+        ];
+        $free = !$row['price_varies'] && (int)$row['price_inr'] === 0;
+        if (($q !== '' && mb_stripos("$slug {$row['template_key']} {$row['title']}", $q) === false)
+            || ($category !== '' && $category !== 'all' && $row['category'] !== $category)
+            || ($status === 'active' && !$row['is_active']) || ($status === 'inactive' && $row['is_active'])
+            || ($status === 'free' && !$free) || ($status === 'paid' && $free)) {
+            continue;
+        }
+        $rows[] = $row;
+    }
+
     foreach ($rows as &$r) {
         $r['price_inr'] = (int)$r['price_inr'];
         $r['mrp_inr'] = (int)($r['mrp_inr'] ?? 0);
@@ -797,9 +750,8 @@ function admin2ListTemplatesWithStats(PDO $pdo, array $params): array {
         $r['is_active'] = (bool)$r['is_active'];
         $r['coming_soon'] = (bool)($r['coming_soon'] ?? 0);
         $r['approved_reviews_count'] = (int)$r['approved_reviews_count'];
-        $r['paid_orders_count'] = (int)$r['paid_orders_count'];
-        $r['revenue_inr'] = round(((int)$r['revenue_paise']) / 100, 2);
-        unset($r['revenue_paise']);
+        $r['paid_orders_count'] = $sold[$r['slug']]['n'] ?? 0;
+        $r['revenue_inr'] = round(($sold[$r['slug']]['paise'] ?? 0) / 100, 2);
     }
 
     return ['templates' => $rows];
@@ -891,7 +843,7 @@ function admin2UpdateTemplateMeta(PDO $pdo, string $adminUserId, array $body): a
  */
 function admin2ListTemplatePurchases(PDO $pdo, array $params): array {
     $pg = admin2PaginationParams($params['page'] ?? 1, $params['limit'] ?? 20);
-    if (!admin2TableExists($pdo, 'template_entitlements')) {
+    if (!salesTableExists($pdo, 'template_entitlements')) {
         return ['purchases' => [], 'pagination' => ['page' => 1, 'limit' => $pg['limit'], 'total' => 0, 'total_pages' => 1]];
     }
 
@@ -903,7 +855,7 @@ function admin2ListTemplatePurchases(PDO $pdo, array $params): array {
     $args = [];
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(te.template_slug LIKE ? ESCAPE '\\' OR te.order_id LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\')";
+        $where[] = "(te.template_slug LIKE ? ESCAPE '!' OR te.order_id LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     if (in_array($status, ['active', 'refunded', 'revoked'], true)) {
@@ -963,12 +915,12 @@ function admin2ListPayments(PDO $pdo, array $params): array {
 
     $webhooks = [];
     $totalWebhooks = 0;
-    if (admin2TableExists($pdo, 'payment_webhook_logs')) {
+    if (salesTableExists($pdo, 'payment_webhook_logs')) {
         $where = [];
         $args = [];
         if ($q !== '') {
             $like = '%' . admin2EscapeLike($q) . '%';
-            $where[] = "(order_id LIKE ? ESCAPE '\\' OR payment_id LIKE ? ESCAPE '\\' OR event_id LIKE ? ESCAPE '\\' OR event_type LIKE ? ESCAPE '\\')";
+            $where[] = "(order_id LIKE ? ESCAPE '!' OR payment_id LIKE ? ESCAPE '!' OR event_id LIKE ? ESCAPE '!' OR event_type LIKE ? ESCAPE '!')";
             array_push($args, $like, $like, $like, $like);
         }
         if ($eventType !== '' && $eventType !== 'all') {
@@ -996,19 +948,29 @@ function admin2ListPayments(PDO $pdo, array $params): array {
     }
 
     $reconciliations = [];
-    if (admin2TableExists($pdo, 'payment_reconciliations')) {
+    if (salesTableExists($pdo, 'payment_reconciliations')) {
         $reconciliations = $pdo->query(
             'SELECT id, order_id, payment_id, user_id, amount_paise, currency, reason, status, refund_reference, provider_refund_id, refunded_amount_paise, attempt_count, last_error, created_at, updated_at, resolved_at
              FROM payment_reconciliations ORDER BY updated_at DESC LIMIT 50'
         )->fetchAll();
     }
 
+    $sales = salesSql($pdo);
+    $counts = $pdo->query("SELECT o.status, COUNT(*) FROM $sales o GROUP BY o.status")->fetchAll(PDO::FETCH_KEY_PAIR);
+    // Paid gifts that could not be delivered. They have no automatic refund, so id is empty and the panel shows no retry button.
+    $undelivered = $pdo->query(
+        "SELECT '' AS id, o.order_id, o.payment_id, COALESCE(o.user_id, '') AS user_id, o.amount_paise, o.currency, COALESCE(o.failure_reason, '') AS reason, o.status,
+                '' AS refund_reference, 0 AS attempt_count, o.created_at, COALESCE(o.paid_at, o.created_at) AS updated_at
+         FROM $sales o WHERE o.status = 'reconciliation_required' AND o.source <> 'orders' ORDER BY o.created_at DESC LIMIT 50"
+    )->fetchAll();
+    $reconciliations = array_merge($undelivered, $reconciliations);
+
     $summary = [
-        'paid_count' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'paid'")->fetchColumn(),
-        'failed_count' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'failed'")->fetchColumn(),
-        'refunded_count' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'refunded'")->fetchColumn(),
-        'reconciliation_count' => (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE status = 'reconciliation_required'")->fetchColumn(),
-        'invalid_webhooks' => admin2TableExists($pdo, 'payment_webhook_logs')
+        'paid_count' => (int)($counts['paid'] ?? 0),
+        'failed_count' => (int)($counts['failed'] ?? 0),
+        'refunded_count' => (int)($counts['refunded'] ?? 0),
+        'reconciliation_count' => (int)($counts['reconciliation_required'] ?? 0),
+        'invalid_webhooks' => salesTableExists($pdo, 'payment_webhook_logs')
             ? (int)$pdo->query('SELECT COUNT(*) FROM payment_webhook_logs WHERE signature_valid = 0')->fetchColumn()
             : 0,
     ];
@@ -1036,7 +998,7 @@ function admin2ListSubscriptions(PDO $pdo, array $params): array {
     $planCode = strtolower(trim((string)($params['plan_code'] ?? 'all')));
 
     $plans = [];
-    if (admin2TableExists($pdo, 'subscription_plans')) {
+    if (salesTableExists($pdo, 'subscription_plans')) {
         $plans = $pdo->query(
             'SELECT plan_code, name, price_inr, billing_interval, discount_percent, monthly_redemption_limit, monthly_discount_cap_inr, is_active, sort_order
              FROM subscription_plans ORDER BY sort_order ASC'
@@ -1052,12 +1014,12 @@ function admin2ListSubscriptions(PDO $pdo, array $params): array {
 
     $subscriptions = [];
     $total = 0;
-    if (admin2TableExists($pdo, 'subscriptions')) {
+    if (salesTableExists($pdo, 'subscriptions')) {
         $where = [];
         $args = [];
         if ($q !== '') {
             $like = '%' . admin2EscapeLike($q) . '%';
-            $where[] = "(s.order_id LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\' OR u.name LIKE ? ESCAPE '\\' OR s.plan_code LIKE ? ESCAPE '\\')";
+            $where[] = "(s.order_id LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!' OR u.name LIKE ? ESCAPE '!' OR s.plan_code LIKE ? ESCAPE '!')";
             array_push($args, $like, $like, $like, $like);
         }
         if (in_array($status, ['active', 'cancelled', 'expired', 'refunded'], true)) {
@@ -1114,7 +1076,7 @@ function admin2ListCouponsWithStats(PDO $pdo, array $params): array {
     $args = [];
     if ($q !== '') {
         $like = '%' . admin2EscapeLike(strtoupper($q)) . '%';
-        $where[] = "c.code LIKE ? ESCAPE '\\'";
+        $where[] = "c.code LIKE ? ESCAPE '!'";
         $args[] = $like;
     }
     if ($status === 'active') {
@@ -1143,7 +1105,7 @@ function admin2ListCouponsWithStats(PDO $pdo, array $params): array {
     }
 
     $redemptions = [];
-    if (admin2TableExists($pdo, 'coupon_redemptions')) {
+    if (salesTableExists($pdo, 'coupon_redemptions')) {
         $redemptions = $pdo->query(
             'SELECT r.id, r.coupon_code, r.order_id, r.user_id, u.email AS user_email, r.discount_paise, r.created_at
              FROM coupon_redemptions r
@@ -1257,7 +1219,7 @@ function admin2ListReviewsAndFeedback(PDO $pdo, array $params): array {
     }
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(name LIKE ? ESCAPE '\\' OR city LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\' OR slug LIKE ? ESCAPE '\\')";
+        $where[] = "(name LIKE ? ESCAPE '!' OR city LIKE ? ESCAPE '!' OR text LIKE ? ESCAPE '!' OR slug LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
@@ -1352,7 +1314,7 @@ function admin2ListCardsMetadata(PDO $pdo, array $params): array {
     $args = [];
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(c.id LIKE ? ESCAPE '\\' OR c.to_name LIKE ? ESCAPE '\\' OR c.from_name LIKE ? ESCAPE '\\' OR c.user_email LIKE ? ESCAPE '\\')";
+        $where[] = "(c.id LIKE ? ESCAPE '!' OR c.to_name LIKE ? ESCAPE '!' OR c.from_name LIKE ? ESCAPE '!' OR c.user_email LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     if ($status === 'active') {
@@ -1410,7 +1372,7 @@ function admin2GetReports(PDO $pdo, string $rawRange = '30d', ?int $now = null):
     $window = admin2ResolveDateRange($rawRange, $now);
 
     $couponUsage = [];
-    if (admin2TableExists($pdo, 'coupon_redemptions')) {
+    if (salesTableExists($pdo, 'coupon_redemptions')) {
         $cStmt = $pdo->prepare(
             'SELECT coupon_code, COUNT(*) AS redemptions, COALESCE(SUM(discount_paise), 0) AS total_discount_paise
              FROM coupon_redemptions
@@ -1449,7 +1411,7 @@ function admin2BuildExportDataset(PDO $pdo, string $dataset, array $params = [])
     if ($dataset === 'orders') {
         $stmt = $pdo->prepare(
             'SELECT order_id, user_email, payment_id, order_type, plan, template_slug, coupon_code, discount_paise, amount_paise, currency, status, created_at, paid_at
-             FROM orders WHERE created_at >= ? ORDER BY created_at DESC LIMIT 5000'
+             FROM ' . salesSql($pdo) . ' o WHERE o.created_at >= ? ORDER BY o.created_at DESC LIMIT 50000'
         );
         $stmt->execute([$startTs]);
         $rows = [];
@@ -1482,13 +1444,13 @@ function admin2BuildExportDataset(PDO $pdo, string $dataset, array $params = [])
 
     if ($dataset === 'customers') {
         $stmt = $pdo->query(
-            "SELECT u.id, u.name, u.email, u.phone, u.role, u.is_pro, u.auth_provider, u.created_at, u.last_login,
-                    (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS paid_orders,
-                    (SELECT COALESCE(SUM(o.amount_paise), 0) FROM orders o WHERE o.user_id = u.id AND o.status = 'paid') AS spent_paise
+            "SELECT u.id, u.name, u.email, u.phone, u.role, u.is_pro, u.auth_provider, u.created_at, u.last_login
              FROM users u ORDER BY u.created_at DESC LIMIT 5000"
         );
         $rows = [];
-        foreach ($stmt->fetchAll() as $r) {
+        $users = $stmt->fetchAll();
+        $spent = salesByCustomer($pdo, $users);
+        foreach ($users as $r) {
             $rows[] = [
                 $r['id'],
                 $r['name'],
@@ -1497,8 +1459,8 @@ function admin2BuildExportDataset(PDO $pdo, string $dataset, array $params = [])
                 $r['role'],
                 ((int)$r['is_pro']) === 1 ? 'yes' : 'no',
                 $r['auth_provider'],
-                (int)$r['paid_orders'],
-                round(((int)$r['spent_paise']) / 100, 2),
+                $spent[$r['id']]['orders'],
+                round($spent[$r['id']]['paise'] / 100, 2),
                 gmdate('c', (int)$r['created_at']),
                 gmdate('c', (int)$r['last_login']),
             ];
@@ -1516,7 +1478,7 @@ function admin2BuildExportDataset(PDO $pdo, string $dataset, array $params = [])
     if ($dataset === 'template_sales') {
         $stmt = $pdo->prepare(
             "SELECT COALESCE(template_slug, plan) AS template_slug, COUNT(*) AS paid_orders, COALESCE(SUM(amount_paise), 0) AS revenue_paise
-             FROM orders WHERE status = 'paid' AND created_at >= ?
+             FROM " . salesSql($pdo) . " o WHERE o.status = 'paid' AND COALESCE(o.paid_at, o.created_at) >= CAST(? AS SIGNED)
              GROUP BY COALESCE(template_slug, plan)
              ORDER BY revenue_paise DESC"
         );
@@ -1603,7 +1565,7 @@ function admin2ListAuditAndSecurity(PDO $pdo, array $params, array $cfg = []): a
     $args = [];
     if ($q !== '') {
         $like = '%' . admin2EscapeLike($q) . '%';
-        $where[] = "(a.action LIKE ? ESCAPE '\\' OR a.target_type LIKE ? ESCAPE '\\' OR a.target_id LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\')";
+        $where[] = "(a.action LIKE ? ESCAPE '!' OR a.target_type LIKE ? ESCAPE '!' OR a.target_id LIKE ? ESCAPE '!' OR u.email LIKE ? ESCAPE '!')";
         array_push($args, $like, $like, $like, $like);
     }
     $whereSql = $where ? ('WHERE ' . implode(' AND ', $where)) : '';
@@ -1631,7 +1593,7 @@ function admin2ListAuditAndSecurity(PDO $pdo, array $params, array $cfg = []): a
     $rzpMode = str_starts_with($rzpKey, 'rzp_live_') ? 'live' : (str_starts_with($rzpKey, 'rzp_test_') ? 'test' : 'unconfigured');
 
     $unconfiguredCaps = 0;
-    if (admin2TableExists($pdo, 'subscription_plans')) {
+    if (salesTableExists($pdo, 'subscription_plans')) {
         $unconfiguredCaps = (int)$pdo->query('SELECT COUNT(*) FROM subscription_plans WHERE monthly_discount_cap_inr IS NULL')->fetchColumn();
     }
 

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/rate_limit.php';
+require_once __DIR__ . '/mailer.php';
 
 const DSB_VOL1_PRICE_PAISE = 14900;  // ₹149 fixed forever
 const DSB_VOL2_PRICE_PAISE = 17900;  // ₹179 fixed forever
@@ -32,6 +33,22 @@ final class DsbException extends RuntimeException {
 
 function dsbEnsureSchema(PDO $pdo): void {
     $driver = (string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
+    // One row per Razorpay order. The book itself only remembers its latest order, so a payment on an earlier one would be lost.
+    $pdo->exec('CREATE TABLE IF NOT EXISTS dil_se_book_payments (
+        order_id VARCHAR(64) NOT NULL PRIMARY KEY,
+        token VARCHAR(32) NOT NULL,
+        vol INTEGER NOT NULL DEFAULT 1,
+        email VARCHAR(190) NOT NULL DEFAULT \'\',
+        amount_paise INTEGER NOT NULL,
+        coupon_code VARCHAR(32) NOT NULL DEFAULT \'\',
+        status VARCHAR(32) NOT NULL DEFAULT \'created\',
+        payment_id VARCHAR(64) DEFAULT NULL,
+        refund_id VARCHAR(64) DEFAULT NULL,
+        note VARCHAR(255) DEFAULT NULL,
+        created_at INTEGER NOT NULL,
+        paid_at INTEGER DEFAULT NULL,
+        email_sent_at INTEGER DEFAULT NULL'
+        . ($driver === 'sqlite' ? ')' : ', INDEX idx_dsbp_token (token), INDEX idx_dsbp_payment (payment_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'));
     if ($driver === 'sqlite') {
         $pdo->exec(
             'CREATE TABLE IF NOT EXISTS dil_se_book_orders (
@@ -569,7 +586,7 @@ function dsbVerifyRazorpaySignature(string $orderId, string $paymentId, string $
     return hash_equals(hash_hmac('sha256', $orderId . '|' . $paymentId, $keySecret), $signature);
 }
 
-function dsbCreateCheckoutOrder(PDO $pdo, array $cfg, string $editToken, array $input): array {
+function dsbCreateCheckoutOrder(PDO $pdo, array $cfg, string $editToken, array $input, ?callable $orderCreator = null): array {
     dsbEnsureSchema($pdo);
     $row = dsbRowByEditToken($pdo, $editToken);
     if (!$row) {
@@ -621,12 +638,19 @@ function dsbCreateCheckoutOrder(PDO $pdo, array $cfg, string $editToken, array $
         throw new DsbException('Payment gateway is not configured on the server.', 503, 'razorpay_unconfigured');
     }
 
-    $receipt = 'dsb_' . substr((string)$row['token'], 0, 12) . '_' . time();
-    $orderId = dsbCallRazorpayOrderApi($keyId, $keySecret, $amountPaise, substr($receipt, 0, 40), [
-        'product' => 'dil_se_book',
-        'vol' => (string)$row['vol'],
-        'token' => (string)$row['token'],
-    ]);
+    // Closing the payment window and trying again reuses the same order, so one book can't be paid for twice.
+    $open = $pdo->prepare("SELECT order_id FROM dil_se_book_payments WHERE token = ? AND amount_paise = ? AND coupon_code = ? AND email = ? AND status IN ('created', 'failed') AND created_at > ? ORDER BY created_at DESC LIMIT 1");
+    $open->execute([(string)$row['token'], $amountPaise, (string)$pricing['couponCode'], strtolower($buyerEmail), time() - 86400]);
+    $orderId = (string)($open->fetchColumn() ?: '');
+    if ($orderId === '') {
+        $receipt = 'dsb_' . substr((string)$row['token'], 0, 12) . '_' . time();
+        $notes = ['product' => 'dil_se_book', 'vol' => (string)$row['vol'], 'token' => (string)$row['token']];
+        $orderId = $orderCreator
+            ? $orderCreator($amountPaise, substr($receipt, 0, 40), $notes)
+            : dsbCallRazorpayOrderApi($keyId, $keySecret, $amountPaise, substr($receipt, 0, 40), $notes);
+        $pdo->prepare('INSERT INTO dil_se_book_payments (order_id, token, vol, email, amount_paise, coupon_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$orderId, (string)$row['token'], (int)$row['vol'], strtolower($buyerEmail), $amountPaise, (string)$pricing['couponCode'], time()]);
+    }
 
     $stmt = $pdo->prepare(
         'UPDATE dil_se_book_orders
@@ -662,32 +686,183 @@ function dsbVerifyAndFulfillPayment(PDO $pdo, array $cfg, string $orderId, strin
     if (!dsbVerifyRazorpaySignature($orderId, $paymentId, $signature, $keySecret)) {
         throw new DsbException('Invalid payment signature', 400, 'invalid_signature');
     }
+    $done = dsbFulfil($pdo, $orderId, $paymentId, null, time());
+    if ($done['fresh']) {
+        dsbSendLinkLater($pdo, $orderId);
+    }
+    return dsbFormatOwnerRecord($done['book']);
+}
 
-    $stmt = $pdo->prepare('SELECT * FROM dil_se_book_orders WHERE order_id = ? LIMIT 1');
+/**
+ * Marks a book paid. Safe to call twice: the buyer's browser and Razorpay's webhook both do.
+ * Only call this once a Razorpay signature has been checked.
+ */
+function dsbFulfil(PDO $pdo, string $orderId, string $paymentId, ?int $paidPaise, int $now): array {
+    $lock = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
+    $pdo->beginTransaction();
+    try {
+        $find = $pdo->prepare("SELECT * FROM dil_se_book_payments WHERE order_id = ? LIMIT 1$lock");
+        $find->execute([$orderId]);
+        $payment = $find->fetch(PDO::FETCH_ASSOC);
+        if (!$payment) {
+            // An order opened before this table existed. Only the book row knows about it.
+            $old = $pdo->prepare("SELECT * FROM dil_se_book_orders WHERE order_id = ? LIMIT 1$lock");
+            $old->execute([$orderId]);
+            $book = $old->fetch(PDO::FETCH_ASSOC);
+            if (!$book) {
+                throw new DsbException('Order not found', 404, 'order_not_found');
+            }
+            $known = in_array($book['payment_status'], ['paid', 'refunded'], true);
+            $buyer = dsbJsonDecode($book['buyer_json'], []);
+            $pdo->prepare('INSERT INTO dil_se_book_payments (order_id, token, vol, email, amount_paise, coupon_code, status, payment_id, created_at, paid_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$orderId, $book['token'], (int)$book['vol'], strtolower((string)($buyer['email'] ?? '')), (int)$book['amount_paise'], (string)$book['coupon_code'],
+                    $known ? $book['payment_status'] : 'created', $known ? $book['payment_id'] : null, (int)$book['created_at'], $known ? (int)$book['updated_at'] : null]);
+            $find->execute([$orderId]);
+            $payment = $find->fetch(PDO::FETCH_ASSOC);
+        }
+        $read = $pdo->prepare("SELECT * FROM dil_se_book_orders WHERE token = ? LIMIT 1$lock");
+        $read->execute([$payment['token']]);
+        $book = $read->fetch(PDO::FETCH_ASSOC);
+        if ($payment['status'] === 'paid') {
+            $pdo->commit();
+            return ['book' => $book, 'fresh' => false];
+        }
+        $problem = match (true) {
+            $payment['status'] === 'refunded' => 'refunded',
+            $payment['status'] === 'reconciliation_required' => 'needs_review',
+            $paidPaise !== null && $paidPaise !== (int)$payment['amount_paise'] => 'amount_mismatch',
+            !$book => 'book_missing',
+            $book['payment_status'] === 'paid' => 'book_already_paid',
+            default => '',
+        };
+        if ($problem !== '') {
+            if ($payment['status'] !== 'refunded') {
+                $pdo->prepare("UPDATE dil_se_book_payments SET status = 'reconciliation_required', payment_id = ?, note = COALESCE(note, ?), paid_at = COALESCE(paid_at, ?) WHERE order_id = ?")
+                    ->execute([$paymentId, $problem, $now, $orderId]);
+            }
+            $pdo->commit();
+            throw new DsbException('Your payment reached us but this book needs a hand. Write to support@smoochpage.store with order ' . $orderId . '. Please don’t pay again.', 409, $problem);
+        }
+        $pdo->prepare("UPDATE dil_se_book_payments SET status = 'paid', payment_id = ?, note = NULL, paid_at = ? WHERE order_id = ?")->execute([$paymentId, $now, $orderId]);
+        $pdo->prepare("UPDATE dil_se_book_orders SET payment_status = 'paid', order_id = ?, payment_id = ?, amount_paise = ?, updated_at = ? WHERE token = ?")
+            ->execute([$orderId, $paymentId, (int)$payment['amount_paise'], $now, $payment['token']]);
+        if ($payment['coupon_code'] !== '') {
+            $pdo->prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?')->execute([$payment['coupon_code']]);
+        }
+        $pdo->commit();
+        $read->execute([$payment['token']]);
+        return ['book' => $read->fetch(PDO::FETCH_ASSOC), 'fresh' => true];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $e;
+    }
+}
+
+/** Emails the buyer their book's link, once. A failed send is released so the next webhook tries again. */
+function dsbSendLink(PDO $pdo, string $orderId): bool {
+    $stmt = $pdo->prepare("SELECT p.email, b.edit_token, b.title FROM dil_se_book_payments p JOIN dil_se_book_orders b ON b.token = p.token WHERE p.order_id = ? AND p.status = 'paid' LIMIT 1");
     $stmt->execute([$orderId]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
-    if (!$row) {
-        throw new DsbException('Order not found', 404, 'order_not_found');
+    if (!$row || $row['email'] === '') {
+        return false;
     }
+    $claim = $pdo->prepare('UPDATE dil_se_book_payments SET email_sent_at = ? WHERE order_id = ? AND email_sent_at IS NULL');
+    $claim->execute([time(), $orderId]);
+    if ($claim->rowCount() === 0) {
+        return true;
+    }
+    $ok = false;
+    try {
+        $url = 'https://smoochpage.store/dil-se-book/gifts/success/?editToken=' . rawurlencode((string)$row['edit_token']);
+        $title = htmlspecialchars((string)$row['title'], ENT_QUOTES, 'UTF-8');
+        $result = sendSmtpEmail($pdo, [
+            'to' => $row['email'],
+            'subject' => "Your {$row['title']} is ready",
+            'html' => wrapBrandedEmailHtml('Your book is ready ♡', "<p>Your payment came through. Open your page to copy the link for the one you made it for.</p><p style='margin:20px 0'><a href='$url' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>Open my book</a></p><p>This page is yours, so keep this email to yourself.</p><p style='font-size:13px;color:#5E5650'>$title · Order " . htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8') . '</p>'),
+            'text' => "Your payment came through. Open your page to copy the link for the one you made it for:\n\n$url\n\nThis page is yours, so keep this email to yourself.\n\n{$row['title']}, order $orderId",
+            'template_type' => 'dil_se_book',
+        ]);
+        $ok = !empty($result['ok']);
+    } catch (Throwable $e) {
+        logApiError('dsb_email_failed', $e, ['order_id' => $orderId]);
+    }
+    if (!$ok) {
+        $pdo->prepare('UPDATE dil_se_book_payments SET email_sent_at = NULL WHERE order_id = ?')->execute([$orderId]);
+    }
+    return $ok;
+}
 
-    if ((string)$row['payment_status'] !== 'paid') {
-        $upd = $pdo->prepare(
-            'UPDATE dil_se_book_orders
-             SET payment_status = \'paid\', payment_id = ?, payment_signature = ?, updated_at = ?
-             WHERE token = ? AND payment_status <> \'paid\''
-        );
-        $upd->execute([$paymentId, $signature, time(), (string)$row['token']]);
-        if ($upd->rowCount() > 0 && !empty($row['coupon_code'])) {
-            try {
-                $pdo->prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?')->execute([(string)$row['coupon_code']]);
-            } catch (Throwable $e) {
-                // ignore if coupons table missing
+/** Sends after the answer has gone out, so a slow mail server never holds up the buyer or Razorpay. */
+function dsbSendLinkLater(PDO $pdo, string $orderId): void {
+    register_shutdown_function(static function () use ($pdo, $orderId): void {
+        if (function_exists('fastcgi_finish_request')) {
+            @fastcgi_finish_request();
+        }
+        dsbSendLink($pdo, $orderId);
+    });
+}
+
+/** Whether a Razorpay event is about a book. Refund events may only carry the payment id. */
+function dsbOrderFor(PDO $pdo, string $orderId, string $paymentId): ?string {
+    foreach (['dil_se_book_payments', 'dil_se_book_orders'] as $table) {
+        try {
+            $stmt = $pdo->prepare("SELECT order_id FROM $table WHERE (order_id = ? AND order_id <> '') OR (payment_id = ? AND payment_id <> '') LIMIT 1");
+            $stmt->execute([$orderId, $paymentId]);
+            if ($found = $stmt->fetchColumn()) {
+                return (string)$found;
             }
+        } catch (PDOException) {
+            // Nobody has started a book since this table was added, so it isn't there yet.
         }
     }
+    return null;
+}
 
-    $final = dsbRowByEditToken($pdo, (string)$row['edit_token']);
-    return dsbFormatOwnerRecord($final);
+/** Handles one event from the site's Razorpay webhook. The caller has already checked its signature. */
+function dsbWebhook(PDO $pdo, array $event, string $orderId, string $paymentId, int $now): string {
+    dsbEnsureSchema($pdo);
+    $type = (string)($event['event'] ?? '');
+    $payment = $event['payload']['payment']['entity'] ?? [];
+    $refund = $event['payload']['refund']['entity'] ?? [];
+    if ($type === 'payment.captured' || $type === 'order.paid') {
+        if (strtoupper((string)($payment['currency'] ?? '')) !== 'INR' || !isset($payment['amount']) || $paymentId === '') {
+            return 'ignored';
+        }
+        try {
+            dsbFulfil($pdo, $orderId, $paymentId, (int)$payment['amount'], $now);
+        } catch (DsbException $e) {
+            return $e->errorCode;
+        }
+        dsbSendLinkLater($pdo, $orderId);
+        return 'processed';
+    }
+    if ($type === 'payment.failed') {
+        $pdo->prepare("UPDATE dil_se_book_payments SET status = 'failed', note = ? WHERE order_id = ? AND status = 'created'")
+            ->execute([mb_substr((string)($payment['error_description'] ?? 'payment_failed'), 0, 200), $orderId]);
+        return 'processed';
+    }
+    if ($type === 'refund.processed') {
+        $stmt = $pdo->prepare('SELECT amount_paise FROM dil_se_book_payments WHERE order_id = ? LIMIT 1');
+        $stmt->execute([$orderId]);
+        $amount = $stmt->fetchColumn();
+        if ($amount === false) {
+            $stmt = $pdo->prepare('SELECT amount_paise FROM dil_se_book_orders WHERE order_id = ? LIMIT 1');
+            $stmt->execute([$orderId]);
+            $amount = $stmt->fetchColumn();
+        }
+        // Same policy as the rest of the site: a partial refund keeps the gift, a full one takes it down.
+        if (max((int)($payment['amount_refunded'] ?? 0), (int)($refund['amount'] ?? 0)) < (int)$amount) {
+            return 'processed';
+        }
+        $pdo->prepare("UPDATE dil_se_book_payments SET status = 'refunded', refund_id = ?, payment_id = COALESCE(payment_id, ?) WHERE order_id = ?")
+            ->execute([mb_substr((string)($refund['id'] ?? ''), 0, 64), $paymentId, $orderId]);
+        // Only the order that paid for the book takes it down. A refunded duplicate leaves it up.
+        $pdo->prepare("UPDATE dil_se_book_orders SET payment_status = 'refunded', updated_at = ? WHERE order_id = ? AND payment_id = ?")->execute([$now, $orderId, $paymentId]);
+        return 'processed';
+    }
+    return 'ignored';
 }
 
 function dsbFormatOwnerRecord(array $row): array {

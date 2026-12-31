@@ -85,13 +85,6 @@ if (!is_array($event)) {
     jsonError(400, 'Malformed webhook JSON', 'invalid_json');
 }
 
-// Special gift orders live in special_orders. The handler is safe to repeat, so a redelivered event does no harm.
-require_once __DIR__ . '/lib/special_orders.php';
-$specialOrderId = specialOrderFor($pdo, $orderId, $paymentId);
-if ($specialOrderId !== null) {
-    jsonSuccess(['processed_status' => specialWebhook($pdo, $event, $specialOrderId, $paymentId, time())]);
-}
-
 // Idempotency check by X-Razorpay-Event-Id
 if ($eventId !== null) {
     $dupStmt = $pdo->prepare('SELECT id, processed_status FROM payment_webhook_logs WHERE event_id = ? LIMIT 1');
@@ -102,8 +95,10 @@ if ($eventId !== null) {
     }
 }
 
-$logId = 'wh_' . substr(bin2hex(random_bytes(6)), 0, 12);
-try {
+// Razorpay sends a failed event again. Work on it under its first log row: every step below is safe to repeat.
+$retrying = !empty($existingLog);
+$logId = $retrying ? (string)$existingLog['id'] : 'wh_' . substr(bin2hex(random_bytes(6)), 0, 12);
+if (!$retrying) try {
     $pdo->prepare(
         'INSERT INTO payment_webhook_logs (id, event_id, event_type, order_id, payment_id, signature_valid, payload_json, processed_status, created_at)
          VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)'
@@ -118,9 +113,12 @@ try {
         time(),
     ]);
 } catch (Throwable $e) {
-    // Unique constraint on event_id caught a concurrent duplicate delivery
+    // Unique constraint on event_id caught a concurrent duplicate delivery. Any other failure only loses the log row, never the payment.
     if ($eventId !== null) {
-        jsonSuccess(['duplicate' => true, 'event_id' => $eventId]);
+        $dupStmt->execute([$eventId]);
+        if ($dupStmt->fetch()) {
+            jsonSuccess(['duplicate' => true, 'event_id' => $eventId]);
+        }
     }
     logApiError('webhook_log_insert_failed', $e);
 }
@@ -128,6 +126,19 @@ try {
 $processedStatus = 'ignored';
 
 try {
+    // Special gifts and Dil Se Book keep their own orders. Their handlers are safe to repeat, so a redelivered event does no harm.
+    require_once __DIR__ . '/lib/special_orders.php';
+    require_once __DIR__ . '/lib/dil_se_book.php';
+    $specialOrderId = specialOrderFor($pdo, $orderId, $paymentId);
+    $bookOrderId = $specialOrderId === null ? dsbOrderFor($pdo, $orderId, $paymentId) : null;
+    if ($specialOrderId !== null || $bookOrderId !== null) {
+        $processedStatus = $specialOrderId !== null
+            ? specialWebhook($pdo, $event, $specialOrderId, $paymentId, time())
+            : dsbWebhook($pdo, $event, (string)$bookOrderId, $paymentId, time());
+        $pdo->prepare('UPDATE payment_webhook_logs SET processed_status = ? WHERE id = ?')->execute([$processedStatus, $logId]);
+        jsonSuccess(['processed_status' => $processedStatus]);
+    }
+
     if ($eventType === 'payment.captured' || $eventType === 'order.paid') {
         if ($orderId !== '' && preg_match('/^order_[A-Za-z0-9]+$/', $orderId) === 1 && $paymentId !== '') {
             $paidAmount = isset($paymentEntity['amount']) ? (int)$paymentEntity['amount'] : null;
@@ -160,6 +171,8 @@ try {
                         require_once __DIR__.'/lib/newyear_guest.php';
                         publishNewYearGuest($pdo, $orderId, $paymentId);
                     }
+                    require_once __DIR__ . '/lib/guest_claims.php';
+                    guestClaimDeliverForOrder($pdo, $orderId, trim((string)($cfg['razorpay_key_secret'] ?? '')), time());
                     metaCapiSendPurchase($pdo, [
                         'order_id' => $orderId,
                         'value' => ((int)($ordRow['amount_paise'] ?? ($paidAmount ?? 0))) / 100,
@@ -170,6 +183,14 @@ try {
                     ], $cfg);
                 }
             } catch (PaymentException $e) {
+                if ($e->errorCode === 'order_not_found') {
+                    // Not an order from this site. Answering with an error makes Razorpay repeat it for a day and then switch
+                    // the webhook off for everyone, so keep it in the log under a name the admin panel shows.
+                    $processedStatus = 'unmatched_order';
+                    $pdo->prepare('UPDATE payment_webhook_logs SET processed_status = ? WHERE id = ?')->execute([$processedStatus, $logId]);
+                    logApiError('webhook_unmatched_order', null, ['order_id' => $orderId]);
+                    jsonSuccess(['status' => $processedStatus]);
+                }
                 if ($e->errorCode === 'discount_reservation_invalid') {
                     // Captured payment conflicted with expired reservation: durable reconciliation row is persisted; initiate safe refund
                     $rfRes = executeReconciliationRefund($pdo, $orderId);

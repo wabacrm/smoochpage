@@ -1,6 +1,20 @@
 <?php
 declare(strict_types=1);
 
+/** Price in paise. src/special/prices.ts shows the same numbers; tests/special_checkout_test.php compares them. */
+const SPECIAL_GIFTS = [
+    'new-year-story' => ['name' => 'New Year 2027', 'paise' => 9900, 'path' => '/special/new-year'],
+    'birthday-island' => ['name' => 'Birthday Island', 'paise' => 14900, 'path' => '/special/island'],
+    'maan-jao-rooftop' => ['name' => 'Maan Jao', 'paise' => 9900, 'path' => '/special/sorry'],
+    'thank-you-khat' => ['name' => 'Thank You Khat', 'paise' => 2900, 'path' => '/special/thank-you'],
+    'rose-for-her' => ['name' => 'Rose for Her', 'paise' => 1900],
+    'your-eyes' => ['name' => 'Your Eyes', 'paise' => 2900],
+    'love-photo' => ['name' => 'I Love You', 'paise' => 1900],
+    'best-friend' => ['name' => 'My Bestie', 'paise' => 1900],
+    'photo-mosaic' => ['name' => 'It’s Always You', 'paise' => 2900],
+    'love-video' => ['name' => 'Love Video', 'paise' => 2900],
+];
+
 function sanitizeSpecialGift(array $raw, string $kind, callable $error): array {
     $birthday = $kind === 'bday';
     $out = ['kind'=>$kind, 'classic'=>!empty($raw['classic']), 'road'=>$birthday && !empty($raw['road'])];

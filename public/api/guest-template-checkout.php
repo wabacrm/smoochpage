@@ -10,6 +10,7 @@ require_once __DIR__ . '/lib/referrals.php';
 require_once __DIR__ . '/lib/guest_users.php';
 
 require_once __DIR__.'/lib/newyear_guest.php';
+require_once __DIR__ . '/lib/guest_claims.php';
 
 function ensureGuestGiftClaimsTable(PDO $pdo): void {
     $driver = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
@@ -296,68 +297,10 @@ if ($action === 'verify_payment') {
         jsonSuccess(['verified'=>true,'card_id'=>$cardId,'email'=>$claim['email'],'order_id'=>$orderId]);
     }
 
-    // Mint a 30-day CSPRNG claim token so the buyer can click from email, create/sign in with the exact email, and claim ownership.
-    $rawToken = bin2hex(random_bytes(32));
-    $tokenHash = hash('sha256', $rawToken);
-    $expiresAt = $now + (30 * 86400);
-    $claimUrl = 'https://smoochpage.store/claim?token=' . urlencode($rawToken);
-
-    $pdo->prepare(
-        'UPDATE guest_gift_claims
-         SET token_hash = ?, status = ?, expires_at = ?, updated_at = ?
-         WHERE id = ? AND status = \'pending_payment\''
-    )->execute([$tokenHash, 'paid', $expiresAt, $now, $claimId]);
-
-    // Send access email after flushing the payment-confirmed response so SMTP never blocks the customer
-    $claimUrl = 'https://smoochpage.store/claim?token=' . urlencode($rawToken);
+    // The webhook may get here first, or be the only one to. Both hand over the same link, and only one email goes out.
+    $claimUrl = guestClaimDeliver($pdo, $claim, $keySecret, $now);
     $email = (string)$claim['email'];
     $templateSlug = (string)$claim['template_slug'];
-    $templateName = ucwords(str_replace('-', ' ', $templateSlug));
-    $safeEmail = htmlspecialchars($email, ENT_QUOTES, 'UTF-8');
-    $safeOrder = htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8');
-    $safeName = htmlspecialchars($templateName, ENT_QUOTES, 'UTF-8');
-    $safeUrl = htmlspecialchars($claimUrl, ENT_QUOTES, 'UTF-8');
-
-    $html = <<<HTML
-<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:28px 24px;background:#ffffff;border:1px solid #f2dbe3;border-radius:18px;color:#1d1218;">
-  <div style="font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#c8385a;margin-bottom:8px;">Payment Confirmed</div>
-  <h1 style="font-size:24px;margin:0 0 12px;color:#1d1218;">Your {$safeName} is ready! 🎉</h1>
-  <p style="font-size:14.5px;line-height:1.6;color:#4a3340;margin:0 0 18px;">
-    Thank you for your order (<strong>{$safeOrder}</strong>). Click the button below to accept your gift, create or sign in to your SmoochPage account with <strong>{$safeEmail}</strong>, publish your private link, and track every view.
-  </p>
-  <div style="margin:24px 0;">
-    <a href="{$safeUrl}" style="display:inline-block;background:#c8385a;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 28px;border-radius:999px;">
-      Access Now &amp; Verify Email →
-    </a>
-  </div>
-  <p style="font-size:12.5px;line-height:1.5;color:#7a606c;margin:16px 0 0;">
-    Clicking <strong>Access Now</strong> verifies <strong>{$safeEmail}</strong> and opens your gift portal automatically — no password required.
-  </p>
-</div>
-HTML;
-
-    $guestUserId = (string)$claim['guest_user_id'];
-    register_shutdown_function(static function () use ($pdo, $email, $templateName, $orderId, $claimUrl, $html, $guestUserId, $claimId, $now): void {
-        if (function_exists('fastcgi_finish_request')) {
-            @fastcgi_finish_request();
-        }
-        try {
-            $mailRes = sendSmtpEmail($pdo, [
-                'to' => $email,
-                'subject' => "Your {$templateName} Gift Link — Order Confirmed",
-                'html' => $html,
-                'text' => "Payment confirmed for {$templateName} (Order {$orderId}). Accept and claim your gift using {$email}: {$claimUrl}",
-                'template_type' => 'guest_gift_claim',
-                'user_id' => $guestUserId,
-            ]);
-            if (!empty($mailRes['ok'])) {
-                $pdo->prepare('UPDATE guest_gift_claims SET email_sent_at = ?, updated_at = ? WHERE id = ?')
-                    ->execute([$now, $now, $claimId]);
-            }
-        } catch (Throwable $e) {
-            logApiError('guest_async_email_failed', $e, ['order_id' => $orderId]);
-        }
-    });
 
     try {
         $ordFeeStmt = $pdo->prepare('SELECT amount_paise, currency FROM orders WHERE order_id = ? LIMIT 1');
