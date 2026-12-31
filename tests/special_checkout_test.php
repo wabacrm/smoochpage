@@ -100,6 +100,30 @@ check(refused(fn() => $unlock($print, ['product' => 'love-video'])) === 'payment
 $hook('refund.processed', $ao['order_id'], 'pay_F', [], ['id' => 'rfnd_4', 'amount' => $ao['amount']]);
 check(refused(fn() => $unlock($print)) === 'payment_required', 'a refund locks the art again');
 
+// Coupons made in the admin panel
+$coupon = $pdo->prepare('INSERT INTO coupons (code, discount_type, discount_value, min_order_inr, max_uses, used_count, expires_at, is_active, created_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, 0)');
+foreach ([['HALF', 'percent', 50, 0, 1, $now + 60, 1], ['FLAT20', 'flat', 20, 0, null, null, 1], ['HUGE', 'flat', 5000, 0, null, null, 1], ['OFF', 'percent', 50, 0, null, null, 0], ['OLD', 'percent', 50, 0, null, $now - 1, 1], ['BIG', 'percent', 50, 150, null, null, 1]] as $row) { $coupon->execute($row); }
+$try = static fn(mixed $code) => specialCheckCoupon($pdo, ['product' => 'new-year-story', 'code' => $code, 'amount' => 1], $now);
+check($try(' half ') === ['code' => 'HALF', 'amount' => 4950, 'discount' => 4950] && $try('FLAT20')['amount'] === 7900, 'a coupon takes its percentage or rupees off');
+check($try('HUGE')['amount'] === 100, 'and always leaves a rupee to pay');
+foreach (['NOPE' => 'invalid_coupon', '' => 'invalid_coupon', 'OFF' => 'invalid_coupon', 'OLD' => 'expired_coupon', 'BIG' => 'coupon_min_not_met'] as $code => $why) { check(refused(fn() => $try((string)$code)) === $why, "a coupon that can't be used is refused: " . ($code ?: 'empty') . " ($why)"); }
+check(refused(fn() => $try(['HALF'])) === 'invalid_coupon', 'odd coupon input is refused');
+$story = $save($gift('nystory', ['letter' => 'Hello']));
+check($story['amount'] === 9900 && $order($story)['amount'] === 9900, 'the New Year gift is ₹99 without a coupon');
+check(refused(fn() => $order($story, ['coupon' => 'NOPE'])) === 'invalid_coupon', 'a bad coupon opens no payment');
+$half = $order($story, ['coupon' => 'half', 'amount' => 1]);
+check($half['amount'] === 4950 && end($asked) === 4950 && $order($story, ['coupon' => 'HALF'])['order_id'] === $half['order_id'], 'the server works out the discounted price, once per order');
+check((int)$one("SELECT used_count FROM coupons WHERE code = 'HALF'") === 0, 'a coupon isn’t used until the payment');
+check(refused(fn() => specialComplete($pdo, $half['order_id'], 'pay_wrong', 9900, $now)) === 'amount_mismatch', 'another amount doesn’t match the coupon order');
+$story = $save($gift('nystory', ['letter' => 'Hello']));
+$half = $order($story, ['coupon' => 'HALF']);
+$late = $order($save($gift('nystory', ['letter' => 'Late'])), ['coupon' => 'HALF']);
+$hook('payment.captured', $half['order_id'], 'pay_H', ['amount' => 4950]);
+specialComplete($pdo, $half['order_id'], 'pay_H', null, $now);
+check((int)$one('SELECT is_active FROM cards WHERE id = ?', [$story['id']]) === 1 && (int)$one("SELECT used_count FROM coupons WHERE code = 'HALF'") === 1, 'paying the discounted price delivers the gift and counts the coupon once');
+check(refused(fn() => $try('HALF')) === 'coupon_exhausted', 'a used-up coupon stops working');
+check(specialComplete($pdo, $late['order_id'], 'pay_L', 4950, $now)['fresh'], 'someone already paying with it still gets their gift');
+
 // Limits and tidying
 for ($i = 0; $i < SPECIAL_HOURLY_LIMIT; $i++) { $save($art, 'busy'); }
 check(refused(fn() => $save($art, 'busy')) === 'rate_limit_exceeded', 'one address can’t save without end');
@@ -148,6 +172,8 @@ try {
     check($post('razorpay-webhook.php', $event, ['X-Razorpay-Signature: nope'])['http'] === 400 && $get($s['id']) === 200, 'an unsigned webhook is refused');
     $r = $post('razorpay-webhook.php', $event, ['X-Razorpay-Signature: ' . hash_hmac('sha256', $event, 'test-hook')]);
     check($r['http'] === 200 && $get($s['id']) === 404, 'a signed refund takes the gift down');
+    $r = $post('special-checkout.php?action=coupon', ['product' => 'new-year-story', 'code' => 'flat20']);
+    check($r['http'] === 200 && $r['amount'] === 7900 && $post('special-checkout.php?action=coupon', ['product' => 'new-year-story', 'code' => 'x'])['http'] === 400, 'the coupon box gets its answer over the web');
     check($post('special-checkout.php?action=create_order', ['id' => 'x', 'token' => ['a']])['http'] === 404, 'odd input gets a plain answer');
 } finally {
     proc_terminate($server);

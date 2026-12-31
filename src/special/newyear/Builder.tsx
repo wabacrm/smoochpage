@@ -2,8 +2,9 @@ import {useMemo,useRef,useState,type ReactNode} from 'react'
 import {ArrowRight,ImagePlus,Play,X} from 'lucide-react'
 import {compressImageToDataUrl} from '../../utils/codec'
 import {Checkout} from '../Checkout'
+import {Coupon,type Applied} from '../Coupon'
 import {useDraft} from '../draft'
-import {stampOf,useOrder} from '../order'
+import {rupees,stampOf,useOrder} from '../order'
 import {prices} from '../prices'
 import {limits as max,maxShots,monthArt,months,newStory,relations,speakAs,type Shot,type Story as Data} from './model'
 import {Disco,scenes,Story,useParty} from './Story'
@@ -23,9 +24,10 @@ const steps=[
 function Group({title,hint,children,open}:{title:string,hint?:string,children:ReactNode,open?:boolean}){return <details open={open}><summary>{title}{hint&&<small>{hint}</small>}</summary>{children}</details>}
 export default function Builder(){
   const {value:d,set,back,forget}=useDraft<Data>('nystory',newStory),[step,go]=useState(0),[scene,show]=useState(0),[round,again]=useState(0),[view,look]=useState(false),[busy,wait]=useState(false),[error,warn]=useState('')
+  const [code,write]=useState(''),[coupon,apply]=useState<Applied|null>(null),full=prices['new-year-story']
   const party=useParty(),{feel}=party,order=useOrder('new-year-story'),form=useRef<HTMLDivElement>(null),now=steps[step]
   const card=useMemo(()=>({k:'nystory',s:'b',t:d.to,f:d.from,m:d.letter.slice(0,400),nystory:d}),[d]),end=step===steps.length-1
-  const stamp=useMemo(()=>end||order.saved?.url?stampOf(card):'',[card,end,order.saved?.url]),live=!!order.saved?.url&&order.saved.stamp===stamp
+  const stamp=useMemo(()=>end||order.saved?.url?stampOf(card):'',[card,end,order.saved?.url]),paid=!!order.saved?.url,live=paid&&order.saved?.stamp===stamp
   const update=(v:Partial<Data>)=>{set(o=>({...o,...v}));warn('')}
   const play=(i:number)=>{show(i);again(n=>n+1)}
   const move=(i:number)=>{go(i);play(at(steps[i].show));feel(i>step?'whoosh':'paper','pop');warn('');form.current?.scrollTo({top:0})}
@@ -62,6 +64,7 @@ export default function Builder(){
     <header><a href="/special">SmoochPage</a><nav aria-label="Edit or preview">{['Make','Preview'].map((v,i)=><button type="button" key={v} aria-pressed={view===!!i} onClick={()=>{look(!!i);feel('pop','tap')}}>{v}</button>)}</nav><button type="button" className="ny-link" disabled={busy} onClick={()=>{if(confirm('Start a fresh gift? This clears your photos and words.')){forget();order.keep(null);go(0);play(0);look(false);feel('paper','slap')}}}>Start over</button></header>
     <section className="ny-make-side">
       <ol className="ny-path">{steps.map((s,i)=><li key={s.name}><button type="button" aria-current={i===step?'step':undefined} data-was={i<step||undefined} onClick={()=>move(i)}><i/>{s.name}</button></li>)}</ol>
+      {!end&&<p className="ny-free">Creating and previewing is free. Sharing it is ₹{full}.</p>}
       <div className="ny-form" ref={form} key={step}>
         <img className="ny-host" key={now.owl+step} src={`/assets/new-year/owl-${now.owl}.webp`} width="288" height="360" alt="" onClick={()=>feel('giggle','pop')}/>
         <h1>{end&&d.to.trim()?<>A gift for <em>{d.to}</em></>:now.title}</h1><p className="ny-hostsay">{now.say}</p>
@@ -82,8 +85,9 @@ export default function Builder(){
             <Group title="Their resolutions, corrected" hint="the last one is permanent">{d.vows.map(([q,a],i)=><div className="ny-both" key={i}>{box(i===3?'This one gets the Permanent stamp':'They planned',q,max.vow,t=>pair('vows',i,0,t),{id:'v'+i})}{i<3&&box('Your version',a,max.vow,t=>pair('vows',i,1,t),{id:'w'+i})}</div>)}</Group></>}
           {step===4&&<><Group open title="Prizes on the wheel" hint="they win all six">{list('coupons',max.coupon,i=>'Prize '+(i+1))}</Group><Group open title="The contract" hint="three promises">{list('promises',max.promise,i=>'Promise '+(i+1))}</Group><Group title="A plan for every month" hint="January to December">{list('plans',max.plan,i=>monthArt[i]+' '+months[i])}</Group><Group title="Twelve wishes" hint="one in each grape">{list('grapes',max.grape,i=>'Grape '+(i+1))}</Group></>}
           {step===5&&<>{box('Your letter. Leave an empty line for a new paragraph.',d.letter,max.letter,t=>update({letter:t}),{rows:11,id:'letter'})}{box('The words their photo is made of',d.secret,max.secret,t=>update({secret:t}),{id:'secret'})}{box('The very last line',d.last,max.last,t=>update({last:t}),{id:'last'})}</>}
-          {end&&<div className="ny-till"><div className="ny-price"><img src="/assets/new-year/gift.webp" alt=""/><p><b>New Year 2027</b>{scenes.length} stops, {d.shots.length} photos, one letter</p><strong>₹{prices['new-year-story']}</strong></div><p>Pay once and get a private link. You decide when to send it.</p>
-            <Checkout order={order} stamp={stamp} price={prices['new-year-story']} to={d.to} from={d.from} body={()=>({card})} missing={missing}/></div>}
+          {end&&<div className="ny-till"><div className="ny-price"><img src="/assets/new-year/gift.webp" alt=""/><p><b>New Year 2027</b>{scenes.length} stops, {d.shots.length} photos, one letter</p><strong>{coupon&&!paid?<><s>₹{full}</s> ₹{rupees(coupon.amount)}</>:<>₹{full}</>}</strong></div>
+            {!paid&&<Coupon product="new-year-story" text={code} type={write} applied={coupon} apply={apply}/>}<p>Pay once and get a private link. You decide when to send it.</p>
+            <Checkout order={order} stamp={stamp} price={full} coupon={coupon} waiting={!coupon&&!!code.trim()} to={d.to} from={d.from} body={()=>({card})} missing={missing}/></div>}
         </fieldset>
         {(error||back&&!step)&&<p className="ny-warn" role="status">{error||'Welcome back. Your draft is right where you left it.'}</p>}
       </div>

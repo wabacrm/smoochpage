@@ -18,6 +18,8 @@ export async function call<T>(action:string,body:object,patience=30000):Promise<
   }catch(e){throw e instanceof CheckoutError?e:new CheckoutError('We couldn’t reach SmoochPage. Check your connection and try again.','offline')}
   finally{clearTimeout(timer)}
 }
+/** Rupees as people write them: 99, or 49.50. */
+export const rupees=(paise:number)=>paise%100?(paise/100).toFixed(2):String(paise/100)
 /** A short fingerprint, only used to notice that a gift has changed since it was saved. */
 export function stampOf(value:unknown){
   const s=JSON.stringify(value);let a=0xdeadbeef,b=0x41c6ce57
@@ -63,8 +65,8 @@ export function useOrder(key:Product){
     keep(next);return next
   }
   /** Opens Razorpay. Resolves true once the gift is live, false if the maker closed the window. */
-  async function pay(s:Saved,email:string,name:string):Promise<boolean>{
-    const [ready,o]=await Promise.all([loadRazorpayScript(),call<{order_id:string,amount:number,currency:string,key_id:string,label:string,email:string}>('create_order',{id:s.id,token:s.token,email,agreed:true})])
+  async function pay(s:Saved,email:string,name:string,coupon=''):Promise<boolean>{
+    const [ready,o]=await Promise.all([loadRazorpayScript(),call<{order_id:string,amount:number,currency:string,key_id:string,label:string,email:string}>('create_order',{id:s.id,token:s.token,email,agreed:true,coupon})])
       .catch(async e=>{if((e as CheckoutError).code==='gift_live'){await check();if(now.current?.url)return [true,null] as const}throw e})
     if(!o)return true
     const Checkout=(window as unknown as {Razorpay?:Razorpay}).Razorpay

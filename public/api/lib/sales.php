@@ -28,13 +28,19 @@ function salesSources(PDO $pdo): array {
     $sqlite = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
     $json = static fn(string $path): string => $sqlite ? "json_extract(s.buyer_json, '$path')" : "JSON_UNQUOTE(JSON_EXTRACT(s.buyer_json, '$path'))";
     $book = "CASE WHEN s.vol = 2 THEN 'dil-se-book-vol-2' ELSE 'dil-se-book-vol-1' END";
+    // Made by the first special gift checkout after coupons arrived there.
+    $coupon = static fn(string $column): string => "(SELECT c.$column FROM special_order_coupons c WHERE c.order_id = s.order_id)";
+    $coupons = !salesTableExists($pdo, 'special_order_coupons') ? [] : [
+        'coupon_code' => $coupon('coupon_code'), 'discount_paise' => "COALESCE({$coupon('discount_paise')}, 0)",
+        'original_amount_paise' => "s.amount_paise + COALESCE({$coupon('discount_paise')}, 0)", 'discount_source' => "CASE WHEN {$coupon('coupon_code')} IS NULL THEN 'none' ELSE 'coupon' END",
+    ];
     $own = array_combine(SALES_COLUMNS, array_map(static fn(string $c): string => "s.$c", SALES_COLUMNS));
     return [
         'orders' => ['source' => "'orders'"] + $own,
         'special_orders' => [
             'user_email' => 's.email', 'payment_id' => 's.payment_id', 'order_type' => "'special_gift'", 'plan' => "'special_gift'",
             'template_slug' => 's.product', 'status' => 's.status', 'failure_reason' => 's.note', 'paid_at' => 's.paid_at',
-        ],
+        ] + $coupons,
         'bouquet_orders' => [
             'user_id' => 's.user_id', 'user_email' => "COALESCE((SELECT u.email FROM users u WHERE u.id = s.user_id), '')", 'payment_id' => 's.payment_id',
             'order_type' => "'bouquet'", 'plan' => "'bouquet'", 'template_slug' => "'3d-bouquet'",
