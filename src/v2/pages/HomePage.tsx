@@ -1,7 +1,7 @@
 import { isNewYear } from '../components/newYearSchedule'
 import { NewYearSky, NewYearCreateLink } from '../components/NewYearSky'
 import { SpecialGiftsSection } from '../components/SpecialGiftsSection'
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -23,13 +23,17 @@ import {
   TESTIMONIALS,
   type TestimonialItem,
 } from '../data/catalog';
-import { SakuraValleyHeroCanvas } from '../components/SakuraValleyHeroCanvas';
 import { MohitNavbar } from '../../mohit/components/MohitNavbar';
 import '../../mohit/mohit.css';
 import { Footer } from '../components/Footer';
 import { OccasionPillStrip } from '../components/Navbar';
 import { SmoochBotWidget } from '../components/SmoochBotWidget';
 import '../v2-theme.css';
+
+// Three.js is heavy, so it only downloads on days this scene is shown.
+const SakuraValleyHeroCanvas = lazy(() =>
+  import('../components/SakuraValleyHeroCanvas').then((m) => ({ default: m.SakuraValleyHeroCanvas })),
+);
 
 interface ChatMessage {
   id: string;
@@ -280,7 +284,7 @@ export const HomePage: React.FC = () => {
           1. HERO — Exact Cutiepage-Style Centered Hero + 3D Sakura Valley
           ============================================================ */}
       <section className="relative overflow-hidden px-4 sm:px-8 pt-6 sm:pt-9 pb-12 sm:pb-16 flex items-start justify-center">
-        {!celebrating && <SakuraValleyHeroCanvas />}
+        {!celebrating && <Suspense fallback={null}><SakuraValleyHeroCanvas /></Suspense>}
 
         <div className="relative z-10 w-full max-w-[920px] mx-auto text-center flex flex-col items-center">
           {celebrating ? <NewYearSky /> : <NewYearCreateLink />}
@@ -456,6 +460,8 @@ export const HomePage: React.FC = () => {
                   className="absolute left-0 top-3 w-[108px] h-[116px] rounded-[14px] bg-white p-1.5 shadow-[0_14px_28px_-14px_rgba(59,29,42,0.38)] border border-[#F2DCE4] -rotate-[11deg] transition-transform duration-300 group-hover:-rotate-[15deg] group-hover:-translate-x-2"
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src="/assets/om/om-hp-g-surprise-v2.webp"
                     alt="Proposal gift"
                     className="h-[82px] w-full rounded-[9px] object-cover"
@@ -469,6 +475,8 @@ export const HomePage: React.FC = () => {
                   className="absolute left-[64px] top-0 z-10 w-[114px] h-[124px] rounded-[14px] bg-white p-1.5 shadow-[0_18px_34px_-14px_rgba(168,40,78,0.42)] border border-[#F2DCE4] -rotate-[1deg] transition-transform duration-300 group-hover:-translate-y-1.5 group-hover:scale-[1.03]"
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src="/assets/om/om-hp-g-birthday-v2.webp"
                     alt="Birthday gift"
                     className="h-[88px] w-full rounded-[9px] object-cover"
@@ -482,6 +490,8 @@ export const HomePage: React.FC = () => {
                   className="absolute right-0 top-3 w-[108px] h-[116px] rounded-[14px] bg-white p-1.5 shadow-[0_14px_28px_-14px_rgba(59,29,42,0.38)] border border-[#F2DCE4] rotate-[10deg] transition-transform duration-300 group-hover:rotate-[14deg] group-hover:translate-x-2"
                 >
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src="/assets/tpl-christmas-3d.jpg"
                     alt="New Year 2027"
                     className="h-[82px] w-full rounded-[9px] object-cover"
@@ -525,6 +535,8 @@ export const HomePage: React.FC = () => {
                       style={{ backgroundColor: occ.bg }}
                     >
                       <img
+                        loading="lazy"
+                        decoding="async"
                         src={occ.image}
                         alt={occ.title}
                         className={`h-full w-full object-cover transition-transform duration-500 hover:scale-105 ${
@@ -620,6 +632,8 @@ export const HomePage: React.FC = () => {
             </div>
             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden border-4 border-white/85 shadow-md shrink-0 bg-white">
               <img
+                loading="lazy"
+                decoding="async"
                 src="/assets/mascot-artist.jpg"
                 alt="Design your own gift"
                 className="h-full w-full object-cover"
@@ -756,6 +770,8 @@ export const HomePage: React.FC = () => {
               <div className="relative overflow-hidden rounded-[28px] bg-[#FFF3F6] aspect-[9/19]">
                 <img
                   key={HOW_IT_WORKS_STEPS[activeStep].number}
+                  loading="lazy"
+                  decoding="async"
                   src={HOW_IT_WORKS_STEPS[activeStep].image}
                   alt={HOW_IT_WORKS_STEPS[activeStep].title}
                   className="h-full w-full object-cover anim-pop"
@@ -787,7 +803,11 @@ export const HomePage: React.FC = () => {
         </div>
 
         <div className="cp-marquee-mask w-full overflow-hidden py-2">
-          <div className="cp-marquee-track">
+          {/* The first picture to load brings the rest, so none pop in while the row slides. */}
+          <div
+            className="cp-marquee-track"
+            onLoad={(e) => e.currentTarget.querySelectorAll('img').forEach((i) => { i.loading = 'eager' })}
+          >
             {[...TESTIMONIALS, ...TESTIMONIALS].map((item, idx) => (
               <button
                 key={`${item.id}-${idx}`}
@@ -797,6 +817,8 @@ export const HomePage: React.FC = () => {
               >
                 <div className="aspect-[4/5] w-full overflow-hidden rounded-[12px] bg-[#FFF3F6] mb-3.5">
                   <img
+                    loading="lazy"
+                    decoding="async"
                     src={item.image}
                     alt={item.source}
                     className="h-full w-full object-cover object-top"

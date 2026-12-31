@@ -77,6 +77,15 @@ export function startConfetti(canvas: HTMLCanvasElement) {
     canvas.parentElement?.toggleAttribute('data-seen', seen)
     run()
   }, { threshold: 0.12 })
+  // The moving pictures only download once the visitor is getting close.
+  const near = new IntersectionObserver(([e]) => {
+    if (!e.isIntersecting) return
+    canvas.parentElement?.setAttribute('data-near', '')
+    // Browsers skip lazy pictures that are scrolled out sideways, so swiping would show blanks.
+    canvas.parentElement?.querySelectorAll('img').forEach((i) => { i.loading = 'eager' })
+    near.disconnect()
+  }, { rootMargin: '700px' })
+  near.observe(canvas)
   size.observe(canvas)
   watch.observe(canvas)
   document.addEventListener('visibilitychange', run)
@@ -86,6 +95,7 @@ export function startConfetti(canvas: HTMLCanvasElement) {
       cancelAnimationFrame(frame)
       size.disconnect()
       watch.disconnect()
+      near.disconnect()
       document.removeEventListener('visibilitychange', run)
     },
   }

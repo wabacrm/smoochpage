@@ -98,7 +98,7 @@ export const SmoochBotWidget: React.FC = () => {
           <div className="px-4 py-3.5 bg-gradient-to-r from-[#A8284E] to-[#BA385E] text-white flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <img
-                src="/logo.png"
+                src="/logo-small.webp"
                 alt="Smooch AI"
                 className="h-9 w-9 rounded-full bg-white p-1 object-contain"
               />
@@ -231,7 +231,7 @@ export const SmoochBotWidget: React.FC = () => {
           {open ? (
             <X className="h-6 w-6 text-[#A8284E]" />
           ) : (
-            <img src="/logo.png" alt="Smooch AI" className="h-full w-full object-contain" />
+            <img src="/logo-small.webp" alt="Smooch AI" className="h-full w-full object-contain" />
           )}
         </button>
       </div>
