@@ -133,6 +133,12 @@ export function createSound(track: Track = 'moonlit') {
       } catch { enabled = false }
       return enabled
     },
+    /** Some phones refuse or interrupt sound. Call from a touch to pick it up again; does nothing while muted. */
+    resume() {
+      if (!ctx || !enabled) return
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+      if (music?.paused) void music.play().catch(() => {})
+    },
     close() {
       if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility)
       music?.pause(); music = undefined

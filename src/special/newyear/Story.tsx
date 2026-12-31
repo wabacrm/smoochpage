@@ -1,4 +1,5 @@
-import {useCallback,useEffect,useMemo,useRef,useState,type FC} from 'react'
+import {useCallback,useEffect,useMemo,useRef,useState,type FC,type SyntheticEvent} from 'react'
+import {Volume2,VolumeX} from 'lucide-react'
 import {createSound} from '../../utils/sfx'
 import {haptic} from '../../utils/haptics'
 import {shotsOf,type Story as Data} from './model'
@@ -12,16 +13,18 @@ export const scenes=line.map(([name])=>name)
 const midnight=scenes.indexOf('Midnight')
 /** The music, the sound effects and the buzz. The creator and its preview share one, so two tunes never play at once. */
 export function useParty(){
-  const [audio]=useState(()=>createSound('party')),[on,set]=useState(false),touched=useRef(false)
+  const [audio]=useState(()=>createSound('party')),[on,set]=useState(false),[started,start]=useState(false),begun=useRef(false)
   useEffect(()=>()=>audio.close(),[audio])
   const feel=useCallback<Stage['feel']>((cue,buzz)=>{audio.play(cue);if(buzz)haptic(buzz)},[audio]),tune=useCallback<Stage['tune']>(t=>audio.tune(t),[audio])
-  const toggle=useCallback(()=>{touched.current=true;set(audio.toggle());haptic('tap')},[audio])
-  // Browsers only allow sound after a touch, so the first touch anywhere starts the music.
-  const wake=useCallback(()=>{if(!touched.current){touched.current=true;set(audio.toggle())}},[audio])
-  return useMemo(()=>({on,feel,tune,toggle,wake}),[on,feel,tune,toggle,wake])
+  const toggle=useCallback(()=>{begun.current=true;start(true);set(audio.toggle());haptic('tap')},[audio])
+  // Browsers only allow sound after a touch, so the first touch anywhere starts the music. The sound buttons do that themselves.
+  const wake=useCallback((e:SyntheticEvent)=>{if((e.target as Element).closest('.ny-sound,.ny-speaker'))return;if(begun.current)audio.resume();else{begun.current=true;start(true);set(audio.toggle())}},[audio])
+  return useMemo(()=>({on,started,feel,tune,toggle,wake}),[on,started,feel,tune,toggle,wake])
 }
 export type Party=ReturnType<typeof useParty>
 export function Disco({party}:{party:Party}){return <button type="button" className="ny-sound" aria-label={party.on?'Mute the music':'Play the music'} aria-pressed={party.on} onPointerUp={e=>e.stopPropagation()} onClick={party.toggle}/>}
+/** Sound is on unless it is muted. Until the first touch lets it play, the button says how to hear it. */
+function Speaker({party:{on,started,toggle}}:{party:Party}){return <button type="button" className="ny-speaker" aria-label={!started?'Tap for sound':on?'Mute the sound':'Turn the sound on'} onPointerUp={e=>e.stopPropagation()} onClick={toggle}>{on||!started?<Volume2 size={21}/>:<VolumeX size={21}/>}{!started&&<span>Tap for sound</span>}</button>}
 type Props={data:Data,preview?:boolean,demo?:boolean,start?:number,party?:Party}
 /** The whole gift. Each stop appears when the one before it is finished, so nothing is given away early. */
 export function Story({party,...rest}:Props){return party?<Again {...rest} party={party}/>:<Alone {...rest}/>}
@@ -37,9 +40,9 @@ function Run({data,preview,demo,start,restart,party}:Required<Props>&{restart:()
   const go=(i:number)=>{see(s=>s.includes(i)?s:[...s,i].sort((a,b)=>a-b));requestAnimationFrame(()=>requestAnimationFrame(()=>{const el=scroll.current?.querySelector<HTMLElement>(`[data-at="${i}"]`);if(el)scroll.current!.scrollTo({top:el.offsetTop,behavior:calm?'auto':'smooth'})}))}
   const shots=useMemo(()=>shotsOf(data),[data]),jump=useRef(go);useEffect(()=>{jump.current=go})
   const stage=useMemo<Stage>(()=>({d:data,shots,feel,calm,keep,preview,demo,restart,midnight:()=>jump.current(midnight),tune,layer}),[data,shots,feel,calm,keep,preview,demo,restart,tune,layer])
-  return <StageContext value={stage}><div className="sp-gift ny" role="region" aria-label={'A New Year gift for '+data.to} data-haptics="custom" onPointerUpCapture={wake} onKeyDownCapture={wake}>
+  return <StageContext value={stage}><div className="sp-gift ny" role="region" aria-label={'A New Year gift for '+data.to} data-haptics="custom" onPointerUpCapture={wake} onClickCapture={wake} onKeyDownCapture={wake}>
     <div className="ny-scroll" ref={scroll}>{seen.map((i,k)=>{const At=line[i][1];return <div key={i} data-at={i} className="ny-stop"><At last={k===seen.length-1} next={()=>go(Math.min(line.length-1,i+1))}/></div>})}</div>
-    <Disco party={party}/>
+    <Disco party={party}/><Speaker party={party}/>
     <div ref={put} className="ny-layer"/>
   </div></StageContext>
 }
