@@ -1,6 +1,7 @@
 export type Cue = 'paper'|'key'|'wax'|'pop'|'ping'|'tick'|'slap'|'shutter'|'chime'|'lock'|'stamp'|'heat'
   |'knock'|'creak'|'blow'|'burst'|'step'|'sparkle'|'bubble'|'whoosh'|'boing'|'giggle'|'type'|'fire'|'motor'
-type Track = 'moonlit'|'terrace'|'island'
+  |'rise'|'boom'|'smash'|'cracker'|'scratch'|'ring'|'fanfare'|'clock'|'fizz'
+export type Track = 'moonlit'|'terrace'|'island'|'party'|'harp'
 type Voice = {delay?:number, noise?:boolean, volume?:number, wave?:OscillatorType}
 
 export function createSound(track: Track = 'moonlit') {
@@ -13,11 +14,11 @@ export function createSound(track: Track = 'moonlit') {
   function background(audio: AudioContext) {
     if (typeof Audio === 'undefined') return
     if (!music) {
-      music = new Audio('/assets/gift-scenes/'+track+'.mp3')
+      music = new Audio(track==='party'?'/assets/new-year/party.mp3':track==='harp'?'/assets/new-year/auld-harp.mp3':'/assets/gift-scenes/'+track+'.mp3')
       music.loop = true
       const volume = audio.createGain()
       // Level-match the three local masters before the shared mute gain.
-      volume.gain.value = {moonlit:.93,terrace:.8,island:.31}[track]
+      volume.gain.value = {moonlit:.93,terrace:.8,island:.31,party:.42,harp:.7}[track]
       audio.createMediaElementSource(music).connect(volume).connect(master)
     }
     if (enabled) void music.play().catch(() => {})
@@ -96,11 +97,27 @@ export function createSound(track: Track = 'moonlit') {
       case 'boing': for (let i=0;i<5;i++) hit(i%2?210:390,i%2?390:170,.085,{delay:i*.075,volume:.17/(1+i*.4),wave:'triangle'}); break
       case 'giggle': [0,1,2,3,4].forEach(i => hit(640+i%2*130-i*18,820+i%2*90-i*24,.075,{delay:i*.105,volume:.1,wave:'triangle'})); break
       case 'fire': for (let i=0;i<7;i++) air(1800+Math.random()*2600,700,.035,.15,i*.1+Math.random()*.06); break
-      case 'motor': hit(68,112,.8,{volume:.13,wave:'sawtooth'}); hit(520,520,.11,{delay:.85,volume:.09,wave:'square'}); hit(520,520,.16,{delay:1.02,volume:.09,wave:'square'})
+      case 'motor': hit(68,112,.8,{volume:.13,wave:'sawtooth'}); hit(520,520,.11,{delay:.85,volume:.09,wave:'square'}); hit(520,520,.16,{delay:1.02,volume:.09,wave:'square'}); break
+      case 'rise': hit(380,1900,.55,{volume:.05}); air(900,3600,.5,.05); break
+      case 'boom': hit(120,34,.5,{volume:.42}); air(900,140,.42,.4); for (let i=0;i<9;i++) air(2600+Math.random()*3600,1600,.04,.1,.16+Math.random()*.6); break
+      case 'smash': air(7200,2100,.3,.55); hit(150,44,.24,{volume:.4}); for (let i=0;i<8;i++) {const f=2300+Math.random()*3300; hit(f,f*.93,.26,{delay:.03+Math.random()*.3,volume:.06})} break
+      case 'cracker': hit(190,40,.24,{volume:.55}); air(3400,260,.2,.85); air(5600,1500,.09,.3,.07); break
+      case 'scratch': air(700,3100,.085,.3); air(3000,560,.11,.3,.085); break
+      case 'ring': for (const delay of [0,.42]) for (let i=0;i<5;i++) {hit(880,880,.05,{delay:delay+i*.06,volume:.08,wave:'triangle'}); hit(1108,1108,.05,{delay:delay+.03+i*.06,volume:.07,wave:'triangle'})} break
+      case 'fanfare': [523,659,784,1047,1319].forEach((f,i) => {hit(f,f,i===4?.9:.2,{delay:i*.1,volume:.1,wave:'triangle'}); hit(f/2,f/2,i===4?.8:.2,{delay:i*.1,volume:.08})}); break
+      case 'clock': hit(1900,1500,.03,{volume:.17}); hit(196,196,.5,{volume:.16}); break
+      case 'fizz': for (let i=0;i<14;i++) air(3800+Math.random()*3800,2600,.03,.09,Math.random()*.5)
     }
   }
   return {
     play,
+    /** Changes the tune. If music is on, the new one starts at once. */
+    tune(next: Track) {
+      if (next === track) return
+      track = next
+      music?.pause(); music = undefined
+      if (ctx && enabled) background(ctx)
+    },
     toggle() {
       try {
         if (!ctx) {

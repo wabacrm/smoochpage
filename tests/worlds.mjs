@@ -34,10 +34,10 @@ test('all guided island stops reachable with and without road trip',()=>{
 import {modes} from '../src/special/ascii/engine.ts'
 import {resolveClientSeoMeta} from '../src/seo/policy.ts'
 import {isPrivateOrRecipientPath} from '../src/utils/analytics.ts'
-import {existsSync} from 'node:fs'
+import {existsSync,readFileSync} from 'node:fs'
 test('all gallery, recipient, creator and art routes resolve without analytics',()=>{
-  const routes=['/special','/special/art','/special/thank-you','/special/create/thank-you','/special/sorry','/special/create/sorry','/special/island','/special/create/island',...modes.map(([slug])=>'/special/'+slug)]
-  assert.equal(routes.length,14)
+  const routes=['/special','/special/art','/special/thank-you','/special/create/thank-you','/special/sorry','/special/create/sorry','/special/island','/special/create/island','/special/new-year','/special/create/new-year',...modes.map(([slug])=>'/special/'+slug)]
+  assert.equal(routes.length,16)
   for(const route of routes){
     assert.ok(isPrivateOrRecipientPath(route),route)
     assert.ok(!resolveClientSeoMeta(route,[]).title.includes('Not Found'),route)
@@ -59,4 +59,11 @@ test('special pages load one stylesheet, so the build cannot reorder their style
   const files=execFileSync('grep',['-rhE',"^import .*\\.css'",'src/special','--include=*.tsx'],{encoding:'utf8'}).trim().split('\n')
   assert.ok(files.length>5)
   for(const line of files)assert.match(line,/\/all\.css'$/)
+})
+
+test('the New Year gift on /special costs what the catalogue charges',()=>{
+  const read=f=>readFileSync(f,'utf8'),near=(text,key,re)=>Number(text.slice(text.indexOf(key)).match(re)[1])
+  const shelf=near(read('src/special/Shelf.tsx'),"'/create/new-year-2027-3d'",/',(\d+)\]/)
+  assert.equal(shelf,near(read('public/api/lib/catalog.php'),"'template_key' => 'newyear3d'",/'price_inr' => (\d+)/))
+  assert.equal(shelf,near(read('src/mohit/data/catalog.ts'),"templateKey: 'newyear3d'",/price: (\d+)/))
 })

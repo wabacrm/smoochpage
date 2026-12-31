@@ -19,6 +19,7 @@ require_once __DIR__ . '/meta_capi.php';
 
 /** Price in paise. src/special/prices.ts shows the same numbers; tests/special_checkout_test.php compares them. */
 const SPECIAL_GIFTS = [
+    'new-year-story' => ['name' => 'New Year 2027', 'paise' => 9900, 'path' => '/special/new-year'],
     'birthday-island' => ['name' => 'Birthday Island', 'paise' => 14900, 'path' => '/special/island'],
     'maan-jao-rooftop' => ['name' => 'Maan Jao', 'paise' => 9900, 'path' => '/special/sorry'],
     'thank-you-khat' => ['name' => 'Thank You Khat', 'paise' => 2900, 'path' => '/special/thank-you'],

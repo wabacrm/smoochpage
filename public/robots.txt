@@ -14,6 +14,8 @@ Disallow: /partner
 Disallow: /r
 Disallow: /old
 Disallow: /special
+Disallow: /newyear
+Disallow: /new-year-2027
 Disallow: /bouquet/create
 Disallow: /bouquet/preview
 Disallow: /bouquet/checkout

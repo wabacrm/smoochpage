@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 const ALLOWED_CARD_TEMPLATE_KEYS = [
-    'sorry', 'miss', 'thanks', 'bday', 'love', 'cheer',
+    'sorry', 'miss', 'thanks', 'nystory', 'bday', 'love', 'cheer',
     'loveos', 'bestie', 'membook', 'diwali', 'dinner', 'starlight', 'boardexam', 'openwhen', 'photopuzzle', 'midnightbday', 'bdaycountdown', 'missionmanana', 'bestieworld', 'dilsefm', 'littleworld', 'ourlittleworld', 'supposedtobehere', 'makeyourown', 'oursong', 'nightoflights', 'dilsebook', 'museum3d', 'christmas3d', 'newyear3d', 'dreamybday', 'album3d', 'myhero',
 ];
 
@@ -56,7 +56,7 @@ function isSafeGiftPhoto(mixed $url, int $maxLength): bool {
  * so this is what keeps a special gift out of the free card API.
  */
 function specialGiftProduct(array $clean): ?string {
-    $products = ['bday' => 'birthday-island', 'sorry' => 'maan-jao-rooftop', 'thanks' => 'thank-you-khat'];
+    $products = ['bday' => 'birthday-island', 'sorry' => 'maan-jao-rooftop', 'thanks' => 'thank-you-khat', 'nystory' => 'new-year-story'];
     $key = (string)($clean['k'] ?? '');
     return isset($products[$key]) && !empty($clean[$key]) ? $products[$key] : null;
 }
@@ -1531,6 +1531,13 @@ function sanitizeCardPayloadWithCallback(array $data, callable $onError): array 
     if (in_array($tplKey,['sorry','bday'],true) && ($data[$tplKey]['kind']??null)===$tplKey) {
         require_once __DIR__.'/special_gifts.php';
         $clean[$tplKey]=sanitizeSpecialGift($data[$tplKey],$tplKey,$onError);
+    }
+    if ($tplKey === 'nystory' && isset($data['nystory'])) {
+        if (!is_array($data['nystory'])) {
+            $onError(400, 'Invalid New Year gift', 'invalid_new_year');
+        }
+        require_once __DIR__.'/special_gifts.php';
+        $clean['nystory'] = sanitizeNewYearStory($data['nystory'], $onError);
     }
     if ($tplKey === 'thanks' && isset($data['thanks'])) {
         $khat = $data['thanks'];
