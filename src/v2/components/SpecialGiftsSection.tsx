@@ -73,7 +73,7 @@ export function SpecialGiftsSection() {
             <Link key={s.to} to={s.to} className="hsg-card" onPointerMove={tilt} onPointerLeave={flat}>
               <span className="hsg-body">
                 <img src={`${pics}${s.img}.webp`} alt="" width="560" height="640" loading="lazy" decoding="async" />
-                {s.pair && <i className={`hsg-pair ${s.img}`} aria-hidden="true" />}
+                {s.pair && <i className={`hsg-pair hsg-${s.img}`} aria-hidden="true" />}
                 <b className="hsg-price">₹{prices[s.product]}</b>
                 <strong>{s.name}{s.deep && <> <em>3D</em></>}</strong>
                 <span className="hsg-line">{s.line}</span>

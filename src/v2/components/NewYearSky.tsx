@@ -65,33 +65,33 @@ export function NewYearSky() {
   }, [])
   const seconds = Math.max(0, Math.ceil((midnight-now)/1000))
   const clock = [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60]
-  return <section className="ny-sky" aria-label="New Year celebration">
-    <div className="ny-night" aria-hidden="true">
-      <div className="ny-street" />
+  return <section className="nyh-sky" aria-label="New Year celebration">
+    <div className="nyh-night" aria-hidden="true">
+      <div className="nyh-street" />
       <canvas ref={canvas}/>
       {[10,27,74,91].map((x,i)=><img key={x} src={art+'lantern.webp'} alt="" style={{left:x+'%',animationDelay:-i*3+'s'}}/>)}
     </div>
-    <button className="ny-audio" aria-label="Celebration sound" aria-pressed={audible}
+    <button className="nyh-audio" aria-label="Celebration sound" aria-pressed={audible}
       onClick={()=>setAudible(sound.current?.toggle() ?? false)}>
       {audible ? <Volume2 size={18}/> : <VolumeX size={18}/>}
     </button>
-    <Link className="ny-title" to="/new-year-2027">{seconds?'Midnight in India':'Happy New Year'} <em>2027</em></Link>
-    {seconds>0 && <div className="ny-clock">
+    <Link className="nyh-title" to="/new-year-2027">{seconds?'Midnight in India':'Happy New Year'} <em>2027</em></Link>
+    {seconds>0 && <div className="nyh-clock">
       {clock.map((n,i)=><span key={i}><b key={n}>{String(n).padStart(2,'0')}</b>{['hrs','min','sec'][i]}</span>)}
     </div>}
-    <button className="ny-owl" aria-label="Light the firecracker" aria-disabled={!!scene} onClick={()=>launch.current()}>
-      <img key={scene} className="ny-bird" fetchPriority="high" src={art+'owl-'+scenes[scene][0]+'.webp'} alt=""/>
+    <button className="nyh-owl" aria-label="Light the firecracker" aria-disabled={!!scene} onClick={()=>launch.current()}>
+      <img key={scene} className="nyh-bird" fetchPriority="high" src={art+'owl-'+scenes[scene][0]+'.webp'} alt=""/>
       <span aria-live="polite">{scene||!round?scenes[scene][1]:replies[(round-1)%3]}</span>
-      <img className="ny-cracker" src={art+'cracker.webp'} alt=""/>
+      <img className="nyh-cracker" src={art+'cracker.webp'} alt=""/>
       <i aria-hidden="true">✴</i>
     </button>
     <NewYearCreateLink />
-    {createPortal(<canvas className="ny-show" ref={overlay} aria-hidden="true"/>,document.body)}
+    {createPortal(<canvas className="nyh-show" ref={overlay} aria-hidden="true"/>,document.body)}
   </section>
 }
 
 export function NewYearCreateLink() {
-  return <Link className="ny-create" to="/special/create/new-year">
+  return <Link className="nyh-create" to="/special/create/new-year">
     <Sparkles size={15} aria-hidden="true" />
     Create New Year Surprise
   </Link>

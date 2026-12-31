@@ -163,27 +163,30 @@ export function injectMetaPixel(pixelId: string): boolean {
   return true;
 }
 
+function startGtag(): NonNullable<Window['gtag']> {
+  window.dataLayer = window.dataLayer || [];
+  // Google ignores commands queued as plain arrays. They have to be `arguments` objects.
+  window.gtag ??= function gtag() {
+    window.dataLayer?.push(arguments);
+  };
+  return window.gtag;
+}
+
 export function injectGA4(ga4Id: string): boolean {
   if (!isValidGa4Id(ga4Id)) return false;
   if (document.getElementById('rz-ga4')) return true;
   const cleanId = ga4Id.trim();
 
-  window.dataLayer = window.dataLayer || [];
-  if (typeof window.gtag !== 'function') {
-    window.gtag = function gtag(...args: unknown[]) {
-      // GA4 gtag expects Arguments-like entries in dataLayer
-      window.dataLayer?.push(args);
-    };
-  }
+  const gtag = startGtag();
 
   appendExternalScript(
     'rz-ga4',
     `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(cleanId)}`
   );
-  window.gtag('js', new Date());
+  gtag('js', new Date());
   activeGa4Id = cleanId;
   setGa4Disabled(!shouldAllowTracking(window.location.pathname));
-  window.gtag('config', cleanId);
+  gtag('config', cleanId);
   return true;
 }
 
@@ -416,14 +419,11 @@ export async function trackConfirmedPurchase(input: {
     }
 
     if (ga4Id && typeof window.gtag !== 'function') {
-      window.dataLayer = window.dataLayer || [];
-      window.gtag = function gtag(...args: unknown[]) {
-        window.dataLayer?.push(args);
-      };
+      const gtag = startGtag();
       appendExternalScript('rz-ga4', `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`);
-      window.gtag('js', new Date());
+      gtag('js', new Date());
       activeGa4Id = ga4Id;
-      window.gtag('config', ga4Id, { send_page_view: false });
+      gtag('config', ga4Id, { send_page_view: false });
     }
 
     let emitted = false;

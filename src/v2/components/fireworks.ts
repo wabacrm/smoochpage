@@ -38,7 +38,7 @@ export function startSky(canvas:HTMLCanvasElement, overlay:HTMLCanvasElement, pl
     overlay.width=width*dpr
     overlay.height=height*dpr
     show.setTransform(dpr,0,0,dpr,0,0)
-    const start=canvas.closest('section')!.querySelector('.ny-cracker')!.getBoundingClientRect()
+    const start=canvas.closest('section')!.querySelector('.nyh-cracker')!.getBoundingClientRect()
     const x=width/2,y=height*.43
     // Sample the lettering once, then give each spark its own flight path.
     const mask=document.createElement('canvas')
