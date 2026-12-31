@@ -17,6 +17,8 @@ try {
     switch ($action) {
         case 'save':
             jsonSuccess(specialSave($pdo, $body, getUnlockIpHash(), $now));
+        case 'coupon':
+            jsonSuccess(specialCheckCoupon($pdo, $body, $now));
         case 'create_order':
             jsonSuccess(specialCreateOrder($pdo, $body, $cfg, getUnlockIpHash(), $now));
         case 'verify':

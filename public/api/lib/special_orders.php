@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/card_payload.php';
 require_once __DIR__ . '/special_gifts.php';
+require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/bouquet_payments.php';
 require_once __DIR__ . '/guest_users.php';
 require_once __DIR__ . '/rate_limit.php';
@@ -63,6 +64,12 @@ function ensureSpecialGiftTables(PDO $pdo): void {
         paid_at INTEGER DEFAULT NULL,
         email_sent_at INTEGER DEFAULT NULL" . ($mysql ? ', INDEX idx_so_gift (gift_id), INDEX idx_so_payment (payment_id), INDEX idx_so_ip (ip_hash, created_at)' : '') . "
     )$end");
+    // Its own table, so orders already on the live site don't need changing.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS special_order_coupons (
+        order_id VARCHAR(64) PRIMARY KEY,
+        coupon_code VARCHAR(32) NOT NULL,
+        discount_paise INTEGER NOT NULL
+    )$end");
 }
 
 function specialIsArt(string $product): bool {
@@ -71,6 +78,38 @@ function specialIsArt(string $product): bool {
 
 function specialPrice(string $product, array $payload): int {
     return SPECIAL_GIFTS[$product]['paise'] + ($product === 'birthday-island' && !empty($payload['bday']['road']) ? SPECIAL_ROAD_TRIP_PAISE : 0);
+}
+
+/** What a coupon from the admin panel takes off this price. Percentages and limits work as they do for the other templates. */
+function specialCoupon(PDO $pdo, mixed $typed, int $amount, int $now): array {
+    $code = normalizeCouponCode(is_string($typed) ? $typed : '');
+    $stmt = $pdo->prepare('SELECT * FROM coupons WHERE code = ? LIMIT 1');
+    $stmt->execute([$code]);
+    $coupon = $stmt->fetch(PDO::FETCH_ASSOC);
+    $problem = match (true) {
+        !$coupon || !(bool)$coupon['is_active'] => ['That coupon code isn’t valid.', 'invalid_coupon'],
+        $coupon['expires_at'] !== null && (int)$coupon['expires_at'] < $now => ['That coupon code has expired.', 'expired_coupon'],
+        $coupon['max_uses'] !== null && (int)$coupon['used_count'] >= (int)$coupon['max_uses'] => ['That coupon code has been used up.', 'coupon_exhausted'],
+        (int)$coupon['min_order_inr'] * 100 > $amount => ['That coupon code needs an order of at least ₹' . (int)$coupon['min_order_inr'] . '.', 'coupon_min_not_met'],
+        default => null,
+    };
+    if ($problem) {
+        throw new SpecialGiftException($problem[0], 400, $problem[1]);
+    }
+    $value = max(0, (int)$coupon['discount_value']);
+    $off = $coupon['discount_type'] === 'percent' ? (int)round($amount * min(95, $value) / 100) : $value * 100;
+    // Razorpay can't take less than one rupee.
+    $off = min($amount - 100, $off);
+    return ['code' => (string)$coupon['code'], 'amount' => $amount - $off, 'discount' => $off];
+}
+
+/** The price after a coupon, before the gift is saved or paid for. */
+function specialCheckCoupon(PDO $pdo, array $body, int $now): array {
+    $product = is_string($body['product'] ?? null) ? $body['product'] : '';
+    if (!isset(SPECIAL_GIFTS[$product])) {
+        throw new SpecialGiftException('That gift isn’t available.', 400, 'unknown_product');
+    }
+    return specialCoupon($pdo, $body['code'] ?? null, specialPrice($product, []), $now);
 }
 
 function specialLimit(PDO $pdo, string $table, string $ipHash, int $now): void {
@@ -179,12 +218,15 @@ function specialCreateOrder(PDO $pdo, array $body, array $cfg, string $ipHash, i
     $product = (string)$gift['product'];
     $payload = json_decode((string)$gift['payload_json'], true, 512, JSON_THROW_ON_ERROR);
     $amount = specialPrice($product, $payload);
+    // The browser only names a code. What it is worth is worked out again here.
+    $coupon = ($body['coupon'] ?? '') === '' ? null : specialCoupon($pdo, $body['coupon'], $amount, $now);
+    $amount = $coupon['amount'] ?? $amount;
     $hash = hash('sha256', (string)$gift['payload_json']);
     $answer = ['amount' => $amount, 'currency' => 'INR', 'key_id' => $keyId, 'label' => SPECIAL_GIFTS[$product]['name'], 'email' => $email];
 
     // Closing the payment window and trying again reuses the same order, so it can't be paid twice.
-    $stmt = $pdo->prepare("SELECT order_id FROM special_orders WHERE gift_id = ? AND payload_hash = ? AND email = ? AND amount_paise = ? AND status IN ('created', 'failed') AND created_at > ? ORDER BY created_at DESC LIMIT 1");
-    $stmt->execute([$gift['id'], $hash, $email, $amount, $now - 86400]);
+    $stmt = $pdo->prepare("SELECT o.order_id FROM special_orders o LEFT JOIN special_order_coupons c ON c.order_id = o.order_id WHERE o.gift_id = ? AND o.payload_hash = ? AND o.email = ? AND o.amount_paise = ? AND COALESCE(c.coupon_code, '') = ? AND o.status IN ('created', 'failed') AND o.created_at > ? ORDER BY o.created_at DESC LIMIT 1");
+    $stmt->execute([$gift['id'], $hash, $email, $amount, $coupon['code'] ?? '', $now - 86400]);
     $open = $stmt->fetchColumn();
     if ($open) {
         return ['order_id' => (string)$open] + $answer;
@@ -196,6 +238,9 @@ function specialCreateOrder(PDO $pdo, array $body, array $cfg, string $ipHash, i
         $orderId = $orderCreator ? $orderCreator($amount, $receipt, $notes) : bouquetCallRazorpayOrderApi($keyId, $keySecret, $amount, $receipt, $notes);
     } catch (BouquetValidationException $e) {
         throw new SpecialGiftException('We couldn’t start the payment. Please try again.', 502, $e->errorCode);
+    }
+    if ($coupon) {
+        $pdo->prepare('INSERT INTO special_order_coupons (order_id, coupon_code, discount_paise) VALUES (?, ?, ?)')->execute([$orderId, $coupon['code'], $coupon['discount']]);
     }
     $pdo->prepare('INSERT INTO special_orders (order_id, gift_id, product, payload_json, payload_hash, email, amount_paise, ip_hash, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         ->execute([$orderId, $gift['id'], $product, $gift['payload_json'], $hash, $email, $amount, $ipHash, $now, $now]);
@@ -271,9 +316,18 @@ function specialFulfil(PDO $pdo, string $orderId, string $paymentId, ?int $paidP
     }
 }
 
-/** Fulfils, then does the things that must never undo a payment: the email and the ad-conversion record. */
+/** Fulfils, then does the things that must never undo a payment: counting the coupon, the email and the ad-conversion record. */
 function specialComplete(PDO $pdo, string $orderId, string $paymentId, ?int $paidPaise, int $now): array {
     $done = specialFulfil($pdo, $orderId, $paymentId, $paidPaise, $now);
+    if ($done['fresh']) {
+        try {
+            $stmt = $pdo->prepare('SELECT coupon_code FROM special_order_coupons WHERE order_id = ?');
+            $stmt->execute([$orderId]);
+            $pdo->prepare('UPDATE coupons SET used_count = used_count + 1 WHERE code = ?')->execute([(string)$stmt->fetchColumn()]);
+        } catch (Throwable $e) {
+            logApiError('special_gift_coupon_count_failed', $e, ['order_id' => $orderId]);
+        }
+    }
     $sent = specialSendEmail($pdo, $orderId, $now);
     if ($done['fresh']) {
         try {
@@ -319,7 +373,7 @@ function specialSendEmail(PDO $pdo, string $orderId, int $now): bool {
         $result = sendSmtpEmail($pdo, [
             'to' => $order['email'],
             'subject' => $art ? "Your $name is ready to save" : "Your $name is live. Here’s the link",
-            'html' => wrapBrandedEmailHtml($words[0], "<p>{$words[1]}</p><p style='margin:20px 0'><a href='$safe' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>{$words[2]}</a></p><p style='word-break:break-all'><a href='$safe'>$safe</a></p><p>{$words[3]}</p><p style='font-size:13px;color:#5E5650'>$name · ₹" . number_format((int)$order['amount_paise'] / 100) . ' · Order ' . htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8') . '</p>'),
+            'html' => wrapBrandedEmailHtml($words[0], "<p>{$words[1]}</p><p style='margin:20px 0'><a href='$safe' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>{$words[2]}</a></p><p style='word-break:break-all'><a href='$safe'>$safe</a></p><p>{$words[3]}</p><p style='font-size:13px;color:#5E5650'>$name · ₹" . number_format((int)$order['amount_paise'] / 100, (int)$order['amount_paise'] % 100 ? 2 : 0) . ' · Order ' . htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8') . '</p>'),
             'text' => "{$words[0]}\n\n{$words[1]}\n\n$url\n\n{$words[3]}\n\n$name, order $orderId",
             'template_type' => 'special_gift',
         ]);

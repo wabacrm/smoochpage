@@ -96,6 +96,10 @@ check($board['thank-you-khat']['revenue_inr'] === 29.0 && $board['thank-you-khat
 $pay = admin2ListPayments($pdo, []);
 check($pay['summary']['paid_count'] === 5 && $pay['summary']['reconciliation_count'] === 2 && count($pay['reconciliations']) === 2, 'payment counters cover every checkout');
 check(admin2BuildExportDataset($pdo, 'orders')['row_count'] === 8 && str_contains(admin2BuildExportDataset($pdo, 'template_sales')['csv'], 'thank-you-khat') && str_contains(admin2BuildExportDataset($pdo, 'customers')['csv'], ',5,431,'), 'exports match the screens');
+$sp->execute(['order_cut', 'g8', 'new-year-story', 4950, 'paid', 'pay_cut', null, $now, $now]);
+$pdo->exec("INSERT INTO special_order_coupons (order_id, coupon_code, discount_paise) VALUES ('order_cut', 'HALF', 4950)");
+$cut = admin2GetOrderDetail($pdo, 'order_cut')['order'];
+check($cut['coupon_code'] === 'HALF' && (int)$cut['discount_paise'] === 4950 && $cut['amount_inr'] === 49.5 && admin2GetOrderDetail($pdo, 'order_story')['order']['coupon_code'] === null, 'a coupon shows on the order that used it');
 $sp->execute(['order_new', 'g9', 'something-new', 1900, 'paid', 'pay_new', null, $now, $now]);
 check(array_column(admin2ListTemplatesWithStats($pdo, [])['templates'], null, 'slug')['something-new']['revenue_inr'] === 19.0, 'a product nobody listed still appears once it sells');
 admin2ListAuditAndSecurity($pdo, ['q' => 'a_b']); admin2ListReviewsAndFeedback($pdo, ['q' => 'x']); admin2ListCardsMetadata($pdo, ['q' => 'x']); admin2ListSubscriptions($pdo, ['q' => 'x']); admin2ListTemplatePurchases($pdo, ['q' => 'x']); admin2GetReports($pdo);
