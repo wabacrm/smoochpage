@@ -81,7 +81,7 @@ export const OCCASIONS: OccasionItem[] = [
     slug: 'newyear',
     title: 'New Year 2027',
     description: '23 scenes: disco smash, Wrapped, sparkler Polaroid & fireworks.',
-    price: 149,
+    price: 99,
     status: 'live',
     href: '/new-year-2027',
     tilt: '-1.9deg',
