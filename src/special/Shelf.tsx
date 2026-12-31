@@ -1,8 +1,7 @@
 import {Link} from 'react-router-dom'
 import {modes} from './ascii/engine'
 import {prices} from './prices'
-import './tokens.css'
-import './ascii/studio.css'
+import './all.css'
 
 const gifts=[
   ['khat','Thank You Khat','A folded letter, six secrets and a little lemon ink.','/special/thank-you','/special/create/thank-you','thank-you-khat'],

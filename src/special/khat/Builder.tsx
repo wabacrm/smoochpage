@@ -7,7 +7,7 @@ import {Checkout} from '../Checkout'
 import {stampOf,useOrder} from '../order'
 import {prices} from '../prices'
 import {X} from 'lucide-react'
-import './builder.css'
+import '../all.css'
 
 const steps=['Who','Letter','Photos','Lock','Extras','Send']
 type TextKey = {[K in keyof KhatData]:KhatData[K] extends string?K:never}[keyof KhatData]

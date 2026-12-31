@@ -14,7 +14,7 @@ import {activities,facing,guests,locationFor,nextStop,spot} from './activities'
 import type {Bus} from './bus'
 import type {Burst} from './kit'
 import World,{type Control} from './World'
-import './island.css'
+import '../all.css'
 
 export default function IslandRoute(){
   return useLocation().hash?<RecipientPage forcedTemplate="bday"/>:<><Island data={newGift('bday')}/><MakeYours to="/special/create/island" product="birthday-island"/></>

@@ -10,7 +10,7 @@ import {anger} from './phases'
 import Scene,{seat,type Carry,type Food,type Shared} from './Scene'
 import {Bulbs,Door,Envelope,FoodIcon,Garland,Joystick,Memory,Neon,Thief} from './Props'
 import {Letter} from '../Letter'
-import './roof.css'
+import '../all.css'
 
 const chase=['Suno toh!','Sorry na baba!','Ek baar baat toh karo…','Please?','Gussa mat karo na…','Maan jao na…']
 const squats=['Sorry!','Galti ho gayi!','Kaan pakad liye!','Maaf kar do na?','Last one, promise!']

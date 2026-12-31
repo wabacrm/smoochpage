@@ -106,8 +106,8 @@
 .back>*{position:absolute;inset:0}
 .back .liner,.flap b{background:radial-gradient(circle at 25% 30%,#d7a9c0 0 3px,transparent 4px) 0 0/34px 34px,radial-gradient(circle at 75% 75%,#f1d79a 0 2px,transparent 3px) 0 0/34px 34px,linear-gradient(#5a3a68,#472c55)}
 .back .slip{inset:9% 5% 4%;background:linear-gradient(#fff9e6,#f2e3c2);box-shadow:0 0 7px #2b12374d;padding:7% 9%}
-.slip i{display:block;height:3px;border-radius:3px;background:#8a6b8450;margin-bottom:4%}
-.slip i:nth-child(1){width:38%}.slip i:nth-child(3){width:77%}
+:where(.khat) .slip i{display:block;height:3px;border-radius:3px;background:#8a6b8450;margin-bottom:4%}
+:where(.khat) .slip i:nth-child(1){width:38%}:where(.khat) .slip i:nth-child(3){width:77%}
 .back .pocket{filter:drop-shadow(0 -2px 3px #6b451d52)}
 .pocket:before,.pocket:after{content:'';position:absolute;inset:0;background:var(--grain),linear-gradient(90deg,#ecdab3,#dcc497 49.90%,#d9c092 50%,#ecdab3);clip-path:polygon(0 0,51% 53%,100% 0,100% 100%,0 100%);border-radius:4px}
 .pocket:after{background:var(--grain),linear-gradient(#fdf1d5,#e8d4a9);clip-path:polygon(0 100%,46% 47%,50% 45%,54% 47%,100% 100%)}
@@ -239,8 +239,8 @@
 .unfold b{display:block;font-size:1.12em;animation:kfade .4s .4s both}
 @keyframes kfade{from{opacity:0}}
 @keyframes kchit{0%{clip-path:polygon(50% 30%,75% 70%,25% 70%,25% 70%);scale:.45;rotate:-24deg}45%{clip-path:polygon(0 0,100% 0,50% 60%,0 100%);scale:.9}100%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
-.unfold small,.memory small{display:block;margin:10px 0 0;font:800 11px Nunito,sans-serif;letter-spacing:.1em;opacity:.72}
-.memory small{margin:0 0 6px}
+.unfold small,:where(.khat) .memory small{display:block;margin:10px 0 0;font:800 11px Nunito,sans-serif;letter-spacing:.1em;opacity:.72}
+:where(.khat) .memory small{margin:0 0 6px}
 /* lemon ink */
 .khat .lemon{--heat:0;display:grid;grid-template-columns:42px 1fr 16px;align-items:center;gap:10px;margin-top:1.2em;padding:12px 10px;font-size:.88em;width:100%;min-height:84px;touch-action:none;user-select:none;-webkit-user-select:none;color:#7b5532;background:radial-gradient(ellipse at 50% 60%,rgba(214,120,28,calc(var(--heat) * .5)),transparent 74%),var(--grain),#fbefcf;box-shadow:0 2px 5px #6d4a2a4d;clip-path:polygon(0 4%,3% 0,30% 3%,60% 0,97% 3%,100% 20%,99% 60%,100% 96%,70% 98%,40% 100%,4% 97%,0 70%)}
 .lemon>div{display:grid}

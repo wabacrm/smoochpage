@@ -7,9 +7,7 @@ import {Checkout} from './Checkout'
 import {stampOf,useOrder} from './order'
 import {prices,roadTrip} from './prices'
 import {X} from 'lucide-react'
-import './tokens.css'
-import './khat/builder.css'
-import './world-builder.css'
+import './all.css'
 const Island=lazy(()=>import('./island/Island').then(m=>({default:m.Island})))
 const Roof=lazy(()=>import('./rooftop/Rooftop'))
 const Dresser=lazy(()=>import('./Dresser'))

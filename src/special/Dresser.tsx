@@ -5,7 +5,7 @@ import {act,Doll,newActor,type Actor} from './Couple'
 import type {Gift} from './gifts'
 import {Cat} from './khat/Art'
 import {useCreativeCapabilities} from '../creative/deviceTier'
-import './dresser.css'
+import './all.css'
 
 // A little turntable: drag to spin them round, tap one to dress them.
 function Stand({data,index,chosen,spin}:{data:Gift,index:number,chosen:boolean,spin:React.RefObject<number>}){
