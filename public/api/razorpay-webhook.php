@@ -156,6 +156,10 @@ try {
                 $ordStmt = $pdo->prepare('SELECT user_id, user_email, amount_paise, currency, template_slug, plan FROM orders WHERE order_id = ? LIMIT 1');
                 $ordStmt->execute([$orderId]);
                 if ($ordRow = $ordStmt->fetch()) {
+                    if ($ordRow['template_slug'] === 'new-year-2027-3d') {
+                        require_once __DIR__.'/lib/newyear_guest.php';
+                        publishNewYearGuest($pdo, $orderId, $paymentId);
+                    }
                     metaCapiSendPurchase($pdo, [
                         'order_id' => $orderId,
                         'value' => ((int)($ordRow['amount_paise'] ?? ($paidAmount ?? 0))) / 100,

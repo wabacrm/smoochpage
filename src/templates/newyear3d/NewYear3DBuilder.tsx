@@ -4,13 +4,13 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { ProUpgradeModal } from '../../components/ProUpgradeModal';
 import { apiRequest } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { MohitAuthModal } from '../../mohit/components/MohitAuthModal';
+import { GuestCheckout } from './GuestCheckout';
 import { templatePath } from '../../routes';
 import type { CardPayload } from '../../types/card';
 import { generateShortId, saveCardAndBuildShareUrl } from '../../utils/codec';
 import { canPublishTemplate, refreshUserEntitlements, useEntitlements } from '../../utils/payment';
 import type { TemplateBuilderProps } from '../types';
-import { NewYear3DExperience } from './NewYear3DExperience';
+
 import {
   NEWYEAR3D_DEFAULT_DATA,
   NEWYEAR3D_THEME_TOKENS,
@@ -20,11 +20,23 @@ import {
 } from './manifest';
 import './newyear3d.css';
 
+const NewYear3DExperience = React.lazy(() => import('./NewYear3DExperience')
+  .then(module => ({ default: module.NewYear3DExperience })));
+
 export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
   manifest,
   productSlug,
   priceInr,
 }) => {
+  const [panel, setPanel] = useState<'edit' | 'preview'>('edit');
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 900px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 900px)');
+    const update = () => setCompact(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const entitlements = useEntitlements();
@@ -45,7 +57,7 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [publishedUrl, setPublishedUrl] = useState<string | null>(null);
-  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [guestCard, setGuestCard] = useState<CardPayload | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
 
   useEffect(() => {
@@ -95,8 +107,29 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
 
   const handlePublish = async (skipClientGate = false) => {
     setStatusMsg(null);
+    const payload: CardPayload = {
+      k: 'newyear3d',
+      t: currentData.recipientName,
+      f: currentData.senderName,
+      m: currentData.letterBody.slice(0, 400),
+      s: 'b',
+      i: generateShortId(),
+      oc: 'Festive',
+      th: 'midnight',
+      lg: 'english',
+      ...(passcode.trim() ? { pc: passcode.trim() } : {}),
+      newyear3d: {
+        theme: currentData.theme,
+        year: currentData.year,
+        introLine: currentData.introLine,
+        memories: currentData.memories,
+        wishPrompt: currentData.wishPrompt,
+        letterBody: currentData.letterBody,
+        musicTrack: currentData.musicTrack,
+      },
+    };
     if (!user) {
-      setAuthModalOpen(true);
+      setGuestCard(payload);
       return;
     }
     if (!skipClientGate && !canPublish) {
@@ -105,27 +138,6 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
     }
     setSaving(true);
     try {
-      const payload: CardPayload = {
-        k: 'newyear3d',
-        t: currentData.recipientName,
-        f: currentData.senderName,
-        m: currentData.letterBody.slice(0, 400),
-        s: 'b',
-        i: generateShortId(),
-        oc: 'Festive',
-        th: 'midnight',
-        lg: 'english',
-        ...(passcode.trim() ? { pc: passcode.trim() } : {}),
-        newyear3d: {
-          theme: currentData.theme,
-          year: currentData.year,
-          introLine: currentData.introLine,
-          memories: currentData.memories,
-          wishPrompt: currentData.wishPrompt,
-          letterBody: currentData.letterBody,
-          musicTrack: currentData.musicTrack,
-        },
-      };
       const res = await saveCardAndBuildShareUrl(payload, editCardId ? { editCardId } : undefined);
       if (!res.ok || !res.url) {
         setStatusMsg(!res.ok && res.error ? res.error : 'Could not publish right now.');
@@ -142,17 +154,17 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
   };
 
   return (
-    <div style={{ maxWidth: 1200, margin: '0 auto', padding: '18px 14px 48px', fontFamily: 'DM Sans, system-ui, sans-serif' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+    <div className="ny3d-builder" style={{ maxWidth: 1200, margin: '0 auto', padding: '18px 14px 48px', fontFamily: 'DM Sans, system-ui, sans-serif' }}>
+      <div className="ny3d-builder-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
         <div>
           <Link to={templatePath(productSlug)} style={{ fontSize: 12, color: '#64748b', textDecoration: 'none' }}>
             ← Back to {manifest.name}
           </Link>
-          <h1 style={{ margin: '4px 0 0', fontSize: 24, fontWeight: 800 }}>🎆 {manifest.name}</h1>
+          <h1 style={{ margin: '4px 0 0', fontSize: 'clamp(17px, 5vw, 24px)', lineHeight: 1.25, fontWeight: 800 }}>🎆 {manifest.name}</h1>
         </div>
         <button
           type="button"
-          onClick={() => void handlePublish()}
+          onClick={() => { if (publishedUrl && !user) window.open(publishedUrl, '_blank', 'noopener'); else void handlePublish(); }}
           disabled={saving}
           style={{
             background: 'linear-gradient(135deg, #c8385a, #9f1239)',
@@ -165,7 +177,7 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
             cursor: 'pointer',
           }}
         >
-          {saving ? 'Publishing…' : canPublish ? 'Publish Gift →' : `Unlock & Publish (₹${priceInr})`}
+          {saving ? 'Publishing…' : publishedUrl && !user ? 'Open surprise ↗' : canPublish ? 'Publish Gift →' : `Unlock & Publish (₹${priceInr})`}
         </button>
       </div>
 
@@ -180,8 +192,14 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1.05fr)', gap: 18, alignItems: 'start' }}>
-        <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {compact && (
+        <div className="ny3d-switch" role="group" aria-label="Builder view">
+          <button type="button" aria-pressed={panel === 'edit'} onClick={() => setPanel('edit')}>Edit</button>
+          <button type="button" aria-pressed={panel === 'preview'} onClick={() => setPanel('preview')}>Preview</button>
+        </div>
+      )}
+      <div className="ny3d-workspace">
+        <div className="ny3d-fields" hidden={compact && panel !== 'edit'}>
           <label style={{ fontSize: 12, fontWeight: 700 }}>
             Recipient Name
             <input value={recipientName} onChange={(e) => setRecipientName(e.target.value)} style={inp} />
@@ -206,7 +224,7 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
           </label>
           <label style={{ fontSize: 12, fontWeight: 700 }}>
             Opening Greeting
-            <input value={introLine} onChange={(e) => setIntroLine(e.target.value)} style={inp} />
+            <textarea rows={3} value={introLine} onChange={(e) => setIntroLine(e.target.value)} style={inp} />
           </label>
           <label style={{ fontSize: 12, fontWeight: 700 }}>
             3 Memory Strip Lines (one per line)
@@ -214,7 +232,7 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
           </label>
           <label style={{ fontSize: 12, fontWeight: 700 }}>
             Default Wish Lantern Text
-            <input value={wishPrompt} onChange={(e) => setWishPrompt(e.target.value)} style={inp} />
+            <textarea rows={3} value={wishPrompt} onChange={(e) => setWishPrompt(e.target.value)} style={inp} />
           </label>
           <label style={{ fontSize: 12, fontWeight: 700 }}>
             New Year Letter
@@ -234,19 +252,23 @@ export const NewYear3DBuilder: React.FC<TemplateBuilderProps> = ({
           </label>
         </div>
 
-        <DevicePreview>
-          <NewYear3DExperience manifest={manifest} data={currentData} mode="preview" />
-        </DevicePreview>
+        {(!compact || panel === 'preview') && (
+          <DevicePreview>
+            <React.Suspense fallback={<p role="status">Loading the rooftop…</p>}>
+              <NewYear3DExperience manifest={manifest} data={currentData} mode="preview" paused={!!guestCard || showUpgrade} />
+            </React.Suspense>
+          </DevicePreview>
+        )}
       </div>
 
-      <MohitAuthModal
-        open={authModalOpen}
-        onClose={() => setAuthModalOpen(false)}
-        onSuccess={() => {
-          setAuthModalOpen(false);
-          void refreshUserEntitlements();
-        }}
-      />
+      {guestCard && (
+        <GuestCheckout card={guestCard} price={priceInr} onClose={() => setGuestCard(null)}
+          onPublished={(url, email) => {
+            setPublishedUrl(url);
+            setStatusMsg('Published! Your surprise is saved under ' + email + '.');
+            setGuestCard(null);
+          }} />
+      )}
       <ProUpgradeModal
         open={showUpgrade}
         onClose={() => setShowUpgrade(false)}

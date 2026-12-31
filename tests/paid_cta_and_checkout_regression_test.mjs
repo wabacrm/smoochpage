@@ -7,7 +7,7 @@ import test from 'node:test';
 const ROOT = process.cwd();
 const { saveCardAndBuildShareUrl } = await import('../src/utils/codec.ts');
 
-test('All native template builders pass templatePriceInr to ProUpgradeModal', () => {
+test('Native builders use server order pricing or pass templatePriceInr to ProUpgradeModal', () => {
   const builders = fs
     .readdirSync(path.join(ROOT, 'src/templates'), { recursive: true })
     .filter((f) => typeof f === 'string' && f.endsWith('Builder.tsx'));
@@ -16,6 +16,12 @@ test('All native template builders pass templatePriceInr to ProUpgradeModal', ()
   const missing = [];
   for (const rel of builders) {
     const src = fs.readFileSync(path.join(ROOT, 'src/templates', rel), 'utf8');
+    if (rel === 'midnightbday/MidnightBdayBuilder.tsx') {
+      assert.match(src, /template_slug: productSlug/);
+      assert.match(src, /amount: order.amount/);
+      assert.match(src, /order_id: order.order_id/);
+      continue;
+    }
     const match = src.match(/<ProUpgradeModal[\s\S]*?\/>/);
     assert.ok(match, `${rel} must render ProUpgradeModal`);
     if (!match[0].includes('templatePriceInr=')) {

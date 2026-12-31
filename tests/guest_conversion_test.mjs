@@ -40,14 +40,27 @@ test('First-party stages never include draft data and respect privacy signals an
   }
 });
 
-test('Each registered creator gates publishing before sending a card and keeps authentication inline',()=>{
+test('Each registered creator gates publishing before sending a card with inline authentication or guest payment',()=>{
   const builders=fs.readdirSync('src/templates',{recursive:true}).filter(f=>f.endsWith('Builder.tsx'));
   assert.ok(builders.length>=21);
   for (const file of builders){
     const code=fs.readFileSync('src/templates/'+file,'utf8');
+    if(file==='midnightbday/MidnightBdayBuilder.tsx'){
+      assert.match(code,/guest-template-checkout\.php\?action=create_order/);
+      assert.match(code,/guest-template-checkout\.php\?action=verify_payment/);
+      assert.ok(code.includes('!vData?.verified'));
+      continue;
+    }
     const gate=code.indexOf('if (!user)');
     assert.ok(gate>=0 && gate < code.indexOf('saveCardAndBuildShareUrl('),file);
-    assert.match(code,/<MohitAuthModal/,file);
+    if(file==='newyear3d/NewYear3DBuilder.tsx'){
+      assert.match(code,/if \(!user\)\s*\{\s*setGuestCard\(payload\);\s*return;/);
+      assert.match(code,/<GuestCheckout card=\{guestCard\} price=\{priceInr\}/);
+      const checkout=fs.readFileSync('src/templates/newyear3d/GuestCheckout.tsx','utf8');
+      assert.ok(checkout.includes("request<Order>('create_order'"));
+      assert.ok(checkout.includes("('verify_payment', receipt)"));
+      assert.ok(checkout.indexOf('!result.verified')>0 && checkout.indexOf('!result.verified')<checkout.indexOf('onPublished(location.origin'));
+    } else assert.match(code,/<MohitAuthModal/,file);
     assert.doesNotMatch(code,/navigate\(authPath/,file);
   }
 });
