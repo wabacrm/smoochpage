@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Text } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { sound } from '../../utils/sound';
 import type { TemplateManifest } from '../types';
@@ -164,6 +164,54 @@ const CitySkyline: React.FC<{ gold: string; glow: string }> = ({ gold, glow }) =
   );
 };
 
+/* A line of glowing letters, drawn on a canvas. drei's <Text> needs a blob worker and a font from a CDN. The site's
+   security policy blocks both, and the whole gift then waits behind its loading screen forever. */
+const Sign: React.FC<{
+  text: string; size: number; spacing: number; y: number; color: string; glow: string; strength: number;
+}> = ({ text, size, spacing, y, color, glow, strength }) => {
+  const { texture, width, height } = useMemo(() => {
+    const em = 200;
+    const canvas = document.createElement('canvas');
+    const c = canvas.getContext('2d')!;
+    const font = `600 ${em}px "DM Sans", system-ui, sans-serif`;
+    c.font = font;
+    const letters = [...text];
+    const gap = spacing * em;
+    const widths = letters.map((l) => c.measureText(l).width);
+    const total = widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, letters.length - 1);
+    canvas.width = Math.ceil(total + em * 0.2);
+    canvas.height = Math.ceil(em * 1.2);
+    c.font = font;
+    c.fillStyle = '#fff';
+    c.textBaseline = 'middle';
+    let x = em * 0.1;
+    letters.forEach((l, i) => {
+      c.fillText(l, x, canvas.height / 2);
+      x += widths[i] + gap;
+    });
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return { texture: map, width: (canvas.width / em) * size, height: (canvas.height / em) * size };
+  }, [text, size, spacing]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh position={[0, y, 0.02]}>
+      <planeGeometry args={[width, height]} />
+      <meshStandardMaterial
+        map={texture}
+        color={color}
+        emissive={glow}
+        emissiveMap={texture}
+        emissiveIntensity={strength}
+        transparent
+        depthWrite={false}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+};
+
 /* ---------- Giant Glowing 2027 Marquee ---------- */
 const YearMarquee: React.FC<{ year: string; gold: string; accent: string }> = ({
   year,
@@ -194,28 +242,8 @@ const YearMarquee: React.FC<{ year: string; gold: string; accent: string }> = ({
           <meshStandardMaterial color={gold} metalness={0.85} roughness={0.22} />
         </mesh>
       ))}
-      <Text
-        position={[0, 0.14, 0.02]}
-        fontSize={1.48}
-        color="#fef9c3"
-        anchorX="center"
-        anchorY="middle"
-        letterSpacing={0.08}
-      >
-        {year}
-        <meshStandardMaterial color="#fef9c3" emissive={gold} emissiveIntensity={1.55} metalness={0.35} roughness={0.2} />
-      </Text>
-      <Text
-        position={[0, -0.68, 0.02]}
-        fontSize={0.26}
-        color={accent}
-        anchorX="center"
-        anchorY="middle"
-        letterSpacing={0.22}
-      >
-        HAPPY NEW YEAR
-        <meshStandardMaterial color="#ffe4e6" emissive={accent} emissiveIntensity={1.35} />
-      </Text>
+      <Sign text={year} size={1.48} spacing={0.08} y={0.14} color="#fef9c3" glow={gold} strength={1.55} />
+      <Sign text="HAPPY NEW YEAR" size={0.26} spacing={0.22} y={-0.68} color="#ffe4e6" glow={accent} strength={1.35} />
       <pointLight position={[0, 0.2, 2.4]} color={gold} intensity={2.4} distance={12} />
     </group>
   );
@@ -334,6 +362,24 @@ const WishLanterns: React.FC<{ count: number; gold: string }> = ({ count, gold }
   );
 };
 
+/* Soft round spark, shared by every burst */
+let spark: THREE.Texture | null = null;
+function sparkTexture() {
+  if (spark) return spark;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  r.addColorStop(0, '#fff');
+  r.addColorStop(0.22, '#fff');
+  r.addColorStop(0.45, 'rgba(255,255,255,0.35)');
+  r.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  spark = new THREE.CanvasTexture(c);
+  return spark;
+}
+
 /* ---------- Multi-Color Fireworks Show ---------- */
 const RooftopFireworks: React.FC<{ burstKey: number; gold: string; accent: string; glow: string }> = ({
   burstKey,
@@ -403,8 +449,18 @@ const RooftopFireworks: React.FC<{ burstKey: number; gold: string; accent: strin
   return (
     <group>
       {data.map((b, i) => (
-        <points key={i} geometry={b.geo}>
-          <pointsMaterial color={b.color} size={0.32} transparent opacity={0.95} depthWrite={false} />
+        <points key={i} geometry={b.geo} frustumCulled={false}>
+          <pointsMaterial
+            color={b.color}
+            map={sparkTexture()}
+            size={0.62}
+            transparent
+            opacity={1}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+            fog={false}
+            toneMapped={false}
+          />
         </points>
       ))}
     </group>
