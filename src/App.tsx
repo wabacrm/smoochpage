@@ -6,13 +6,14 @@ import { PageSkeleton } from './components/PageSkeleton';
 import { RouteProgressBar } from './components/RouteProgressBar';
 import { initAuthListener } from './lib/auth';
 import { RouteHead } from './seo/RouteHead';
-import { applyRouteTrackingGate, initTracking } from './utils/analytics';
+import { applyRouteTrackingGate, countPrivatePageVisit, initTracking } from './utils/analytics';
 
 const TrackingGate: React.FC = () => {
   const { pathname } = useLocation();
   useEffect(() => {
     applyRouteTrackingGate(pathname);
     void initTracking(pathname);
+    void countPrivatePageVisit(pathname);
   }, [pathname]);
   return null;
 };
