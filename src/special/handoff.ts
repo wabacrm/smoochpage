@@ -1,8 +1,11 @@
-// Instagram and Facebook open links in a browser of their own, where Razorpay's pop-up may never appear.
-// There, paying happens on Razorpay's full page instead. These are the small rules behind that.
+// Instagram and Facebook open links in a browser of their own, where Razorpay's pop-up may not appear.
+// On Android, paying there happens on Razorpay's full page instead. On an iPhone the pop-up has been seen
+// working inside Instagram, so it stays. These are the small rules behind that.
 
 /** Instagram's, Facebook's or Messenger's built-in browser. */
 export const inApp=(ua:string)=>/Instagram|FBAN|FBAV|FB_IAB/i.test(ua)
+/** Where the full page replaces the pop-up. */
+export const fullPage=(ua:string)=>inApp(ua)&&/Android/i.test(ua)
 /** A phone number the way Razorpay wants it, '' when the box is empty, or null when it can't be right. */
 export function phoneOf(typed:string):string|null{
   const s=typed.trim(),digits=s.replace(/\D/g,'')

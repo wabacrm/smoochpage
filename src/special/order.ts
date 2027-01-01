@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {loadRazorpayScript} from '../utils/payment'
 import {trackConfirmedPurchase} from '../utils/analytics'
-import {inApp,outcomeOf,pageFields} from './handoff'
+import {fullPage,outcomeOf,pageFields} from './handoff'
 import type {Product} from './prices'
 
 /** What this browser remembers about a gift it has saved online. The server decides whether it is paid. */
@@ -95,9 +95,9 @@ export function useOrder(key:Product|'handoff'){
     const next={id:r.id,token:r.token,amount:r.amount,stamp,email:old?.email,phone:old?.phone,due:old?.due}
     keep(next);return next
   }
-  /** Opens Razorpay: its pop-up, or its full page inside Instagram's browser. Resolves true once the gift is live, false if the maker closed the window. */
+  /** Opens Razorpay: its pop-up, or its full page inside Instagram's browser on Android. Resolves true once the gift is live, false if the maker closed the window. */
   async function pay(s:Saved,email:string,name:string,{coupon='',phone='',prior}:Extras={}):Promise<boolean>{
-    const wholePage=inApp(navigator.userAgent)
+    const wholePage=fullPage(navigator.userAgent)
     const [ready,o]=await Promise.all([wholePage||loadRazorpayScript(),call<{order_id:string,amount:number,currency:string,key_id:string,label:string,email:string}>('create_order',{id:s.id,token:s.token,email,agreed:true,coupon})])
       .catch(async e=>{if((e as CheckoutError).code==='gift_live'){await check();if(now.current?.url)return [true,null] as const}throw e})
     if(!o)return true
