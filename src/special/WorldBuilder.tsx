@@ -16,10 +16,11 @@ const roofScenes=['The knock','The chase','Lights and sorrys','Dance moves','Foo
 export default function WorldBuilder({kind}:{kind:Kind}){
   const birthday=kind==='bday'
   const steps=['Who','Look','Letter','Photos',...(birthday?['Cake']:[]),'Extras','Send']
-  const [step,go]=useState(0),[preview,view]=useState(false),{value:d,set,back,forget}=useDraft(kind,()=>newGift(kind))
+  const product=birthday?'birthday-island':'maan-jao-rooftop',order=useOrder(product)
+  const [step,go]=useState(order.returned?steps.length-1:0),[preview,view]=useState(false),{value:d,set,back,forget}=useDraft(kind,()=>newGift(kind))
   const [person,pick]=useState(0),[busy,wait]=useState(false),[error,warn]=useState('')
   const [reset,restart]=useState(0),[scene,jump]=useState(0),[replay,again]=useState(0)
-  const page=steps[step],product=birthday?'birthday-island':'maan-jao-rooftop',order=useOrder(product)
+  const page=steps[step]
   const card=useMemo(()=>({k:kind,s:'b',t:d.to,f:d.from,m:d.letter.slice(0,400),[kind]:{...d,trip:d.road?d.trip:[]}}),[d,kind])
   const stamp=useMemo(()=>page==='Send'||order.saved?.url?stampOf(card):'',[card,page,order.saved?.url]),live=!!order.saved?.url&&order.saved.stamp===stamp
   function update(change:Partial<Gift>){set(old=>({...old,...change}));warn('')}

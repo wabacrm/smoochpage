@@ -47,3 +47,12 @@
 .kbuild .pay label small.under{float:none;display:block;margin-top:5px}.kbuild .pay .spring{margin:4px 0 6px}.kbuild .pay p[role=status]{color:#9c2f52;font-weight:700;min-height:22px;margin:8px 0}
 .kbuild .price{background:#ffd9e4;border-radius:12px;padding:2px 9px;color:#9c2f52}
 .fields .pay label a{color:#9c2f52}
+
+/* Paying from another browser, and the way there from Instagram's. */
+.pay .elsewhere{margin:10px 0;padding:12px 14px;border:2px dashed #e4a7bd;border-radius:14px}
+.sp-gift .pay .elsewhere p{margin:0 0 6px}.pay .elsewhere small{display:block}
+.sp-gift .pay .elsewhere :is(a,button){display:inline-flex;align-items:center;min-height:44px;margin:0 16px 0 0;padding:0;border:0;background:none;color:#9c2f52;font-weight:700;text-decoration:underline}
+.pay .elsewhere input{width:100%;font-size:16px}
+.pay-page.kbuild{display:block;height:auto;min-height:100dvh;overflow:auto;padding:22px 18px;background:#ffe9f0}
+.pay-page .fields{display:block;max-width:440px;margin:0 auto;height:auto;overflow:visible}
+.pay-page .fields>a{display:inline-flex;align-items:center;min-height:44px;color:#9c2f52;font-weight:700}

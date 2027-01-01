@@ -23,9 +23,9 @@ const steps=[
 ]
 function Group({title,hint,children,open}:{title:string,hint?:string,children:ReactNode,open?:boolean}){return <details open={open}><summary>{title}{hint&&<small>{hint}</small>}</summary>{children}</details>}
 export default function Builder(){
-  const {value:d,set,back,forget}=useDraft<Data>('nystory',newStory),[step,go]=useState(0),[scene,show]=useState(0),[round,again]=useState(0),[view,look]=useState(false),[busy,wait]=useState(false),[error,warn]=useState('')
-  const [code,write]=useState(''),[coupon,apply]=useState<Applied|null>(null),full=prices['new-year-story']
-  const party=useParty(),{feel}=party,order=useOrder('new-year-story'),form=useRef<HTMLDivElement>(null),now=steps[step]
+  const {value:d,set,back,forget}=useDraft<Data>('nystory',newStory),order=useOrder('new-year-story'),[step,go]=useState(order.returned?steps.length-1:0),[scene,show]=useState(0),[round,again]=useState(0),[view,look]=useState(false),[busy,wait]=useState(false),[error,warn]=useState('')
+  const [code,write]=useState(order.saved?.url?'':order.saved?.coupon||''),[coupon,apply]=useState<Applied|null>(null),full=prices['new-year-story']
+  const party=useParty(),{feel}=party,form=useRef<HTMLDivElement>(null),now=steps[step]
   const card=useMemo(()=>({k:'nystory',s:'b',t:d.to,f:d.from,m:d.letter.slice(0,400),nystory:d}),[d]),end=step===steps.length-1
   const stamp=useMemo(()=>end||order.saved?.url?stampOf(card):'',[card,end,order.saved?.url]),paid=!!order.saved?.url,live=paid&&order.saved?.stamp===stamp
   const update=(v:Partial<Data>)=>{set(o=>({...o,...v}));warn('')}

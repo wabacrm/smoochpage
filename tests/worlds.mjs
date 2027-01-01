@@ -36,8 +36,8 @@ import {resolveClientSeoMeta} from '../src/seo/policy.ts'
 import {isPrivateOrRecipientPath} from '../src/utils/analytics.ts'
 import {existsSync,readFileSync} from 'node:fs'
 test('all gallery, recipient, creator and art routes resolve without analytics',()=>{
-  const routes=['/special','/special/art','/special/thank-you','/special/create/thank-you','/special/sorry','/special/create/sorry','/special/island','/special/create/island','/special/new-year','/special/create/new-year',...modes.map(([slug])=>'/special/'+slug)]
-  assert.equal(routes.length,16)
+  const routes=['/special','/special/art','/special/thank-you','/special/create/thank-you','/special/sorry','/special/create/sorry','/special/island','/special/create/island','/special/new-year','/special/create/new-year','/special/pay',...modes.map(([slug])=>'/special/'+slug)]
+  assert.equal(routes.length,17)
   for(const route of routes){
     assert.ok(isPrivateOrRecipientPath(route),route)
     assert.ok(!resolveClientSeoMeta(route,[]).title.includes('Not Found'),route)

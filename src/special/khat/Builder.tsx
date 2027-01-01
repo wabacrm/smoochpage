@@ -13,13 +13,13 @@ const steps=['Who','Letter','Photos','Lock','Extras','Send']
 type TextKey = {[K in keyof KhatData]:KhatData[K] extends string?K:never}[keyof KhatData]
 export default function Builder(){
   const {value:d,set,back,forget}=useDraft<KhatData>('khat',()=>defaults)
-  const [step,go]=useState(0)
+  const order=useOrder('thank-you-khat')
+  const [step,go]=useState(order.returned?5:0)
   const [preview,view]=useState(false)
   const [preset,choose]=useState(0)
   const [busy,wait]=useState(false)
   const [error,warn]=useState('')
   const [version,reset]=useState(0)
-  const order=useOrder('thank-you-khat')
   const card=useMemo(()=>({k:'thanks',s:'b',t:d.to,f:d.from,m:d.letter.slice(0,400),thanks:d}),[d])
   const stamp=useMemo(()=>step===5||order.saved?.url?stampOf(card):'',[card,step,order.saved?.url]),live=!!order.saved?.url&&order.saved.stamp===stamp
   function update(values:Partial<KhatData>){

@@ -147,6 +147,13 @@ $post = static function (string $path, array|string $body, array $headers = []) 
     return ['http' => curl_getinfo($c, CURLINFO_RESPONSE_CODE)] + $out;
 };
 $get = static fn(string $id) => (int)substr((get_headers("http://127.0.0.1:$port/api/card.php?id=$id") ?: ['HTTP/1.1 000'])[0], 9, 3);
+/** Posts to the return page as the buyer's browser would, and answers where it is sent next. */
+$back = static function (string $page, array $form, string $method = 'POST') use ($port): string {
+    $c = curl_init("http://127.0.0.1:$port/api/special-return.php?page=" . rawurlencode($page));
+    curl_setopt_array($c, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HEADER => true] + ($method === 'POST' ? [CURLOPT_POSTFIELDS => http_build_query($form)] : []));
+    $answer = (string)curl_exec($c);
+    return curl_getinfo($c, CURLINFO_HTTP_CODE) === 303 && preg_match('/^Location: (.*)\r$/mi', $answer, $m) ? $m[1] : '';
+};
 try {
     $me = ['Authorization: Bearer ' . $jwt];
     foreach (['bday', 'sorry', 'thanks'] as $k) {
@@ -174,6 +181,21 @@ try {
     check($r['http'] === 200 && $get($s['id']) === 404, 'a signed refund takes the gift down');
     $r = $post('special-checkout.php?action=coupon', ['product' => 'new-year-story', 'code' => 'flat20']);
     check($r['http'] === 200 && $r['amount'] === 7900 && $post('special-checkout.php?action=coupon', ['product' => 'new-year-story', 'code' => 'x'])['http'] === 400, 'the coupon box gets its answer over the web');
+    // Coming back from Razorpay's full page
+    $s = $post('special-checkout.php?action=save', $gift('thanks'));
+    $r = $post('special-checkout.php?action=status', ['id' => $s['id'], 'token' => $s['token']]);
+    check($r['to'] === 'Meera' && $r['product'] === 'thank-you-khat', 'another browser can show whose gift it is paying for');
+    specialCreateOrder($pdo, $s + ['email' => 'page@example.com', 'agreed' => true], $cfg, 'page', $now, static fn() => 'order_PAGE');
+    $pay = ['razorpay_order_id' => 'order_PAGE', 'razorpay_payment_id' => 'pay_PAGE'];
+    $from = '/special/create/thank-you';
+    check($back($from, ['error' => ['code' => 'BAD_REQUEST_ERROR', 'description' => 'x']]) === "$from?payment=failed" && $get($s['id']) === 404, 'a failed payment goes back to the same page');
+    check($back($from, $pay + ['razorpay_signature' => 'forged']) === "$from?payment=unsure" && $back($from, ['razorpay_order_id' => ['x']]) === "$from?payment=unsure" && $back($from, [], 'GET') === "$from?payment=unsure" && $get($s['id']) === 404, 'a forged or empty return opens nothing');
+    $signed = $pay + ['razorpay_signature' => hash_hmac('sha256', 'order_PAGE|pay_PAGE', 'test-secret')];
+    check($back($from, $signed) === "$from?payment=done" && $get($s['id']) === 200, 'a real one makes the gift live');
+    check($back($from, $signed) === "$from?payment=done", 'arriving twice is harmless');
+    foreach (['https://evil.example', '//evil.example', '/special/../admin', "/special/pay\r\nX: y", '/account', ''] as $elsewhere) {
+        check($back($elsewhere, []) === '/special?payment=unsure', 'it only returns to our own pages: ' . json_encode($elsewhere));
+    }
     check($post('special-checkout.php?action=create_order', ['id' => 'x', 'token' => ['a']])['http'] === 404, 'odd input gets a plain answer');
 } finally {
     proc_terminate($server);

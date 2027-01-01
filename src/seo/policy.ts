@@ -400,7 +400,7 @@ export function resolveClientSeoMeta(
     const specialTitles: Record<string, string> = {
       '/special': 'Special Gifts', '/special/art': 'Art Gifts', '/special/island': 'Birthday Island', '/special/create/island': 'Create a Birthday Island',
       '/special/new-year': 'Happy New Year 2027', '/special/create/new-year': 'Make a New Year 2027 Gift',
-      '/special/sorry': 'Maan Jao', '/special/create/sorry': 'Create a Rooftop Apology', '/special/thank-you': 'A Thank You Khat for You',
+      '/special/pay': 'Pay for Your Gift', '/special/sorry': 'Maan Jao', '/special/create/sorry': 'Create a Rooftop Apology', '/special/thank-you': 'A Thank You Khat for You',
       '/special/create/thank-you': 'Write a Thank You Khat', '/special/rose-for-her': 'Rose for Her', '/special/your-eyes': 'Your Eyes',
       '/special/love-photo': 'I Love You', '/special/best-friend': 'My Bestie', '/special/photo-mosaic': 'It’s Always You', '/special/love-video': 'Love Video',
     };
