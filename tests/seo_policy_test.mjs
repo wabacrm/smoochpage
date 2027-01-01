@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import {
   isPrivateOrRecipientPath,
   trackConfirmedPurchase,
+  countedPageTitle,
+  shouldAllowTracking,
   resetTrackingForTests,
 } from '../src/utils/analytics.ts';
 import {
@@ -148,3 +150,15 @@ test('Khat recipient and builder have private, identifiable routes', () => {
     assert.equal(isPrivateOrRecipientPath(path), true)
   }
 })
+
+test('Only the New Year demo and creation pages are counted, and never a received gift', () => {
+  const on = { doNotTrack: '0', globalPrivacyControl: false };
+  for (const path of ['/special/new-year', '/special/create/new-year', '/special/new-year/']) {
+    assert.ok(countedPageTitle(path, ''), path);
+    assert.equal(countedPageTitle(path, '#c=someones-gift'), null);
+    // Counting a visit does not open the page to the other trackers.
+    assert.equal(shouldAllowTracking(path, on), false);
+  }
+  for (const path of ['/', '/special', '/special/thank-you', '/special/create/thank-you', '/love/abc', '/account', '/create/x'])
+    assert.equal(countedPageTitle(path, ''), null, path);
+});
