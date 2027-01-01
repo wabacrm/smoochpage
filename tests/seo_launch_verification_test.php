@@ -99,6 +99,22 @@ seoAssert(!str_contains($sitemap1, 'hidden-draft-tpl'), 'Unpublished template om
 seoAssert(!str_contains($sitemap1, 'coming-soon-tpl'), 'Coming soon template omitted from sitemap');
 seoAssert(!str_contains($sitemap1, '/demo/') && !str_contains($sitemap1, '/account') && !str_contains($sitemap1, '/b/'), 'Private/demo/recipient URLs omitted from sitemap');
 
+// Built-in templates that the shop sells without a database row must have a working page too
+$t = static fn(array $state, string $slug): array => seoResolvePagePayload('/templates/' . $slug, $manifest, $state['templates'], ['catalog_source' => $state['source'], 'storage_dir' => $tmpStorage]);
+$shopSlugs = array_column(listPublicTemplates($pdo)['templates'], 'slug');
+$missing = array_values(array_filter(
+    array_column(array_filter(getCanonicalTemplateCatalogDefaults(), static fn($d) => !empty($d['is_active'])), 'slug'),
+    static fn($s) => in_array($s, $shopSlugs, true) && $t($state1, $s)['status'] !== 200
+));
+seoAssert($missing === [], 'Every built-in template in the shop has a 200 page' . ($missing ? ' (missing: ' . implode(', ', $missing) . ')' : ''));
+seoAssert(str_contains($sitemap1, '/templates/our-little-world</loc>'), 'Built-in template without a row is in the sitemap');
+seoAssert($t($state1, 'loveflix')['status'] === 410 && !str_contains($sitemap1, 'loveflix'), 'Retired LoveFlix stays gone');
+seoAssert($t($state1, 'no-such-template')['status'] === 404, 'Unknown template still returns 404');
+$pdo->prepare('INSERT INTO templates (slug, template_key, title, category, is_active, created_at) VALUES (?, ?, ?, ?, 0, ?)')
+    ->execute(['our-little-world', 'ourlittleworld', 'Our Little World', 'romance', $t1]);
+$stateHidden = seoLoadCatalogState($pdo, ['app_env' => 'production'], $tmpStorage);
+seoAssert($t($stateHidden, 'our-little-world')['status'] === 404, 'Built-in template hidden in admin returns 404');
+
 // Edit dyn-valentine-note -> unchanged-tpl preserves lastmod
 $pdo->prepare('UPDATE templates SET title = ?, price_inr = ?, updated_at = ? WHERE slug = ?')
     ->execute(['Dynamic Valentine Note Deluxe', 99, $t2, 'dyn-valentine-note']);

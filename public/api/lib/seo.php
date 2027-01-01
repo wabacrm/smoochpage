@@ -150,9 +150,11 @@ function seoLoadCatalogState(?PDO $pdo, array $cfg = [], ?string $storageDir = n
             $stmt = $pdo->query('SELECT * FROM templates ORDER BY sort_order ASC, created_at DESC');
             $dbRows = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
             $dbQueryOk = true;
+            $seenSlugs = [];
 
             foreach ($dbRows as $row) {
                 $slug = (string)($row['slug'] ?? '');
+                $seenSlugs[$slug] = true;
                 $isActive = (bool)($row['is_active'] ?? true);
                 if (!$isActive || $slug === 'loveflix') {
                     if ($slug !== '') {
@@ -166,6 +168,18 @@ function seoLoadCatalogState(?PDO $pdo, array $cfg = [], ?string $storageDir = n
                 if ($slug !== '' && $ts > 0) {
                     $updatedMap[$slug] = gmdate('Y-m-d\TH:i:s\Z', $ts);
                 }
+            }
+
+            // The shop also sells the built-in templates that have no row yet (see listPublicTemplates),
+            // so their pages must not answer 404. A hidden row keeps its template out, and an empty
+            // table still publishes nothing.
+            if (!empty($dbRows)) {
+                foreach ($defaults as $item) {
+                    if (!isset($seenSlugs[$item['slug']]) && !empty($item['is_active']) && $item['slug'] !== 'loveflix') {
+                        $active[] = $item;
+                    }
+                }
+                usort($active, static fn(array $a, array $b): int => ($a['sort_order'] ?? 99) <=> ($b['sort_order'] ?? 99));
             }
 
             // Persist short-lived trusted last-known-good snapshot
