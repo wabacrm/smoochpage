@@ -162,3 +162,35 @@ test('Only the New Year demo and creation pages are counted, and never a receive
   for (const path of ['/', '/special', '/special/thank-you', '/special/create/thank-you', '/love/abc', '/account', '/create/x'])
     assert.equal(countedPageTitle(path, ''), null, path);
 });
+
+test('A purchase on a page opened directly waits until Google Analytics is ready, and sends no private link', async () => {
+  const saved = [globalThis.window, globalThis.document, globalThis.fetch];
+  const scripts = [];
+  const off = 'ga-disable-G-TEST123456';
+  globalThis.document = {
+    referrer: 'https://smoochpage.store/love/private-gift',
+    getElementById: (id) => scripts.find((s) => s.id === id) ?? null,
+    createElement: () => ({}),
+    head: { appendChild: (s) => scripts.push(s) },
+  };
+  const win = (globalThis.window = {
+    location: { pathname: '/bouquet/checkout/bq-secret', origin: 'https://smoochpage.store' },
+  });
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ ga4_id: 'G-TEST123456' }) });
+  const purchases = () => (win.dataLayer ?? []).map((a) => [...a]).filter((a) => a[1] === 'purchase');
+  try {
+    resetTrackingForTests();
+    const done = trackConfirmedPurchase({ transactionId: 'order_direct', value: 149, contentName: 'Gift' });
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(win[off], true, 'stays off while it sets up');
+    assert.equal(purchases().length, 0);
+    scripts.find((s) => s.id === 'rz-ga4').onload();
+    assert.equal(await done, true);
+    assert.equal(purchases().length, 1);
+    assert.equal(win[off], true, 'off again after the purchase');
+    assert.doesNotMatch(JSON.stringify(purchases()), /bq-secret|private-gift/);
+  } finally {
+    resetTrackingForTests();
+    [globalThis.window, globalThis.document, globalThis.fetch] = saved;
+  }
+});

@@ -197,6 +197,7 @@ const BirthdayIsland=lazy(()=>import('./special/island/Island'))
 const RoofRoute=lazy(()=>import('./special/RoofDemo'))
 const NewYearStory=lazy(()=>import('./special/newyear/NewYear'))
 const NewYearBuilder=lazy(()=>import('./special/newyear/Builder'))
+const GiftPayment=lazy(()=>import('./special/Pay'))
 const Khat = lazy(() => import('./special/khat/Khat'))
 const KhatBuilder = lazy(() => import('./special/khat/Builder'))
 
@@ -232,6 +233,7 @@ export const App: React.FC = () => {
           <Route path="/demo/:slug" element={<MohitDemoPage />} />
           <Route path="/special/new-year" element={<NewYearStory/>} />
           <Route path="/special/create/new-year" element={<NewYearBuilder/>} />
+          <Route path="/special/pay" element={<GiftPayment/>} />
           <Route path="/special/thank-you" element={<Khat />} />
           <Route path="/special" element={<GiftShelf/>} />
           <Route path="/special/art" element={<GiftShelf ascii/>} />

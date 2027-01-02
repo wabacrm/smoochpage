@@ -9,6 +9,7 @@ import {artwork,drop,peek,read,sample,type Pick} from './media'
 import {measure,stampUnpaid} from './type'
 import {stash,unstash} from '../draft'
 import {call,CheckoutError,useOrder} from '../order'
+import {news} from '../handoff'
 import {prices} from '../prices'
 import {Unlock} from './Unlock'
 import '../all.css'
@@ -153,13 +154,13 @@ export default function Studio({mode}:{mode:number}){
       wait(false);say('');save()
     }catch(e){wait(false);void check();say((e as Error).message)}
   }
-  async function buy(email:string){
+  async function buy(email:string,phone:string){
     if(!print)throw new CheckoutError('Choose your own '+(video?'video':'photos')+' first.')
     // Kept on this device, so a reload or a payment app that closes the page doesn't lose them.
     void keepFiles()
     const before=latest();if(before?.url)note(null)
     let done=false
-    try{done=await order.pay(await order.save({product:slug,print,to:names[0],from:names[1]},print),email,names[1])}
+    try{done=await order.pay(await order.save({product:slug,print,to:names[0],from:names[1]},print),email,names[1],{phone,prior:before?.url?before:null})}
     finally{const now=latest();if(done&&now)note({...now,versions:[print]});else if(before?.url)note(before)}
     return done
   }
@@ -249,7 +250,7 @@ export default function Studio({mode}:{mode:number}){
           :clean||spare||paid&&!own?<><button className="spring" disabled={busy||!own||!print} onClick={()=>void allowed(film24)}><FilmIcon/>Save the video</button><button disabled={busy||!own||!print} onClick={()=>void allowed(png)}><Download/>Save a picture</button>{sharable&&<button onClick={share}><Share2/>Share it</button>}</>:null}</div>
         {spare&&own&&print&&!exporting&&<p className="as-note">You’ve changed the photos or names since paying. Your payment includes one change, and saving this will use it.</p>}
         {paid&&!own&&<p className="as-note">Paid ♡ Choose your {video?'video':'photos'} to save your artwork.</p>}
-        {!clean&&!spare&&!(paid&&!own)&&!exporting&&<Unlock again={paid} ready={own&&!!print&&!busy} what={video?'video':'photos'} price={prices[slug]} email={bill?.email} buy={buy}/>}
+        {!clean&&!spare&&!(paid&&!own)&&!exporting&&<Unlock again={paid} ready={own&&!!print&&!busy} what={video?'video':'photos'} price={prices[slug]} email={bill?.email} phone={bill?.phone} note={order.returned&&order.settled?news[order.returned]:''} hold={!order.settled||order.returned==='done'||order.returned==='review'} buy={buy}/>}
         <p role="status">{exporting?'Drawing every frame. Keep this page open.':status}</p>
         <small>Your {video?'video stays':'photos stay'} on this device and {video?'is':'are'} never uploaded.</small>
       </section>

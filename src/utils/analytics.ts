@@ -139,7 +139,7 @@ function appendExternalScript(id: string, src: string, onload?: () => void): voi
   s.id = id;
   s.async = true;
   s.src = src;
-  if (onload) s.onload = onload;
+  if (onload) s.onload = s.onerror = onload;
   document.head.appendChild(s);
 }
 
@@ -182,11 +182,35 @@ function startGtag(): NonNullable<Window['gtag']> {
   return window.gtag;
 }
 
+/** Resolves once GA4 is ready for hits. It finishes setting up a moment after its script loads. */
 function loadGa4Script(ga4Id: string): Promise<void> {
   ga4Ready ??= new Promise((done) =>
-    appendExternalScript('rz-ga4', `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`, done)
+    appendExternalScript('rz-ga4', `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ga4Id)}`, () =>
+      setTimeout(done, 1000)
+    )
   );
   return ga4Ready;
+}
+
+/**
+ * Sets GA4 up on a private page without counting anything. It has to stay off until it is ready, because
+ * it sends its own page view with the real address if it is on.
+ */
+function loadGa4Quietly(ga4Id: string): void {
+  activeGa4Id = ga4Id;
+  ga4Quiet = true;
+  setGa4Disabled(true);
+  const gtag = startGtag();
+  gtag('js', new Date());
+  gtag('config', ga4Id, { send_page_view: false });
+  void loadGa4Script(ga4Id);
+}
+
+/** Another page of ours could be somebody's gift, so only the site's own address is passed on. */
+function safeReferrer(): string {
+  const from = document.referrer || '';
+  const home = `${window.location.origin}/`;
+  return from.startsWith(home) ? home : from;
 }
 
 export function injectGA4(ga4Id: string): boolean {
@@ -204,6 +228,8 @@ export function injectGA4(ga4Id: string): boolean {
   const gtag = startGtag();
 
   void loadGa4Script(cleanId);
+  // Only works before the 'js' command.
+  if (safeReferrer() !== (document.referrer || '')) gtag('set', 'page_referrer', safeReferrer());
   gtag('js', new Date());
   activeGa4Id = cleanId;
   setGa4Disabled(!shouldAllowTracking(window.location.pathname));
@@ -357,28 +383,16 @@ export async function countPrivatePageVisit(pathname: string): Promise<void> {
       const res = await fetch('/api/admin.php?action=public_settings');
       const id = res.ok ? ((await res.json()) as Record<string, unknown>)?.ga4_id : null;
       if (!isValidGa4Id(id)) return;
-      if (!activeGa4Id) {
-        activeGa4Id = id.trim();
-        ga4Quiet = true;
-        setGa4Disabled(true);
-        const gtag = startGtag();
-        gtag('js', new Date());
-        gtag('config', activeGa4Id, { send_page_view: false });
-      }
+      if (!activeGa4Id) loadGa4Quietly(id.trim());
     }
     installHistoryGate();
-    await loadGa4Script(activeGa4Id);
-    // GA4 finishes setting up a moment after its script loads. It has to stay off until then, because it
-    // sends its own page view with the real address if it is on.
-    await new Promise((ready) => setTimeout(ready, 1000));
+    await ga4Ready;
     if (window.location.pathname !== pathname || !countedPageTitle(pathname, window.location.hash)) return;
-    const from = document.referrer;
     setGa4Disabled(false);
     window.gtag?.('event', 'page_view', {
       page_location: `https://smoochpage.store${pathname.replace(/\/+$/, '')}`,
       page_title: title,
-      // Another page of ours could be somebody's gift, so only the site's own address is passed on.
-      page_referrer: from.startsWith(`${window.location.origin}/`) ? `${window.location.origin}/` : from,
+      page_referrer: safeReferrer(),
     });
   } catch {
     // never block UX on analytics
@@ -487,11 +501,7 @@ export async function trackConfirmedPurchase(input: {
     }
 
     if (ga4Id && typeof window.gtag !== 'function') {
-      const gtag = startGtag();
-      void loadGa4Script(ga4Id);
-      gtag('js', new Date());
-      activeGa4Id = ga4Id;
-      gtag('config', ga4Id, { send_page_view: false });
+      loadGa4Quietly(ga4Id);
     }
 
     let emitted = false;
@@ -505,6 +515,8 @@ export async function trackConfirmedPurchase(input: {
       emitted = true;
     }
     if (typeof window.gtag === 'function') {
+      // Without this wait, Google drops the purchase when the buyer opened this page directly.
+      await ga4Ready;
       if (activeGa4Id) {
         setGa4Disabled(false);
       }
@@ -516,6 +528,7 @@ export async function trackConfirmedPurchase(input: {
         content_type: 'product',
         page_location: 'https://smoochpage.store/purchase-confirmed',
         page_title: 'Purchase Confirmed',
+        page_referrer: safeReferrer(),
       });
       if (activeGa4Id) {
         setGa4Disabled(!shouldAllowTracking(window.location.pathname));

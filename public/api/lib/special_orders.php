@@ -387,11 +387,46 @@ function specialSendEmail(PDO $pdo, string $orderId, int $now): bool {
     return $ok;
 }
 
+/** The page a maker paid from. Anything else goes to the gift shelf, so this can't send people to another site. */
+function specialReturnPage(mixed $page): string {
+    return is_string($page) && preg_match('~^/special(/[a-z-]{1,40}){1,2}$~D', $page) === 1 ? $page : '/special';
+}
+
+/**
+ * Reads what Razorpay's full payment page posted back, and makes the gift live if it was paid.
+ * Answers with a word for the maker's page: done, failed, review or unsure.
+ */
+function specialReturn(callable $db, array $post, array $cfg, int $now): string {
+    if (isset($post['error'])) {
+        return 'failed'; // The reason reaches the order through the webhook, which is signed. This isn't.
+    }
+    $text = static fn(string $key): string => is_string($post[$key] ?? null) ? $post[$key] : '';
+    $orderId = $text('razorpay_order_id');
+    $paymentId = $text('razorpay_payment_id');
+    if (!bouquetVerifyRazorpaySignature($orderId, $paymentId, $text('razorpay_signature'), trim((string)($cfg['razorpay_key_secret'] ?? '')))) {
+        return 'unsure';
+    }
+    try {
+        specialComplete($db(), $orderId, $paymentId, null, $now);
+        return 'done';
+    } catch (SpecialGiftException $e) {
+        logApiError('special_gift_return_review', $e, ['order_id' => $orderId]);
+        return 'review';
+    } catch (Throwable $e) {
+        // The payment is real. The webhook makes the gift live if this could not.
+        logApiError('special_gift_return_failed', $e, ['order_id' => $orderId]);
+        return 'done';
+    }
+}
+
 /** What the maker's page needs to know after a reload, or when the payment window closed early. */
 function specialStatus(PDO $pdo, mixed $id, mixed $token): array {
     $gift = specialGift($pdo, $id, $token);
     $payload = json_decode((string)$gift['payload_json'], true) ?: [];
     $out = ['status' => $gift['status'], 'product' => $gift['product'], 'amount' => $gift['status'] === 'draft' ? specialPrice((string)$gift['product'], $payload) : null];
+    if ($gift['status'] === 'draft') {
+        $out += ['to' => $payload['t'] ?? $payload['to'] ?? '', 'from' => $payload['f'] ?? $payload['from'] ?? ''];
+    }
     if ($gift['status'] === 'paid') {
         $stmt = $pdo->prepare('SELECT email, email_sent_at FROM special_orders WHERE order_id = ? LIMIT 1');
         $stmt->execute([$gift['order_id']]);
