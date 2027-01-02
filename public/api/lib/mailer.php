@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/response.php';
+require_once __DIR__ . '/mail_senders.php';
 
 $vendorAutoload = dirname(__DIR__) . '/vendor/autoload.php';
 if (is_file($vendorAutoload)) {
@@ -25,8 +26,67 @@ function enforceEmailRateLimit(PDO $pdo, string $userId, int $maxPerHour = 10): 
 }
 
 /**
- * Sends an email via authenticated SMTP (PHPMailer) and logs the attempt in `email_logs`.
- * Never falls back to PHP mail(), and never exposes SMTP credentials or raw errors to callers.
+ * Hands one email to one sender.
+ *
+ * @return array{status: string, error: ?string} sent, refused, bad_address, or unclear when the line
+ *         dropped after the whole email had gone out, so it may have arrived.
+ */
+function mailDeliver(array $sender, array $message): array {
+    $mail = new PHPMailer(true);
+    try {
+        $mail->isSMTP();
+        $mail->Host = $sender['host'];
+        $mail->SMTPAuth = true;
+        $mail->Username = $sender['user'];
+        $mail->Password = $sender['pass'];
+        $mail->Port = $sender['port'];
+        $mail->SMTPSecure = ($mail->Port === 465)
+            ? PHPMailer::ENCRYPTION_SMTPS
+            : PHPMailer::ENCRYPTION_STARTTLS;
+        $mail->Timeout = 15;
+        $mail->CharSet = 'UTF-8';
+
+        $mail->setFrom($sender['from'], 'SmoochPage Studio');
+        $mail->addAddress($message['to']);
+        $replyTo = $message['reply_to'] ?: ($sender['reply_to'] ?? '');
+        if ($replyTo !== '') {
+            $mail->addReplyTo($replyTo);
+        }
+        if ($message['list_unsubscribe_url'] !== '') {
+            $mail->addCustomHeader('List-Unsubscribe', '<' . $message['list_unsubscribe_url'] . '>');
+            $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        }
+
+        $mail->isHTML(true);
+        $mail->Subject = $message['subject'];
+        $mail->Body = $message['html'];
+        $mail->AltBody = $message['text'];
+        $mail->send();
+        return ['status' => 'sent', 'error' => null];
+    } catch (Throwable $e) {
+        $smtp = $mail->getSMTPInstance()->getError();
+        $detail = trim(($smtp['smtp_code'] ?? '') . ' ' . ($smtp['smtp_code_ex'] ?? '') . ' ' . ($smtp['detail'] ?? ''));
+        $error = trim($e->getMessage());
+        if ($detail !== '' && !str_contains($error, trim((string)($smtp['detail'] ?? '')) ?: $detail)) {
+            $error .= ' ' . $detail;
+        }
+        $error = sanitizeStringInput(str_replace($sender['pass'], '***', $error), 400);
+        if (($smtp['error'] ?? '') === 'DATA END command failed' && empty($smtp['smtp_code'])) {
+            return ['status' => 'unclear', 'error' => 'No answer after the email was handed over, so it may have arrived.'];
+        }
+        $badAddress = preg_match('/\b5\.1\.(1|2|3|10)\b|user unknown|no such user|does not exist/i', $error) === 1
+            && str_contains($error, 'recipients failed');
+        return ['status' => $badAddress ? 'bad_address' : 'refused', 'error' => $error];
+    }
+}
+
+/**
+ * Sends an email through the site's senders (see mail_senders.php) and logs it in `email_logs`.
+ * Never falls back to PHP mail(), and never exposes SMTP credentials or raw errors to callers: 'error' is safe
+ * to show anyone, 'detail' is for the admin page only.
+ *
+ * dedupe_key: the same key is never sent twice.
+ * queue_if_unsent: with a dedupe_key, an email nobody could take waits in email_queue instead of being lost.
  */
 function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): array {
     $rawTo = stripHeaderInjection((string)($opts['to'] ?? ''));
@@ -43,84 +103,141 @@ function sendSmtpEmail(PDO $pdo, array $opts, ?array $smtpOverride = null): arra
         return ['ok' => false, 'error' => 'Valid recipient email, subject, and body are required'];
     }
 
-    $logId = 'eml_' . substr(bin2hex(random_bytes(6)), 0, 12);
     $now = time();
-
-    $pdo->prepare(
-        'INSERT INTO email_logs (id, user_id, recipient_email, subject, template_type, status, error_message, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, ?)'
-    )->execute([$logId, $userId, strtolower((string)$to), $subject, $templateType, 'queued', $now]);
+    $logId = 'eml_' . substr(bin2hex(random_bytes(6)), 0, 12);
+    $log = static function (string $status, ?string $error = null) use ($pdo, $logId, $userId, $to, $subject, $templateType, $now): void {
+        static $saved = false;
+        if (!$saved) {
+            $pdo->prepare(
+                'INSERT INTO email_logs (id, user_id, recipient_email, subject, template_type, status, error_message, created_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+            )->execute([$logId, $userId, strtolower((string)$to), $subject, $templateType, $status, $error, $now]);
+            $saved = true;
+            return;
+        }
+        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')->execute([$status, $error, $logId]);
+    };
 
     $cfg = $smtpOverride ?? loadAppConfig();
     if (!empty($cfg['email_dry_run'])) {
-        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
-            ->execute(['sent', 'dry_run_mode: no SMTP dispatched', $logId]);
+        $log('sent', 'dry_run_mode: no SMTP dispatched');
         return ['ok' => true, 'log_id' => $logId, 'dry_run' => true];
     }
 
-    $host = trim((string)($cfg['smtp_host'] ?? ''));
-    $port = (int)($cfg['smtp_port'] ?? 465);
-    $user = trim((string)($cfg['smtp_user'] ?? ''));
-    $pass = (string)($cfg['smtp_pass'] ?? '');
-
-    if ($host === '' || $user === '' || $pass === '') {
-        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
-            ->execute(['failed', 'SMTP credentials not configured', $logId]);
+    $senders = mailSenders($cfg);
+    if ($senders === []) {
+        $log('failed', 'SMTP credentials not configured');
         logApiError('smtp_not_configured', null, ['log_id' => $logId, 'type' => $templateType]);
-        return ['ok' => false, 'error' => 'Email delivery is temporarily unavailable', 'log_id' => $logId];
+        return ['ok' => false, 'error' => 'Email delivery is temporarily unavailable', 'detail' => 'No sender is set up', 'log_id' => $logId];
     }
-
-    if (!class_exists(PHPMailer::class)) {
-        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
-            ->execute(['failed', 'PHPMailer dependency missing', $logId]);
+    $deliver = $cfg['mail_deliver'] ?? 'mailDeliver'; // Tests stand in for the senders here.
+    if ($deliver === 'mailDeliver' && !class_exists(PHPMailer::class)) {
+        $log('failed', 'PHPMailer dependency missing');
         logApiError('phpmailer_missing', null, ['log_id' => $logId]);
         return ['ok' => false, 'error' => 'Email delivery service unavailable', 'log_id' => $logId];
     }
 
-    try {
-        $mail = new PHPMailer(true);
-        $mail->isSMTP();
-        $mail->Host = $host;
-        $mail->SMTPAuth = true;
-        $mail->Username = $user;
-        $mail->Password = $pass;
-        $mail->Port = $port > 0 ? $port : 465;
-        $mail->SMTPSecure = ($mail->Port === 465)
-            ? PHPMailer::ENCRYPTION_SMTPS
-            : PHPMailer::ENCRYPTION_STARTTLS;
-        $mail->Timeout = 10;
-        $mail->CharSet = 'UTF-8';
-
-        $fromEmail = filter_var($user, FILTER_VALIDATE_EMAIL) ? $user : 'support@smoochpage.store';
-        $mail->setFrom($fromEmail, 'SmoochPage Studio');
-        $mail->addAddress((string)$to);
-        if ($replyTo) {
-            $mail->addReplyTo((string)$replyTo);
+    $counted = mailEnsureAttempts($pdo);
+    $dedupeKey = sanitizeStringInput($opts['dedupe_key'] ?? '', 128);
+    $fromQueue = !empty($opts['from_queue']);
+    if ($dedupeKey !== '' && $counted) {
+        $earlier = mailEarlierTry($pdo, $dedupeKey, $now);
+        if ($earlier === 'sent') {
+            return ['ok' => true, 'already_sent' => true];
         }
-        $listUnsub = stripHeaderInjection((string)($opts['list_unsubscribe_url'] ?? ''));
-        if ($listUnsub !== '' && str_starts_with($listUnsub, 'https://')) {
-            $mail->addCustomHeader('List-Unsubscribe', '<' . $listUnsub . '>');
-            $mail->addCustomHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+        if ($earlier === 'busy') {
+            return ['ok' => false, 'deferred' => true, 'error' => 'Email is being sent', 'detail' => 'Another try is still running'];
         }
-
-        $mail->isHTML(true);
-        $mail->Subject = $subject;
-        $mail->Body = $html;
-        $mail->AltBody = $text;
-
-        $mail->send();
-
-        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = NULL WHERE id = ?')
-            ->execute(['sent', $logId]);
-
-        return ['ok' => true, 'log_id' => $logId];
-    } catch (Throwable $e) {
-        $safeErr = sanitizeStringInput($e->getMessage(), 500);
-        $pdo->prepare('UPDATE email_logs SET status = ?, error_message = ? WHERE id = ?')
-            ->execute(['failed', $safeErr, $logId]);
-        logApiError('smtp_send_failed', $e, ['log_id' => $logId, 'type' => $templateType]);
-        return ['ok' => false, 'error' => 'Email could not be delivered right now', 'log_id' => $logId];
+        if ($earlier === 'unclear') {
+            return ['ok' => false, 'unclear' => true, 'error' => 'Email could not be confirmed', 'detail' => 'An earlier try may have arrived, so it was not sent again. Press Retry to send it anyway.'];
+        }
+        if (!$fromQueue && mailIsWaiting($pdo, $dedupeKey)) {
+            return ['ok' => false, 'queued' => true, 'error' => 'Email is waiting to be sent'];
+        }
     }
+
+    $only = (string)($opts['only_sender'] ?? ''); // The admin page's test of one sender.
+    $names = $only !== ''
+        ? array_values(array_intersect([$only], array_keys($senders)))
+        : mailPickSenders($pdo, $senders, $templateType, $counted, $now);
+
+    $message = [
+        'to' => (string)$to,
+        'subject' => $subject,
+        'html' => $html,
+        'text' => $text,
+        'reply_to' => $replyTo ?: '',
+        'list_unsubscribe_url' => '',
+    ];
+    $listUnsub = stripHeaderInjection((string)($opts['list_unsubscribe_url'] ?? ''));
+    if (str_starts_with($listUnsub, 'https://')) {
+        $message['list_unsubscribe_url'] = $listUnsub;
+    }
+
+    $errors = [];
+    foreach ($names as $name) {
+        $log('queued');
+        $attemptId = 'esa_' . bin2hex(random_bytes(8));
+        if ($counted) {
+            $pdo->prepare("INSERT INTO email_send_attempts (id, log_id, dedupe_key, sender, status, error, created_at) VALUES (?, ?, ?, ?, 'sending', NULL, ?)")
+                ->execute([$attemptId, $logId, $dedupeKey ?: null, $name, time()]);
+        }
+        $result = $deliver($senders[$name], $message);
+        if ($counted) {
+            $pdo->prepare('UPDATE email_send_attempts SET status = ?, error = ? WHERE id = ?')->execute([$result['status'], $result['error'], $attemptId]);
+        }
+        if ($result['status'] === 'sent') {
+            $log('sent');
+            return ['ok' => true, 'log_id' => $logId, 'sender' => $name];
+        }
+        $errors[] = ucfirst($name) . ': ' . $result['error'];
+        logApiError('smtp_send_failed', null, ['log_id' => $logId, 'type' => $templateType, 'sender' => $name, 'status' => $result['status']]);
+        if ($result['status'] !== 'refused') {
+            // Another sender would meet the same wrong address, or send a second copy.
+            $log('failed', implode(' | ', $errors));
+            return ['ok' => false, 'error' => 'Email could not be delivered right now', 'detail' => implode(' | ', $errors), 'log_id' => $logId, $result['status'] => true];
+        }
+    }
+
+    $detail = $errors !== [] ? implode(' | ', $errors) : 'Every sender is full or resting after an error';
+    $failed = ['ok' => false, 'error' => 'Email could not be delivered right now', 'detail' => $detail, 'deferred' => $errors === []];
+    if (!$fromQueue && $dedupeKey !== '' && !empty($opts['queue_if_unsent']) && mailWaitInQueue($pdo, $dedupeKey, $templateType, $userId, $message)) {
+        $log('queued', $detail);
+        return $failed + ['log_id' => $logId, 'queued' => true];
+    }
+    if ($fromQueue && $errors === []) {
+        return $failed; // It stays in the queue, which tries every few minutes. No need to log each look.
+    }
+    $log('failed', $detail);
+    return $failed + ['log_id' => $logId];
+}
+
+/** Whether this email is already in the queue and will go out from there. */
+function mailIsWaiting(PDO $pdo, string $dedupeKey): bool {
+    try {
+        $stmt = $pdo->prepare("SELECT 1 FROM email_queue WHERE idempotency_key = ? AND status IN ('pending', 'processing')");
+        $stmt->execute([$dedupeKey]);
+        return (bool)$stmt->fetchColumn();
+    } catch (PDOException) {
+        return false; // The queue's tables aren't there.
+    }
+}
+
+/** Keeps a finished email in email_queue until a sender has room. */
+function mailWaitInQueue(PDO $pdo, string $dedupeKey, string $templateType, ?string $userId, array $message): bool {
+    require_once __DIR__ . '/email_engine.php';
+    return emailEngineEnqueue($pdo, [
+        'idempotency_key' => $dedupeKey,
+        'event_name' => 'direct.email',
+        'user_id' => $userId,
+        'recipient_email' => $message['to'],
+        'template_key' => $templateType,
+        'category' => 'transactional',
+        'subject' => $message['subject'],
+        'payload' => ['message' => ['html' => $message['html'], 'text' => $message['text'], 'reply_to' => $message['reply_to']]],
+        'max_attempts' => 10,
+        'scheduled_at' => time() + 60,
+    ])['queued'];
 }
 
 function wrapBrandedEmailHtml(string $title, string $bodyHtml): string {

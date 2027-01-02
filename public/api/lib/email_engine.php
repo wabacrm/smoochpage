@@ -4,6 +4,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/mailer.php';
 require_once __DIR__ . '/audit.php';
 
+/** Razorpay already emails the buyer a receipt. Gift links are separate emails and don't pass through here. */
+const EMAIL_STOPPED_EVENTS = ['payment.succeeded'];
+/** How long an email waits for a sender with room before it is given up. */
+const EMAIL_MAX_WAIT_SECONDS = 3 * 86400;
+
 /**
  * Checks whether Phase 2 email automation tables exist (cached per PDO instance).
  */
@@ -278,6 +283,9 @@ function emailEngineEnqueue(PDO $pdo, array $job): array {
  */
 function emailEngineDispatchEvent(PDO $pdo, string $eventName, string $eventId, array $context): array {
     $dispatched = [];
+    if (in_array($eventName, EMAIL_STOPPED_EVENTS, true)) {
+        return ['ok' => true, 'reason' => 'stopped', 'queued' => 0];
+    }
     try {
         if (!emailEngineHasTables($pdo)) {
             return ['ok' => false, 'reason' => 'tables_missing', 'queued' => 0];
@@ -521,11 +529,12 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
     $dueStmt = $pdo->prepare(
         "SELECT id FROM email_queue
          WHERE status = 'pending' AND scheduled_at <= ? AND (next_retry_at IS NULL OR next_retry_at <= ?)
-         ORDER BY CASE WHEN category = 'transactional' THEN 0 ELSE 1 END, scheduled_at ASC
+         ORDER BY CASE WHEN template_key IN ('" . implode("', '", MAIL_FIRST_IN_LINE) . "') THEN 0 WHEN category = 'transactional' THEN 1 ELSE 2 END, scheduled_at ASC
          LIMIT {$batchLimit}"
     );
     $dueStmt->execute([$now, $now]);
     $candidateIds = $dueStmt->fetchAll(PDO::FETCH_COLUMN);
+    $startedAt = time();
 
     foreach ($candidateIds as $jobId) {
         // Atomic lease claim per job
@@ -534,7 +543,7 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
              SET status = 'processing', worker_token = ?, lease_expires_at = ?, last_attempt_at = ?, updated_at = ?
              WHERE id = ? AND status = 'pending'"
         );
-        $claim->execute([$workerToken, $now + $leaseSeconds, $now, $now, $jobId]);
+        $claim->execute([$workerToken, $now + (time() - $startedAt) + $leaseSeconds, $now, $now, $jobId]);
         if ($claim->rowCount() !== 1) {
             continue;
         }
@@ -544,6 +553,13 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
         $jobStmt->execute([$jobId, $workerToken]);
         $job = $jobStmt->fetch();
         if (!$job) {
+            continue;
+        }
+
+        if (in_array($job['event_name'], EMAIL_STOPPED_EVENTS, true)) {
+            $pdo->prepare("UPDATE email_queue SET status = 'cancelled', worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
+                ->execute([$now, $jobId]);
+            $stats['cancelled']++;
             continue;
         }
 
@@ -599,10 +615,12 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
             continue;
         }
 
+        // Gift links wait here as finished emails. Everything else is written from its template now.
+        $finished = is_array($payload['message'] ?? null) ? $payload['message'] : null;
         $tplStmt = $pdo->prepare('SELECT * FROM email_templates WHERE template_key = ? LIMIT 1');
         $tplStmt->execute([$job['template_key']]);
-        $tpl = $tplStmt->fetch();
-        if (!$tpl) {
+        $tpl = $finished === null ? $tplStmt->fetch() : null;
+        if (!$tpl && $finished === null) {
             $pdo->prepare("UPDATE email_queue SET status = 'failed', error_category = 'missing_template', last_error = 'Template not found', worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
                 ->execute([$now, $jobId]);
             $stats['failed']++;
@@ -610,8 +628,13 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
         }
 
         $vars = is_array($payload['vars'] ?? null) ? $payload['vars'] : [];
-        $rendered = emailEngineRenderTemplate((string)$tpl['subject'], (string)$tpl['html_body'], (string)$tpl['text_body'], $vars);
-        $html = wrapBrandedEmailHtml($rendered['subject'], $rendered['html']);
+        if ($finished !== null) {
+            $rendered = ['subject' => (string)$job['subject'], 'text' => (string)($finished['text'] ?? '')];
+            $html = (string)($finished['html'] ?? '');
+        } else {
+            $rendered = emailEngineRenderTemplate((string)$tpl['subject'], (string)$tpl['html_body'], (string)$tpl['text_body'], $vars);
+            $html = wrapBrandedEmailHtml($rendered['subject'], $rendered['html']);
+        }
 
         // Append one-click unsubscribe footer + RFC 8058 header for marketing emails
         $listUnsubUrl = '';
@@ -633,6 +656,9 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
             'text' => $rendered['text'],
             'template_type' => $job['template_key'],
             'list_unsubscribe_url' => $listUnsubUrl,
+            'reply_to' => (string)($finished['reply_to'] ?? ''),
+            'dedupe_key' => $job['idempotency_key'],
+            'from_queue' => true,
         ];
         $res = $transport !== null ? $transport($pdo, $sendOpts) : sendSmtpEmail($pdo, $sendOpts);
 
@@ -651,16 +677,22 @@ function emailEngineProcessQueue(PDO $pdo, int $batchLimit = 20, ?callable $tran
                     ->execute([$now, $job['campaign_id']]);
             }
             $stats['sent']++;
+        } elseif (!empty($res['deferred']) && $now - (int)$job['created_at'] < EMAIL_MAX_WAIT_SECONDS) {
+            // No sender had room, so nothing was tried and this doesn't use up an attempt.
+            $pdo->prepare("UPDATE email_queue SET status = 'pending', next_retry_at = ?, error_category = 'waiting_for_sender', last_error = ?, worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
+                ->execute([$now + 600, sanitizeStringInput($res['detail'] ?? 'Waiting for a sender', 500), $now, $jobId]);
+            $stats['retried']++;
         } else {
-            $errMsg = sanitizeStringInput($res['error'] ?? 'SMTP error', 500);
-            if ($attempts < $maxAttempts) {
+            $errMsg = sanitizeStringInput($res['detail'] ?? $res['error'] ?? 'SMTP error', 500);
+            $final = !empty($res['unclear']) || !empty($res['bad_address']) || !empty($res['deferred']);
+            if ($attempts < $maxAttempts && !$final) {
                 $backoff = [60, 300, 900, 1800][$attempts - 1] ?? 1800;
                 $pdo->prepare("UPDATE email_queue SET status = 'pending', attempts = ?, next_retry_at = ?, error_category = 'smtp_transient', last_error = ?, worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
                     ->execute([$attempts, $now + $backoff, $errMsg, $now, $jobId]);
                 $stats['retried']++;
             } else {
-                $pdo->prepare("UPDATE email_queue SET status = 'failed', attempts = ?, error_category = 'max_attempts_reached', last_error = ?, worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
-                    ->execute([$attempts, $errMsg, $now, $jobId]);
+                $pdo->prepare("UPDATE email_queue SET status = 'failed', attempts = ?, error_category = ?, last_error = ?, worker_token = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ?")
+                    ->execute([$attempts, $final ? 'not_retried' : 'max_attempts_reached', $errMsg, $now, $jobId]);
                 if (!empty($job['rule_id'])) {
                     $pdo->prepare('UPDATE email_automation_rules SET failed_count = failed_count + 1, last_executed_at = ?, updated_at = ? WHERE id = ?')
                         ->execute([$now, $now, $job['rule_id']]);

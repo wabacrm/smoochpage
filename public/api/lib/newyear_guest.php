@@ -65,6 +65,7 @@ function sendNewYearGuestLink(PDO $pdo, array $row, string $id): void {
             $url = 'https://smoochpage.store/newyear3d/#c='.$id;
             $sent = sendSmtpEmail($pdo, [
                 'to'=>$row['email'], 'user_id'=>$row['guest_user_id'], 'template_type'=>'guest_gift_claim',
+                'dedupe_key'=>'guest_gift_claim:'.$row['order_id'], 'queue_if_unsent'=>true,
                 'subject'=>'Your New Year surprise is ready 🎆',
                 'html'=>'<p>Payment confirmed! Your surprise is saved under this email.</p><p><a href="'.$url.'">Open your New Year surprise</a></p><p>Share this link with your person. If you set a passcode, send it separately.</p>',
                 'text'=>"Payment confirmed! Your New Year surprise is ready. Share this link: $url",

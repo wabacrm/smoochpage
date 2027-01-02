@@ -376,6 +376,8 @@ function specialSendEmail(PDO $pdo, string $orderId, int $now): bool {
             'html' => wrapBrandedEmailHtml($words[0], "<p>{$words[1]}</p><p style='margin:20px 0'><a href='$safe' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>{$words[2]}</a></p><p style='word-break:break-all'><a href='$safe'>$safe</a></p><p>{$words[3]}</p><p style='font-size:13px;color:#5E5650'>$name · ₹" . number_format((int)$order['amount_paise'] / 100, (int)$order['amount_paise'] % 100 ? 2 : 0) . ' · Order ' . htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8') . '</p>'),
             'text' => "{$words[0]}\n\n{$words[1]}\n\n$url\n\n{$words[3]}\n\n$name, order $orderId",
             'template_type' => 'special_gift',
+            'dedupe_key' => 'special_gift:' . $orderId,
+            'queue_if_unsent' => true,
         ]);
         $ok = !empty($result['ok']);
     } catch (Throwable $e) {

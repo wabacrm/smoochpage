@@ -6,6 +6,7 @@ require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/coupons.php';
 require_once __DIR__ . '/catalog.php';
 require_once __DIR__ . '/sales.php';
+require_once __DIR__ . '/mail_senders.php';
 
 /** The business runs on India time (UTC+5:30, no daylight saving), so days start and end there. */
 const ADMIN2_IST_OFFSET = 19800;
@@ -1588,6 +1589,7 @@ function admin2ListAuditAndSecurity(PDO $pdo, array $params, array $cfg = []): a
     $emailLogs = $pdo->query(
         'SELECT id, recipient_email, subject, template_type, status, error_message, created_at FROM email_logs ORDER BY created_at DESC LIMIT 40'
     )->fetchAll();
+    $emailLogs = mailAddSenders($pdo, $emailLogs);
 
     $rzpKey = (string)($cfg['razorpay_key_id'] ?? '');
     $rzpMode = str_starts_with($rzpKey, 'rzp_live_') ? 'live' : (str_starts_with($rzpKey, 'rzp_test_') ? 'test' : 'unconfigured');

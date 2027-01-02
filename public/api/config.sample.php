@@ -16,6 +16,10 @@ return [
     'smtp_port' => (int)(getenv('SMTP_PORT') ?: 465),
     'smtp_user' => getenv('SMTP_USER') ?: '',
     'smtp_pass' => getenv('SMTP_PASS') ?: '',
+    'brevo_smtp_login' => getenv('BREVO_SMTP_LOGIN') ?: '',
+    'brevo_smtp_key' => getenv('BREVO_SMTP_KEY') ?: '',
+    'gmail_user' => getenv('GMAIL_USER') ?: '',
+    'gmail_app_password' => getenv('GMAIL_APP_PASSWORD') ?: '',
     // Fail-closed feature flags for Instagram Partner Referral System
     'partner_referrals_enabled' => getenv('PARTNER_REFERRALS_ENABLED') === '1' || getenv('PARTNER_REFERRALS_ENABLED') === 'true',
     'partner_payouts_enabled' => getenv('PARTNER_PAYOUTS_ENABLED') === '1' || getenv('PARTNER_PAYOUTS_ENABLED') === 'true',
