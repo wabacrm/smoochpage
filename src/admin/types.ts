@@ -301,6 +301,7 @@ export interface EmailLogRow {
   template_type: string;
   status: string;
   error_message?: string | null;
+  sender?: string | null;
   created_at: number;
 }
 

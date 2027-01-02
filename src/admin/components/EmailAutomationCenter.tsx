@@ -7,7 +7,21 @@ import { PaginationBar } from './AdminSections';
 
 type SubTab = 'overview' | 'queue' | 'templates' | 'rules' | 'carts' | 'campaigns' | 'subscribers' | 'compose';
 
+interface MailSender {
+  name: string;
+  job: string;
+  ready: boolean;
+  from: string | null;
+  limit: number;
+  left: number;
+  used: number;
+  resting: boolean;
+  last_error: string | null;
+  last_error_at: number | null;
+}
+
 interface EmailOverview {
+  senders?: MailSender[];
   tables_ready: boolean;
   metrics: {
     sent_total: number;
@@ -66,6 +80,7 @@ interface AutomationRuleItem {
   is_active: boolean;
   sent_count: number;
   failed_count: number;
+  stopped?: boolean;
 }
 
 export const EmailAutomationCenter: React.FC<{
@@ -93,6 +108,23 @@ export const EmailAutomationCenter: React.FC<{
   const [editingTpl, setEditingTpl] = useState<EmailTemplateItem | null>(null);
   const [previewHtml, setPreviewHtml] = useState<{ subject: string; html: string } | null>(null);
   const [testEmailTo, setTestEmailTo] = useState('');
+
+  // Sender tests
+  const [senderTestTo, setSenderTestTo] = useState('');
+  const [testingSender, setTestingSender] = useState('');
+
+  const testSender = async (name: string) => {
+    setTestingSender(name);
+    setError(null);
+    try {
+      await apiRequest('/api/email-admin.php?action=test_sender', { method: 'POST', body: { sender: name, to: senderTestTo.trim() }, auth: true });
+      onToast(`Test sent through ${name}. Check that inbox.`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Test failed');
+    }
+    setTestingSender('');
+    await loadOverview();
+  };
 
   // Campaign form
   const [campName, setCampName] = useState('');
@@ -236,6 +268,48 @@ export const EmailAutomationCenter: React.FC<{
             </div>
           </div>
 
+          {overview.senders && (
+            <div className="adm2-panel">
+              <div className="adm2-panel-head">
+                <div>
+                  <h3 className="adm2-panel-title">Senders</h3>
+                  <p className="adm2-panel-sub">When one is full or refuses an email, the next one takes over</p>
+                </div>
+                <input className="adm2-input" type="email" aria-label="Email address for a test" placeholder="Your email, for a test" value={senderTestTo} onChange={(e) => setSenderTestTo(e.target.value)} />
+              </div>
+              <div className="adm2-table-wrap">
+                <table className="adm2-table">
+                  <thead>
+                    <tr>
+                      <th>Sender</th>
+                      <th>Goes first for</th>
+                      <th>Left in 24 hours</th>
+                      <th>Status</th>
+                      <th>Last error</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overview.senders.map((s) => (
+                      <tr key={s.name}>
+                        <td><strong style={{ textTransform: 'capitalize' }}>{s.name}</strong>{s.from && <div style={{ fontSize: 11, color: '#64748b' }}>{s.from}</div>}</td>
+                        <td>{s.job}</td>
+                        <td>{s.ready ? `${s.left} of ${s.limit}` : '–'}</td>
+                        <td>{!s.ready ? 'Not set up' : s.left === 0 ? 'Full' : s.resting ? 'Resting after an error' : 'Ready'}</td>
+                        <td style={{ maxWidth: 360, overflowWrap: 'anywhere' }}>{s.last_error ? <>{s.last_error}<div style={{ fontSize: 11, color: '#64748b' }}>{formatTs(s.last_error_at ?? 0)}</div></> : '–'}</td>
+                        <td>
+                          <button type="button" className="adm2-btn adm2-btn-sm" disabled={!s.ready || !senderTestTo.trim() || testingSender !== ''} onClick={() => void testSender(s.name)}>
+                            {testingSender === s.name ? 'Sending…' : 'Send a test'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           <div className="adm2-panel">
             <div className="adm2-panel-head">
               <h3 className="adm2-panel-title">Recent SMTP Delivery Logs</h3>
@@ -250,6 +324,7 @@ export const EmailAutomationCenter: React.FC<{
                       <th>Recipient</th>
                       <th>Subject</th>
                       <th>Type</th>
+                      <th>Sender</th>
                       <th>Status</th>
                       <th>Time</th>
                     </tr>
@@ -260,7 +335,11 @@ export const EmailAutomationCenter: React.FC<{
                         <td>{l.recipient_email}</td>
                         <td>{l.subject}</td>
                         <td>{l.template_type}</td>
-                        <td><StatusBadge status={l.status} /></td>
+                        <td style={{ textTransform: 'capitalize' }}>{l.sender || '–'}</td>
+                        <td>
+                          <StatusBadge status={l.status} />
+                          {l.error_message && <div style={{ fontSize: 11, color: '#dc2626', maxWidth: 360, overflowWrap: 'anywhere' }}>{l.error_message}</div>}
+                        </td>
                         <td>{formatTs(l.created_at)}</td>
                       </tr>
                     ))}
@@ -449,11 +528,12 @@ export const EmailAutomationCenter: React.FC<{
                     <td className="adm2-mono">{r.template_key}</td>
                     <td>{r.delay_seconds === 0 ? 'Immediate' : `${Math.round(r.delay_seconds / 60)} min`}</td>
                     <td>{r.sent_count} / {r.failed_count}</td>
-                    <td><StatusBadge status={r.is_active ? 'active' : 'inactive'} /></td>
+                    <td>{r.stopped ? 'Off. Razorpay sends this' : <StatusBadge status={r.is_active ? 'active' : 'inactive'} />}</td>
                     <td>
                       <button
                         type="button"
                         className="adm2-btn adm2-btn-sm"
+                        disabled={r.stopped}
                         onClick={async () => {
                           await apiRequest('/api/email-admin.php?action=save_rule', {
                             method: 'POST',

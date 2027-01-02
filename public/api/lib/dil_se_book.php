@@ -783,6 +783,8 @@ function dsbSendLink(PDO $pdo, string $orderId): bool {
             'html' => wrapBrandedEmailHtml('Your book is ready ♡', "<p>Your payment came through. Open your page to copy the link for the one you made it for.</p><p style='margin:20px 0'><a href='$url' style='background:#8E2F43;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:bold'>Open my book</a></p><p>This page is yours, so keep this email to yourself.</p><p style='font-size:13px;color:#5E5650'>$title · Order " . htmlspecialchars($orderId, ENT_QUOTES, 'UTF-8') . '</p>'),
             'text' => "Your payment came through. Open your page to copy the link for the one you made it for:\n\n$url\n\nThis page is yours, so keep this email to yourself.\n\n{$row['title']}, order $orderId",
             'template_type' => 'dil_se_book',
+            'dedupe_key' => 'dil_se_book:' . $orderId,
+            'queue_if_unsent' => true,
         ]);
         $ok = !empty($result['ok']);
     } catch (Throwable $e) {

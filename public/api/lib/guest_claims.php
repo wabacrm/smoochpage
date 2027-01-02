@@ -83,6 +83,8 @@ HTML;
             'text' => "Payment confirmed for {$templateName} (Order {$orderId}). Accept and claim your gift using {$email}: {$url}",
             'template_type' => 'guest_gift_claim',
             'user_id' => (string)$claim['guest_user_id'],
+            'dedupe_key' => 'guest_gift_claim:' . $orderId,
+            'queue_if_unsent' => true,
         ]);
         $ok = !empty($result['ok']);
     } catch (Throwable $e) {

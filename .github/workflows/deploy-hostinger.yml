@@ -49,6 +49,14 @@ jobs:
           SMTP_PORT: ${{ secrets.SMTP_PORT }}
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          BREVO_SMTP_LOGIN: ${{ secrets.BREVO_SMTP_LOGIN }}
+          BREVO_SMTP_KEY: ${{ secrets.BREVO_SMTP_KEY }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          # Optional repository variables. Without them mail_senders.php uses 290, 100 and 90.
+          BREVO_DAILY_LIMIT: ${{ vars.BREVO_DAILY_LIMIT }}
+          GMAIL_DAILY_LIMIT: ${{ vars.GMAIL_DAILY_LIMIT }}
+          HOSTINGER_DAILY_LIMIT: ${{ vars.HOSTINGER_DAILY_LIMIT }}
           # Template package platform (fail-closed). Set repository variable TEMPLATE_IMPORT_ENABLED=true only
           # after the importer security and acceptance tests pass. TEMPLATE_RUNTIME_ORIGIN is the optional
           # dedicated runtime host (e.g. https://templates.smoochpage.store) once that subdomain exists.
@@ -79,6 +87,13 @@ jobs:
               "smtp_port" => (int)(getenv("SMTP_PORT") ?: 465),
               "smtp_user" => getenv("SMTP_USER") ?: "",
               "smtp_pass" => getenv("SMTP_PASS") ?: "",
+              "brevo_smtp_login" => getenv("BREVO_SMTP_LOGIN") ?: "",
+              "brevo_smtp_key" => getenv("BREVO_SMTP_KEY") ?: "",
+              "gmail_user" => getenv("GMAIL_USER") ?: "",
+              "gmail_app_password" => getenv("GMAIL_APP_PASSWORD") ?: "",
+              "brevo_daily_limit" => (int)(getenv("BREVO_DAILY_LIMIT") ?: 0),
+              "gmail_daily_limit" => (int)(getenv("GMAIL_DAILY_LIMIT") ?: 0),
+              "hostinger_daily_limit" => (int)(getenv("HOSTINGER_DAILY_LIMIT") ?: 0),
               "template_import_enabled" => getenv("TEMPLATE_IMPORT_ENABLED") === "true",
               "template_runtime_origin" => getenv("TEMPLATE_RUNTIME_ORIGIN") ?: "",
               "template_signing_secret" => getenv("TEMPLATE_SIGNING_SECRET") ?: "",

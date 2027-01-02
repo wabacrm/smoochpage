@@ -111,9 +111,9 @@ assertEq($cardRes['queued'], 1, 'card.published queues confirmation');
 
 // 5. Idempotency: duplicate payment.succeeded does NOT queue twice
 $pay1 = emailEngineDispatchEvent($pdo, 'payment.succeeded', 'order_101', ['user_id' => 'usr_1', 'email' => 'meera@example.com', 'name' => 'Meera', 'vars' => ['order_id' => 'order_101', 'order_amount' => '₹149.00']]);
-$pay2 = emailEngineDispatchEvent($pdo, 'payment.succeeded', 'order_101', ['user_id' => 'usr_1', 'email' => 'meera@example.com', 'name' => 'Meera', 'vars' => ['order_id' => 'order_101', 'order_amount' => '₹149.00']]);
-assertEq($pay1['queued'], 1, 'first payment.succeeded queues email');
-assertEq($pay2['queued'], 0, 'duplicate payment.succeeded webhook does not duplicate email');
+assertEq($pay1['queued'], 0, 'payment.succeeded sends nothing, because Razorpay emails the receipt');
+$again = emailEngineDispatchEvent($pdo, 'card.published', 'card_123', ['user_id' => 'usr_1', 'email' => 'meera@example.com', 'name' => 'Meera']);
+assertEq($again['queued'], 0, 'the same event does not queue a second email');
 
 // 6. Transactional emails still deliver even when marketing_enabled = 0; marketing emails are suppressed
 $cartSuppressed = emailEngineEnqueue($pdo, [
@@ -135,7 +135,7 @@ $okTransport = static function (PDO $p, array $opts) use (&$sentEmails): array {
     return ['ok' => true, 'log_id' => 'eml_mock'];
 };
 $procStats = emailEngineProcessQueue($pdo, 20, $okTransport, time() + 10);
-assertEq($procStats['sent'], 3, 'worker sent welcome, card.published, and payment.succeeded');
+assertEq($procStats['sent'], 2, 'worker sent welcome and card.published');
 
 // 8. Retry + max_attempts failure handling
 $failTransport = static function (PDO $p, array $opts): array {

@@ -53,6 +53,7 @@ if ($action === 'overview') {
             'opted_in_subscribers' => $optedInCount,
             'suppressed_emails' => $suppressedCount,
         ],
+        'senders' => mailSenderReport($pdo, $cfg),
         'smtp_status' => [
             'host_configured' => !empty($cfg['smtp_host']),
             'port' => (int)($cfg['smtp_port'] ?? 465),
@@ -121,6 +122,11 @@ if ($action === 'retry_queue_job') {
         jsonError(400, 'Queue ID is required', 'invalid_queue_id');
     }
     $now = time();
+    $key = $pdo->prepare("SELECT idempotency_key FROM email_queue WHERE id = ? AND status IN ('failed', 'cancelled')");
+    $key->execute([$id]);
+    if ($dedupeKey = $key->fetchColumn()) {
+        mailAllowAgain($pdo, (string)$dedupeKey);
+    }
     $stmt = $pdo->prepare("UPDATE email_queue SET status = 'pending', next_retry_at = ?, last_error = NULL, updated_at = ? WHERE id = ? AND status IN ('failed', 'cancelled')");
     $stmt->execute([$now, $now, $id]);
     recordAdminAuditLog($pdo, (string)$admin['id'], 'retry_email_job', 'email_queue', $id);
@@ -257,6 +263,29 @@ if ($action === 'send_test_template') {
     jsonSuccess(['sent' => true, 'log_id' => $res['log_id'] ?? null]);
 }
 
+if ($action === 'test_sender') {
+    requireHttpMethod(['POST']);
+    $body = readJsonBody(4096);
+    $to = filter_var(stripHeaderInjection((string)($body['to'] ?? '')), FILTER_VALIDATE_EMAIL);
+    $sender = (string)($body['sender'] ?? '');
+    if (!$to || !isset(mailSenders(loadAppConfig())[$sender])) {
+        jsonError(400, 'Enter an email address, and pick a sender that is set up', 'invalid_test_send');
+    }
+    $res = sendSmtpEmail($pdo, [
+        'user_id' => $admin['id'],
+        'to' => (string)$to,
+        'subject' => 'SmoochPage test from ' . ucfirst($sender),
+        'html' => wrapBrandedEmailHtml('It works', '<p>This test came through ' . ucfirst($sender) . '.</p>'),
+        'template_type' => 'sender_test',
+        'only_sender' => $sender,
+    ]);
+    recordAdminAuditLog($pdo, (string)$admin['id'], 'test_email_sender', 'email_sender', $sender, ['ok' => $res['ok']]);
+    if (!$res['ok']) {
+        jsonError(502, $res['detail'] ?? $res['error'], 'smtp_failed');
+    }
+    jsonSuccess(['sent' => true]);
+}
+
 if ($action === 'rules') {
     requireHttpMethod(['GET']);
     $rows = $pdo->query('SELECT * FROM email_automation_rules ORDER BY category ASC, name ASC LIMIT 100')->fetchAll();
@@ -266,6 +295,7 @@ if ($action === 'rules') {
         $r['max_attempts'] = (int)$r['max_attempts'];
         $r['sent_count'] = (int)$r['sent_count'];
         $r['failed_count'] = (int)$r['failed_count'];
+        $r['stopped'] = in_array($r['event_name'], EMAIL_STOPPED_EVENTS, true);
     }
     jsonSuccess(['rules' => $rows]);
 }

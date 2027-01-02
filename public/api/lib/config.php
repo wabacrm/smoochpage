@@ -55,6 +55,14 @@ function loadAppConfig(): array {
         'smtp_port' => (int)($fileConfig['smtp_port'] ?? getenv('SMTP_PORT') ?: 465),
         'smtp_user' => (string)($fileConfig['smtp_user'] ?? getenv('SMTP_USER') ?: ''),
         'smtp_pass' => (string)($fileConfig['smtp_pass'] ?? getenv('SMTP_PASS') ?: ''),
+        // The other two senders, and how many emails each may send in 24 hours. See mail_senders.php.
+        'brevo_smtp_login' => (string)($fileConfig['brevo_smtp_login'] ?? getenv('BREVO_SMTP_LOGIN') ?: ''),
+        'brevo_smtp_key' => (string)($fileConfig['brevo_smtp_key'] ?? getenv('BREVO_SMTP_KEY') ?: ''),
+        'gmail_user' => (string)($fileConfig['gmail_user'] ?? getenv('GMAIL_USER') ?: ''),
+        'gmail_app_password' => (string)($fileConfig['gmail_app_password'] ?? getenv('GMAIL_APP_PASSWORD') ?: ''),
+        'brevo_daily_limit' => (int)($fileConfig['brevo_daily_limit'] ?? getenv('BREVO_DAILY_LIMIT') ?: 0),
+        'gmail_daily_limit' => (int)($fileConfig['gmail_daily_limit'] ?? getenv('GMAIL_DAILY_LIMIT') ?: 0),
+        'hostinger_daily_limit' => (int)($fileConfig['hostinger_daily_limit'] ?? getenv('HOSTINGER_DAILY_LIMIT') ?: 0),
         'cron_secret' => (string)($fileConfig['cron_secret'] ?? getenv('CRON_SECRET') ?: ''),
         'email_dry_run' => (bool)($fileConfig['email_dry_run'] ?? (getenv('EMAIL_DRY_RUN') === '1')),
         // Template package platform. Fail-closed: the importer stays off until explicitly enabled.
