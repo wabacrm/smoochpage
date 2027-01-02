@@ -24,7 +24,7 @@ const spots=[[0,0],[79,20],[21,30],[79,84],[21,88]]
 const starts=[-1,0,1,4,5,7,9,10,11,13]
 
 export default function Rooftop({data,preview=false,scene=0}:{data:Gift,preview?:boolean,scene?:number}){
-  const {speaker,cue,on,toggle}=useStageAudio('terrace')
+  const {speaker,cue,on,toggle,start}=useStageAudio('terrace')
   const caps=useCreativeCapabilities()
   const calm=caps.reducedMotion
   const [step,go]=useState(starts[scene]),[n,count]=useState(0),[busy,lock]=useState(false)
@@ -144,6 +144,7 @@ export default function Rooftop({data,preview=false,scene=0}:{data:Gift,preview?
   const steerBy=useCallback((x:number,z:number)=>{joy.current.x=x;joy.current.z=z},[])
 
   function knock(){
+    if(!preview)start()
     open(true);cue('knock')
     window.setTimeout(()=>cue('creak'),620)
     window.setTimeout(()=>advance(0),calm?700:1750)

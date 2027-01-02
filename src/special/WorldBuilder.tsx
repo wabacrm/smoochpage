@@ -4,6 +4,7 @@ import {colors,skins,newGift,outfits,flavours,toppings,reveals,type Kind,type Gi
 import {activities} from './island/activities'
 import {useDraft} from './draft'
 import {Checkout} from './Checkout'
+import {Coupon,type Applied} from './Coupon'
 import {stampOf,useOrder} from './order'
 import {prices,roadTrip} from './prices'
 import {X} from 'lucide-react'
@@ -20,6 +21,8 @@ export default function WorldBuilder({kind}:{kind:Kind}){
   const [step,go]=useState(order.returned?steps.length-1:0),[preview,view]=useState(false),{value:d,set,back,forget}=useDraft(kind,()=>newGift(kind))
   const [person,pick]=useState(0),[busy,wait]=useState(false),[error,warn]=useState('')
   const [reset,restart]=useState(0),[scene,jump]=useState(0),[replay,again]=useState(0)
+  // Only Maan Jao has the coupon box here. The codes themselves are made in the admin panel.
+  const [code,write]=useState(birthday||order.saved?.url?'':order.saved?.coupon||''),[coupon,apply]=useState<Applied|null>(null)
   const page=steps[step]
   const card=useMemo(()=>({k:kind,s:'b',t:d.to,f:d.from,m:d.letter.slice(0,400),[kind]:{...d,trip:d.road?d.trip:[]}}),[d,kind])
   const stamp=useMemo(()=>page==='Send'||order.saved?.url?stampOf(card):'',[card,page,order.saved?.url]),live=!!order.saved?.url&&order.saved.stamp===stamp
@@ -86,7 +89,8 @@ export default function WorldBuilder({kind}:{kind:Kind}){
           {d.road&&<>{field('arch','Start arch')}{field('well','Wishing well')}{options(reveals,d.reveal,reveal=>update({reveal}))}{album('trip',8)}</>}</>:
           (['lines','promises'] as const).map(k=><div key={k}>{d[k].map((s,i)=><label key={i}>{k==='lines'?'Sorry heart':'Paper plane'} {i+1}<textarea rows={2} maxLength={k==='lines'?90:80} value={s} onChange={e=>update({[k]:d[k].map((v,j)=>j===i?e.target.value:v)})}/></label>)}</div>))}
         {page==='Send'&&<><h1>For {d.to}, with love</h1>
-          <Checkout order={order} stamp={stamp} price={prices[product]+(birthday&&d.road?roadTrip:0)} to={d.to} from={d.from} body={()=>({card})} missing={()=>!d.to.trim()||!d.from.trim()||!d.letter.trim()?'Add both names and a letter first.':''}/></>}
+          {!birthday&&!live&&<Coupon product={product} text={code} type={write} applied={coupon} apply={apply}/>}
+          <Checkout order={order} stamp={stamp} coupon={coupon} waiting={!coupon&&!!code.trim()} price={prices[product]+(birthday&&d.road?roadTrip:0)} to={d.to} from={d.from} body={()=>({card})} missing={()=>!d.to.trim()||!d.from.trim()||!d.letter.trim()?'Add both names and a letter first.':''}/></>}
       </fieldset>
       {(error||back&&page!=='Send')&&<small role="status">{error||'Your draft is back, right where you left it.'}</small>}
       <footer>{step>0&&<button onClick={()=>go(step-1)}>← Back</button>}{step<steps.length-1&&<button className="spring" disabled={busy} onClick={()=>go(step+1)}>Next · {steps[step+1]} →</button>}</footer>

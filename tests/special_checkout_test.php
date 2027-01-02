@@ -105,6 +105,7 @@ $coupon = $pdo->prepare('INSERT INTO coupons (code, discount_type, discount_valu
 foreach ([['HALF', 'percent', 50, 0, 1, $now + 60, 1], ['FLAT20', 'flat', 20, 0, null, null, 1], ['HUGE', 'flat', 5000, 0, null, null, 1], ['OFF', 'percent', 50, 0, null, null, 0], ['OLD', 'percent', 50, 0, null, $now - 1, 1], ['BIG', 'percent', 50, 150, null, null, 1]] as $row) { $coupon->execute($row); }
 $try = static fn(mixed $code) => specialCheckCoupon($pdo, ['product' => 'new-year-story', 'code' => $code, 'amount' => 1], $now);
 check($try(' half ') === ['code' => 'HALF', 'amount' => 4950, 'discount' => 4950] && $try('FLAT20')['amount'] === 7900, 'a coupon takes its percentage or rupees off');
+check(specialCheckCoupon($pdo, ['product' => 'maan-jao-rooftop', 'code' => 'flat20'], $now)['amount'] === 7900, 'a coupon works on Maan Jao');
 check($try('HUGE')['amount'] === 100, 'and always leaves a rupee to pay');
 foreach (['NOPE' => 'invalid_coupon', '' => 'invalid_coupon', 'OFF' => 'invalid_coupon', 'OLD' => 'expired_coupon', 'BIG' => 'coupon_min_not_met'] as $code => $why) { check(refused(fn() => $try((string)$code)) === $why, "a coupon that can't be used is refused: " . ($code ?: 'empty') . " ($why)"); }
 check(refused(fn() => $try(['HALF'])) === 'invalid_coupon', 'odd coupon input is refused');
