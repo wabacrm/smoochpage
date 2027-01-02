@@ -9,12 +9,14 @@ import {
   MessageCircleHeart,
   Puzzle,
   Ribbon,
+  Moon,
   Menu,
   X,
 } from 'lucide-react';
 import { OCCASIONS } from '../data/catalog';
 
 const OCCASION_ICON: Record<string, React.FC<{ className?: string }>> = {
+  maanjao: Moon,
   newyear: Sparkles,
   birthday: Cake,
   girlfriend: Heart,

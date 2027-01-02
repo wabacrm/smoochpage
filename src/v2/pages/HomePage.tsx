@@ -1,7 +1,6 @@
-import { isNewYear } from '../components/newYearSchedule'
-import { NewYearSky, NewYearCreateLink } from '../components/NewYearSky'
+import { SorryHero } from '../components/SorryHero'
 import { SpecialGiftsSection } from '../components/SpecialGiftsSection'
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -29,11 +28,6 @@ import { Footer } from '../components/Footer';
 import { OccasionPillStrip } from '../components/Navbar';
 import { SmoochBotWidget } from '../components/SmoochBotWidget';
 import '../v2-theme.css';
-
-// Three.js is heavy, so it only downloads on days this scene is shown.
-const SakuraValleyHeroCanvas = lazy(() =>
-  import('../components/SakuraValleyHeroCanvas').then((m) => ({ default: m.SakuraValleyHeroCanvas })),
-);
 
 interface ChatMessage {
   id: string;
@@ -143,17 +137,6 @@ const AUDIENCE_ROTATION = [
   'for your husband',
 ];
 
-function getTimeToMidnight(): { h: string; m: string; s: string } {
-  const now = new Date();
-  const mid = new Date(now);
-  mid.setHours(24, 0, 0, 0);
-  const diff = Math.max(0, Math.floor((mid.getTime() - now.getTime()) / 1000));
-  const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-  const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-  const s = String(diff % 60).padStart(2, '0');
-  return { h, m, s };
-}
-
 export const HomePage: React.FC = () => {
   const navigate = useNavigate();
 
@@ -162,8 +145,6 @@ export const HomePage: React.FC = () => {
   const [senderName, setSenderName] = useState('Rahul');
   const [vibeId, setVibeId] = useState('birthday');
   const [audienceIdx, setAudienceIdx] = useState(0);
-  const [liveMakers, setLiveMakers] = useState(() => Math.floor(Math.random() * 191) + 10);
-  const [midnightLeft, setMidnightLeft] = useState(getTimeToMidnight);
 
   // Three steps interactive state
   const [activeStep, setActiveStep] = useState(0);
@@ -194,29 +175,11 @@ export const HomePage: React.FC = () => {
   const displaySender = senderName.trim() || 'Rahul';
   const activeVibe = HERO_VIBES.find((v) => v.id === vibeId) || HERO_VIBES[0];
 
-  // Live countdown to midnight + rotating audience phrase
-  useEffect(() => {
-    const t = setInterval(() => setMidnightLeft(getTimeToMidnight()), 1000);
-    return () => clearInterval(t);
-  }, []);
-
   useEffect(() => {
     const t = setInterval(
       () => setAudienceIdx((i) => (i + 1) % AUDIENCE_ROTATION.length),
       2800
     );
-    return () => clearInterval(t);
-  }, []);
-
-  // Random live makers count (10–200) so it never looks predictable
-  useEffect(() => {
-    const t = setInterval(() => {
-      setLiveMakers((prev) => {
-        let next = Math.floor(Math.random() * 191) + 10;
-        if (next === prev) next = next < 200 ? next + 1 : 10;
-        return next;
-      });
-    }, 4500);
     return () => clearInterval(t);
   }, []);
 
@@ -268,7 +231,6 @@ export const HomePage: React.FC = () => {
     );
   };
 
-  const celebrating = isNewYear()
   const remainingChips = FAQ_CHATS.filter((f) => !askedIds.includes(f.id));
   void remainingChips;
 
@@ -281,29 +243,13 @@ export const HomePage: React.FC = () => {
       <main className="flex-1">
     <div className="omh-paper w-full relative">
       {/* ============================================================
-          1. HERO — Exact Cutiepage-Style Centered Hero + 3D Sakura Valley
+          1. HERO — the Maan Jao sorry gift, then start any other gift
           ============================================================ */}
+      <SorryHero />
       <section className="relative overflow-hidden px-4 sm:px-8 pt-6 sm:pt-9 pb-12 sm:pb-16 flex items-start justify-center">
-        {!celebrating && <Suspense fallback={null}><SakuraValleyHeroCanvas /></Suspense>}
-
         <div className="relative z-10 w-full max-w-[920px] mx-auto text-center flex flex-col items-center">
-          {celebrating ? <NewYearSky /> : <NewYearCreateLink />}
-          {/* Live pulsing green dot counter (exact Cutiepage vibe) */}
-          <div
-            className="nyh-makers cp-hero-rise inline-flex items-center gap-2 rounded-full bg-white/80 backdrop-blur-md border border-white/80 px-3.5 py-1.5 shadow-[0_6px_20px_-8px_rgba(46,20,32,0.16)] mb-6"
-            style={{ '--i': 0 } as React.CSSProperties}
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="cp-ping absolute inline-flex h-full w-full rounded-full bg-[#12A150] opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-[#12A150]" />
-            </span>
-            <span className="text-[12.5px] font-medium text-[#3B1D2A]/80">
-              <strong className="font-semibold text-[#3B1D2A]">{liveMakers}</strong> people are making their page right now
-            </span>
-          </div>
-
           {/* Exact Cutiepage Satoshi 500 Hero H1 + Vertical Rotating Audience */}
-          <h1
+          <h2
             className="omh-h1 cp-hero-rise"
             style={{ '--i': 1 } as React.CSSProperties}
           >
@@ -316,34 +262,13 @@ export const HomePage: React.FC = () => {
                 {AUDIENCE_ROTATION[audienceIdx]}
               </span>
             </span>
-          </h1>
-
-          {/* Clean Midnight Countdown Strip (Cutiepage style) */}
-          <div
-            className="nyh-regular-clock cp-hero-rise mt-6 flex flex-wrap items-center justify-center gap-4 text-[13px] text-[#6B4D59]"
-            style={{ '--i': 2 } as React.CSSProperties}
-          >
-            <span className="font-medium text-[#3B1D2A]/75">Midnight begins in</span>
-            <div className="inline-flex items-center gap-2 font-semibold text-[#3B1D2A] tabular-nums">
-              <span className="rounded-lg bg-white/80 backdrop-blur-sm border border-white px-2.5 py-1 shadow-sm">
-                {midnightLeft.h} <span className="text-[10px] font-medium text-[#9B7E89] uppercase">hrs</span>
-              </span>
-              <span className="text-[#A8284E]/50">:</span>
-              <span className="rounded-lg bg-white/80 backdrop-blur-sm border border-white px-2.5 py-1 shadow-sm">
-                {midnightLeft.m} <span className="text-[10px] font-medium text-[#9B7E89] uppercase">min</span>
-              </span>
-              <span className="text-[#A8284E]/50">:</span>
-              <span className="rounded-lg bg-white/80 backdrop-blur-sm border border-white px-2.5 py-1 shadow-sm">
-                {midnightLeft.s} <span className="text-[10px] font-medium text-[#9B7E89] uppercase">sec</span>
-              </span>
-            </div>
-          </div>
+          </h2>
 
           <p
             className="cp-hero-rise mt-4 text-[15px] sm:text-[16px] font-medium text-[#6B4D59]"
             style={{ '--i': 3 } as React.CSSProperties}
           >
-            Every template just <strong className="text-[#A8284E] font-semibold">₹149</strong> · Free live preview before you pay once by Razorpay UPI
+            Templates are <strong className="text-[#A8284E] font-semibold">₹149</strong> · Free live preview before you pay once by Razorpay UPI
           </p>
 
           {/* Frosted Glass Customizer Dock (keeps all user options ultra-clean over the 3D valley) */}
@@ -522,16 +447,19 @@ export const HomePage: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 sm:gap-6">
             {OCCASIONS.map((occ) => {
               const isSoon = occ.status === 'soon';
-              const isFeatured = occ.id === 'newyear' || occ.id === 'birthday';
+              const isFeatured = occ.id === 'maanjao' || occ.id === 'newyear' || occ.id === 'birthday';
+              const wide = occ.id === 'maanjao';
               return (
                 <div
                   key={occ.id}
-                  className="rounded-[20px] sm:rounded-[24px] border border-[#F2DCE4] bg-white p-2.5 sm:p-4 shadow-[0_14px_30px_-22px_rgba(168,40,78,0.18)] hover:shadow-[0_22px_40px_-20px_rgba(168,40,78,0.28)] hover:-translate-y-1 transition-all flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0"
+                  className={`rounded-[20px] sm:rounded-[24px] border border-[#F2DCE4] bg-white p-2.5 sm:p-4 shadow-[0_14px_30px_-22px_rgba(168,40,78,0.18)] hover:shadow-[0_22px_40px_-20px_rgba(168,40,78,0.28)] hover:-translate-y-1 transition-all flex flex-col justify-between gap-2.5 sm:gap-3.5 min-w-0 ${
+                    wide ? 'col-span-2 sm:grid sm:grid-cols-2 sm:gap-x-7' : ''
+                  }`}
                 >
-                  <div className="min-w-0">
+                  <div className={wide ? 'min-w-0 sm:contents' : 'min-w-0'}>
                     {/* Cover thumbnail */}
                     <div
-                      className="relative aspect-[16/10] w-full overflow-hidden rounded-[14px] sm:rounded-[16px] mb-2.5 sm:mb-3.5"
+                      className={`relative aspect-[16/10] w-full overflow-hidden rounded-[14px] sm:rounded-[16px] mb-2.5 ${wide ? 'sm:mb-0 sm:row-span-2' : 'sm:mb-3.5'}`}
                       style={{ backgroundColor: occ.bg }}
                     >
                       <img
@@ -555,7 +483,7 @@ export const HomePage: React.FC = () => {
                     </div>
 
                     {/* Title & Description (zero dummy reviews) */}
-                    <div className="px-0.5 sm:px-1 space-y-1">
+                    <div className={`px-0.5 sm:px-1 space-y-1 ${wide ? 'sm:self-end' : ''}`}>
                       <h3 className="font-display text-[15px] sm:text-[19px] font-semibold text-[#3B1D2A] leading-snug truncate">
                         {occ.title}
                       </h3>
@@ -575,7 +503,7 @@ export const HomePage: React.FC = () => {
                   </div>
 
                   {/* Two Stacked Full-Width Buttons matching reference */}
-                  <div className="space-y-1.5 sm:space-y-2 pt-0.5">
+                  <div className={`space-y-1.5 sm:space-y-2 pt-0.5 ${wide ? 'sm:self-start' : ''}`}>
                     {isSoon ? (
                       <button
                         type="button"
@@ -593,7 +521,7 @@ export const HomePage: React.FC = () => {
                           Explore first
                         </Link>
                         <Link
-                          to={occ.href}
+                          to={occ.makeHref ?? occ.href}
                           className="w-full omh-cta !rounded-[12px] sm:!rounded-[14px] py-2 sm:py-2.5 text-[12px] sm:text-[14px]"
                         >
                           Make it yours

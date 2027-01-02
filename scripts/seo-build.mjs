@@ -22,15 +22,15 @@ for (const m of indexHtml.matchAll(/<link\b[^>]*>|<script\b[^>]*src="\/assets\/[
 }
 
 // The home page is a lazy chunk, so a phone would only learn about it after running the main bundle.
-// Ask for its files straight away, on the home address only. The New Year picture is the first big thing
-// phones paint, so it comes early too, for the days in src/v2/components/newYearSchedule.ts.
+// Ask for its files straight away, on the home address only. The rooftop behind the sorry gift is the
+// first big thing phones paint, so it comes early too (src/v2/components/sorryHero.css).
 const mainFile = indexHtml.match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];
 const mainJs = mainFile ? fs.readFileSync(path.join(distDir, mainFile), 'utf8') : '';
 const depNames = JSON.parse(mainJs.match(/__vite__mapDeps[^[]*?=(\["assets[^\]]+\])/)?.[1] ?? '[]');
 const homeDeps = mainJs.match(/import\(["'`]\.\/HomePage-[^"'`]+["'`]\).{0,80}?__vite__mapDeps\(\[([\d,]+)\]\)/)?.[1];
 if (homeDeps && depNames.length) {
   const files = homeDeps.split(',').map((i) => `/${depNames[Number(i)]}`);
-  const early = `<script>if(location.pathname==='/'&&Date.now()>=1798137000000&&Date.now()<1799001000000&&innerWidth<=700)document.write('<link rel="preload" as="image" fetchpriority="high" href="/assets/new-year/street-small.webp">');if(location.pathname==='/')for(const f of ${JSON.stringify(files)}){const l=document.createElement('link');l.href=f;if(f.endsWith('.css')){l.rel='preload';l.as='style'}else{l.rel='modulepreload';l.crossOrigin=''}document.head.append(l)}</script>`;
+  const early = `<script>if(location.pathname==='/'&&innerWidth<860)document.write('<link rel="preload" as="image" fetchpriority="high" href="/assets/gift-scenes/home/terrace-phone.webp">');if(location.pathname==='/')for(const f of ${JSON.stringify(files)}){const l=document.createElement('link');l.href=f;if(f.endsWith('.css')){l.rel='preload';l.as='style'}else{l.rel='modulepreload';l.crossOrigin=''}document.head.append(l)}</script>`;
   fs.writeFileSync(path.join(distDir, 'index.html'), indexHtml.replace('</title>', `</title>\n    ${early}`));
 } else {
   console.warn('SEO build: home page files not found, early loading skipped.');

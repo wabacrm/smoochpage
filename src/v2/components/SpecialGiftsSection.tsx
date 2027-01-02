@@ -7,10 +7,10 @@ import { startConfetti } from './confetti'
 import './specialGifts.css'
 
 const scenes: { img: string; name: string; deep?: boolean; pair?: boolean; line: string; to: string; product: Product }[] = [
-  { img: 'new-year', name: 'New Year 2027', deep: true, line: 'Smash the 2026, count down, light a lantern.', to: '/special/new-year', product: 'new-year-story' },
-  { img: 'island', name: 'Birthday Island', deep: true, pair: true, line: 'A cake, a carnival and an island for two.', to: '/special/island', product: 'birthday-island' },
   { img: 'rooftop', name: 'Maan Jao', deep: true, pair: true, line: 'Say sorry over chai on a moonlit rooftop.', to: '/special/sorry', product: 'maan-jao-rooftop' },
+  { img: 'island', name: 'Birthday Island', deep: true, pair: true, line: 'A cake, a carnival and an island for two.', to: '/special/island', product: 'birthday-island' },
   { img: 'khat', name: 'Thank You Khat', line: 'A folded letter with six secrets inside.', to: '/special/thank-you', product: 'thank-you-khat' },
+  { img: 'new-year', name: 'New Year 2027', deep: true, line: 'Smash the 2026, count down, light a lantern.', to: '/special/new-year', product: 'new-year-story' },
 ]
 const art: [slug: Product, name: string][] = [
   ['rose-for-her', 'Rose for Her'], ['your-eyes', 'Your Eyes'], ['love-photo', 'I Love You'],

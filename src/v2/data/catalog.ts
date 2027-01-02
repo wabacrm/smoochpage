@@ -1,3 +1,5 @@
+import { prices } from '../../special/prices';
+
 export interface OccasionItem {
   id: string;
   slug: string;
@@ -6,6 +8,7 @@ export interface OccasionItem {
   price: number;
   status: 'live' | 'soon';
   href: string;
+  makeHref?: string; // Where "Make it yours" goes when it isn't href
   tilt: string;
   tapeTilt: string;
   image: string; // Replace with your own thumbnail in /public/assets/
@@ -73,22 +76,23 @@ export const ASSET_SLOTS = {
 };
 
 // ============================================================
-// 8 HOMEPAGE OCCASIONS (exact OurMoments lineup)
+// HOMEPAGE OCCASIONS, in the order they are shown
 // ============================================================
 export const OCCASIONS: OccasionItem[] = [
   {
-    id: 'newyear',
-    slug: 'newyear',
-    title: 'New Year 2027',
-    description: '25 stops: disco smash, Wrapped, sparkler Polaroid & fireworks.',
-    price: 99,
+    id: 'maanjao',
+    slug: 'maanjao',
+    title: 'Maan Jao · Sorry in 3D',
+    description: 'Say sorry on a moonlit rooftop: kaan pakdo, dance, chai and a letter.',
+    price: prices['maan-jao-rooftop'],
     status: 'live',
-    href: '/new-year-2027',
+    href: '/special/sorry',
+    makeHref: '/special/create/sorry',
     tilt: '-1.9deg',
     tapeTilt: '3deg',
-    image: '/assets/tpl-christmas-3d.jpg',
-    accent: '#6B21A8',
-    bg: '#2B144D',
+    image: '/assets/gift-scenes/home/maan-jao-card.webp',
+    accent: '#8F1F5A',
+    bg: '#33205C',
   },
   {
     id: 'birthday',
@@ -187,6 +191,20 @@ export const OCCASIONS: OccasionItem[] = [
     image: '/assets/om/om-hp-g-puzzle-v2.webp',
     accent: '#00897B',
     bg: '#E6F7F5',
+  },
+  {
+    id: 'newyear',
+    slug: 'newyear',
+    title: 'New Year 2027',
+    description: '25 stops: disco smash, Wrapped, sparkler Polaroid & fireworks.',
+    price: 99,
+    status: 'live',
+    href: '/new-year-2027',
+    tilt: '-1.9deg',
+    tapeTilt: '3deg',
+    image: '/assets/tpl-christmas-3d.jpg',
+    accent: '#6B21A8',
+    bg: '#2B144D',
   },
 ];
 
