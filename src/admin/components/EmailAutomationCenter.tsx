@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, Mail, Play, Plus, RefreshCw, Send, ShieldAlert, X } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { groupTries } from '../emailTries';
 import type { EmailLogRow, PaginationMeta } from '../types';
 import { formatInr, formatTs, StatusBadge } from './AdminDrawers';
 import { PaginationBar } from './AdminSections';
@@ -87,7 +88,8 @@ export const EmailAutomationCenter: React.FC<{
   emailLogs: EmailLogRow[];
   onSendManualEmail: (payload: { to: string; subject: string; message: string }) => Promise<void>;
   onToast: (msg: string) => void;
-}> = ({ emailLogs, onSendManualEmail, onToast }) => {
+  onReloadLogs: () => void;
+}> = ({ emailLogs, onSendManualEmail, onToast, onReloadLogs }) => {
   const [tab, setTab] = useState<SubTab>('overview');
   const [overview, setOverview] = useState<EmailOverview | null>(null);
   const [queue, setQueue] = useState<QueueItem[]>([]);
@@ -123,6 +125,7 @@ export const EmailAutomationCenter: React.FC<{
       setError(e instanceof Error ? e.message : 'Test failed');
     }
     setTestingSender('');
+    onReloadLogs();
     await loadOverview();
   };
 
@@ -219,7 +222,7 @@ export const EmailAutomationCenter: React.FC<{
               </button>
             ))}
           </div>
-          <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => { void loadOverview(); void loadTabData(); }}>
+          <button type="button" className="adm2-btn adm2-btn-sm" onClick={() => { onReloadLogs(); void loadOverview(); void loadTabData(); }}>
             <RefreshCw size={13} /> Refresh
           </button>
         </div>
@@ -312,7 +315,10 @@ export const EmailAutomationCenter: React.FC<{
 
           <div className="adm2-panel">
             <div className="adm2-panel-head">
-              <h3 className="adm2-panel-title">Recent SMTP Delivery Logs</h3>
+              <div>
+                <h3 className="adm2-panel-title">Recent emails</h3>
+                <p className="adm2-panel-sub">One line for each email. A failed email is tried again a few times</p>
+              </div>
             </div>
             {emailLogs.length === 0 ? (
               <div style={{ fontSize: 13, color: '#64748b' }}>No SMTP logs recorded yet.</div>
@@ -330,14 +336,14 @@ export const EmailAutomationCenter: React.FC<{
                     </tr>
                   </thead>
                   <tbody>
-                    {emailLogs.map((l) => (
+                    {groupTries(emailLogs).map(({ last: l, tries }) => (
                       <tr key={l.id}>
                         <td>{l.recipient_email}</td>
                         <td>{l.subject}</td>
                         <td>{l.template_type}</td>
                         <td style={{ textTransform: 'capitalize' }}>{l.sender || '–'}</td>
                         <td>
-                          <StatusBadge status={l.status} />
+                          <StatusBadge status={l.status} />{tries > 1 && ` after ${tries} tries`}
                           {l.error_message && <div style={{ fontSize: 11, color: '#dc2626', maxWidth: 360, overflowWrap: 'anywhere' }}>{l.error_message}</div>}
                         </td>
                         <td>{formatTs(l.created_at)}</td>

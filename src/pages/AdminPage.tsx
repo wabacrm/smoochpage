@@ -1065,6 +1065,7 @@ export const AdminPage: React.FC = () => {
           {activeSection === 'email' && (
             <EmailAutomationCenter
               emailLogs={emailLogs}
+              onReloadLogs={() => void loadAuditAndSecurity()}
               onSendManualEmail={async (payload) => {
                 await apiRequest('/api/admin.php?action=send_email', { method: 'POST', body: payload, auth: true });
                 showToast(`Email sent to ${payload.to}`);
