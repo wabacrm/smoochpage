@@ -28,7 +28,10 @@ export function createSound(track: Track = 'moonlit') {
   function onVisibility() {
     if (!ctx || !music) return
     if (document.hidden) music.pause()
-    else if (enabled) void music.play().catch(() => {})
+    else if (enabled) {
+      if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+      void music.play().catch(() => {})
+    }
   }
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility)
 
